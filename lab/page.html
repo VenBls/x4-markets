@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>星海交易所 · 战局推演室</title><style>/*CSS*/</style></head>
+<body>
+<header class="top"><div class="sign"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M22 3 40 13V31L22 41 4 31V13Z" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="m6 27 11-12 6 10L38 11M11 33l6-7 6 9 15-16" stroke="currentColor" stroke-width="3.2" fill="none" stroke-linejoin="round"/></svg>
+<b>星海交易所</b><span class="slash"></span><span>战局推演室</span></div><div class="source"><i></i>离线推演 <span>·</span> X4 9.00</div>
+<div class="spacer"></div><button class="ghost" id="colors">红涨绿跌</button><button class="ghost" id="guide">数据与规则</button><a class="desk" href="../desk/index.html" target="_blank" rel="noopener">模拟交易台 ↗</a></header>
+<div id="failure" role="alert" hidden></div>
+<main class="shell">
+<aside class="panel controls" id="controls">
+<div class="section bar"><h2>推演设置</h2><button id="swapSeed" title="重抽开盘价格和公司名">换批公司</button></div>
+<form id="config">
+<div class="section formbody">
+<label class="cap" for="preset">情景预设</label><select id="preset"></select>
+<div class="shortcuts" id="presets"></div>
+<div class="subhead" id="sidesTitle">交战双方</div>
+<div class="twocol"><label id="alabel">进攻方<select id="a"></select></label><label class="defender"><span id="dlabel">防守方</span><select id="d"></select></label></div>
+<label id="zoneBox">目标星区<select id="zone"></select></label>
+<div id="zoneStat"></div>
+<label id="hqBox">打击总部<select id="hq"></select></label>
+<label class="peace">转单受益方<select id="third"></select></label>
+<label class="war">战场结果<select id="result"><option value="capture">攻方占领 · 复核上市地</option><option value="repel">守方击退 · 保有星区</option><option value="contest">双方拉锯 · 继续争夺</option></select></label>
+<div id="warSettings" class="war">
+<div class="subhead">舰队与战损 <span>单位为艘</span></div>
+<div class="shipgrid"><span>一方</span><span>主力舰</span><span>损失</span><strong id="aname"></strong><input id="af" aria-label="攻方主力舰" type="number" min="1" max="120"><input id="al" aria-label="攻方损失" type="number" min="0" max="120">
+<strong id="dname"></strong><input id="df" aria-label="守方主力舰" type="number" min="1" max="120"><input id="dl" aria-label="守方损失" type="number" min="0" max="120"></div>
+<div id="warSlides"></div><label class="check"><input type="checkbox" id="warning"> 开战前集结，提前消化风险</label>
+<label class="check"><input type="checkbox" id="cease"> 战斗结束后停火</label></div>
+<details id="econ"><summary>产业链与能源</summary>
+<label id="partBox">重点物资<select id="part"></select></label>
+<div id="econSlides"></div><label class="check war"><input type="checkbox" id="systemwide"> 扩散至守方全国生产站</label>
+</details>
+<div class="subhead">信息传播</div>
+<div id="generalSlides"></div>
+<label class="check"><input id="tape" type="checkbox"> 叠加 9A 实录行情</label>
+<div class="configNote" id="assumptions"></div>
+</div></form>
+<div class="runbar"><button id="restore" aria-label="恢复预设">还原</button><button id="simulate" class="primary">重新推演</button></div>
+</aside>
+<section class="work">
+<div class="panel scenario"><div><div class="eyebrow" id="summaryState"></div><h1 id="scene">正在初始化市场</h1></div>
+<div id="battle"></div></div>
+<nav id="summary" aria-label="重点标的"></nav>
+<div class="panel quote" id="chartPanel">
+<div class="headrow">
+<div><div class="instrument" id="identity">等待采样</div><div class="amounts" id="numbers"></div></div>
+<div class="chartcontrols"><div class="toggle" id="mode"><button data-mode="line" class="on">分时</button><button data-mode="candle">K 线</button></div><button id="average" title="切换 5 分钟和 20 分钟移动均线">均线</button></div>
+</div>
+<div class="chartkey"><span class="key mainkey">推演价格</span><button id="lineBase" class="key basekey on">无干预对照</button><button class="key fairkey on" id="lineFair">经营估值</button><span id="limitCaption"></span></div>
+<div class="chart" id="chart" role="img" aria-label="选定资产的分钟行情对照"></div>
+<div id="hoverbox" hidden></div>
+<div id="riskStrip" hidden></div>
+<div class="transport">
+<div class="timeline"><button id="back" title="回到开始" aria-label="回到开始">↺</button><button id="play" class="primary">▶ 播放</button><button id="step" title="推进一个游戏分钟">+1 分</button><button id="jump" title="推进五个游戏分钟">+5 分</button><select id="speed" aria-label="回放速度"><option value="1500">慢速</option><option value="800" selected>1×</option><option value="350">2×</option><option value="155">5×</option></select>
+<div class="track"><input type="range" id="scrub" min="-7" max="28" step="1" value="-7" aria-label="推演时间轴"><span id="mark0"></span></div><b id="time">T−07</b></div>
+<div id="hint"></div>
+</div></div>
+<div class="panel detail">
+<nav class="tabs" id="tabs"><button data-view="board" class="on">市场行情</button><button data-view="trial" id="trialTab">模拟下单</button><button data-view="chain">产业链</button><button data-view="factory">逐站账本</button><button data-view="macro">国家与外汇</button><button data-view="cause">价格拆解</button></nav>
+<div id="filterbar"><div id="kinds" class="toggle"></div><select id="venue" aria-label="按交易所筛选"></select><input type="search" id="search" placeholder="代码、商品、企业" aria-label="搜索代码、商品、企业"></div>
+<div id="sheet"></div><div id="pages"></div>
+</div>
+</section>
+<aside class="right">
+<div class="panel inspector"><div class="section bar"><h2>影响归因</h2><button id="expandCause">查看拆解 ↗</button></div><div class="inside" id="attribution"></div></div>
+<div class="panel wire">
+<div class="section bar"><h2>星海快讯</h2><label class="switch"><input id="intel" type="checkbox" checked><span></span>前线直报</label></div>
+<div class="channels" id="channels"><button data-topic="all" class="on">全部</button><button data-topic="war">战报</button><button data-topic="economy">产业</button><button data-topic="tape">行情</button><button data-topic="rumor">传闻</button></div>
+<div id="dispatch"></div>
+</div></aside>
+</main>
+<div role="status" id="status"></div>
+<dialog id="about"><section><div class="bar"><h2>数据从哪里来</h2><button id="dismiss">关闭 ×</button></div>
+<div id="guideText"></div></section></dialog>
+<script type="text/plain" id="workerProgram">/*WORKER*/</script>
+<script>/*BUNDLE*/</script>
+</body></html>

@@ -1,0 +1,1565 @@
+{
+  "summary": {
+    "version": 900,
+    "build": 611726,
+    "modified": true,
+    "time": 701.584,
+    "sectors": 143,
+    "stations": 1413,
+    "missingStationId": 0,
+    "stationStates": {
+      "(default)": 1393,
+      "construction": 16,
+      "wreck": 4
+    },
+    "stationWithOfferSection": 1227,
+    "offers": {
+      "buy": 10082,
+      "sell": 1670
+    },
+    "tradeInProgress": 72,
+    "virtualMoneyFlags": 61,
+    "ownAccountNode": 1,
+    "productionModules": 1920,
+    "productionStates": {
+      "(missing)": 18,
+      "choosingitem": 10,
+      "producing": 1536,
+      "waitingforresources": 355
+    },
+    "originalProduct": 856,
+    "producers": 856,
+    "candidates": 856,
+    "candidatesWithPrimaryAsk": 840,
+    "primaryCargoChecked": 850,
+    "primaryCargoMatched": 850,
+    "primaryAskChecked": 821,
+    "primaryAskMatched": 821,
+    "primaryStoredAndOffered": 840,
+    "primaryStoredDiffersFromOffered": 337,
+    "primaryInitOnlyWithChangedAsk": 106,
+    "candidatesByOwner": {
+      "antigone": 74,
+      "argon": 98,
+      "boron": 43,
+      "freesplit": 88,
+      "hatikvah": 4,
+      "holyorder": 91,
+      "loanshark": 21,
+      "paranid": 87,
+      "pioneers": 39,
+      "scaleplate": 17,
+      "scavenger": 9,
+      "split": 91,
+      "teladi": 136,
+      "terran": 31,
+      "xenon": 27
+    },
+    "candidatesByProduct": {
+      "advancedcomposites": 19,
+      "advancedelectronics": 16,
+      "antimattercells": 11,
+      "antimatterconverters": 16,
+      "bofu": 2,
+      "bogas": 2,
+      "cheltmeat": 3,
+      "claytronics": 20,
+      "computronicsubstrate": 15,
+      "dronecomponents": 14,
+      "energycells": 82,
+      "engineparts": 11,
+      "fieldcoils": 11,
+      "foodrations": 14,
+      "graphene": 37,
+      "hullparts": 59,
+      "majadust": 7,
+      "majasnails": 10,
+      "meat": 5,
+      "medicalsupplies": 72,
+      "metallicmicrolattice": 6,
+      "microchips": 36,
+      "missilecomponents": 17,
+      "nostropoil": 7,
+      "plankton": 1,
+      "plasmaconductors": 25,
+      "proteinpaste": 4,
+      "quantumtubes": 20,
+      "refinedmetals": 28,
+      "scanningarrays": 20,
+      "scrapmetal": 9,
+      "scruffinfruits": 11,
+      "shieldcomponents": 13,
+      "siliconcarbide": 6,
+      "siliconwafers": 23,
+      "smartchips": 31,
+      "sojabeans": 5,
+      "sojahusk": 7,
+      "spacefuel": 7,
+      "spaceweed": 8,
+      "spices": 23,
+      "stimulants": 3,
+      "sunriseflowers": 5,
+      "superfluidcoolant": 18,
+      "swampplant": 5,
+      "teladianium": 5,
+      "terranmre": 8,
+      "turretcomponents": 16,
+      "water": 29,
+      "weaponcomponents": 25,
+      "wheat": 9
+    },
+    "rows": {
+      "cargo/collect": 829,
+      "cargo/construction": 6026,
+      "cargo/consume": 5021,
+      "cargo/drop": 117,
+      "cargo/init": 7021,
+      "cargo/produce": 994,
+      "cargo/recycle": 6,
+      "cargo/script_remove": 8,
+      "cargo/surplus": 1,
+      "cargo/trade": 4476,
+      "money/init": 1,
+      "money/transfer": 1,
+      "tradeoffer/buyoffer": 14730,
+      "tradeoffer/selloffer": 5682
+    },
+    "cargoRowsWithStationOwner": 22700,
+    "cargoRowsTradeWithStationOwner": 3702,
+    "cargoRowsTradeWithPrice": 0,
+    "cargoTradeAttributes": [
+      "owner",
+      "time",
+      "type",
+      "v",
+      "ware"
+    ],
+    "cargoEndChecked": 6850,
+    "cargoEndMatched": 6745,
+    "moneyLogs": 2
+  },
+  "examples": [
+    {
+      "time": 701.584,
+      "version": 900,
+      "primary": {
+        "code": "KGW-441",
+        "id": "[0x362ae]",
+        "owner": "argon",
+        "sector": "cluster_08_sector001_macro",
+        "product": "hullparts",
+        "modules": 4,
+        "productionStates": [
+          "producing",
+          "producing",
+          "producing",
+          "producing"
+        ],
+        "stored": 12289,
+        "ask": {
+          "ware": "hullparts",
+          "side": "sell",
+          "priceRaw": 19539,
+          "amount": 9539,
+          "flags": "invertfactionrestriction"
+        },
+        "cargoHistory": [
+          {
+            "kind": "init",
+            "time": 0,
+            "v": 16952,
+            "endTime": 0,
+            "endValue": 16952
+          },
+          {
+            "kind": "trade",
+            "time": 258.284,
+            "v": 16212,
+            "endTime": 258.284,
+            "endValue": 16212
+          },
+          {
+            "kind": "trade",
+            "time": 302.636,
+            "v": 15529,
+            "endTime": 302.636,
+            "endValue": 15529
+          },
+          {
+            "kind": "trade",
+            "time": 365.652,
+            "v": 15445,
+            "endTime": 365.652,
+            "endValue": 15445
+          },
+          {
+            "kind": "trade",
+            "time": 410.907,
+            "v": 14705,
+            "endTime": 410.907,
+            "endValue": 14705
+          },
+          {
+            "kind": "trade",
+            "time": 506.937,
+            "v": 12289,
+            "endTime": 506.937,
+            "endValue": 12289
+          }
+        ],
+        "askHistory": [
+          {
+            "kind": "selloffer",
+            "time": 0,
+            "v": 16952,
+            "priceRaw": 14600,
+            "endTime": 0,
+            "endValue": 16952,
+            "endPriceRaw": 14600
+          },
+          {
+            "kind": "selloffer",
+            "time": 97.361,
+            "v": 16212,
+            "priceRaw": 14671,
+            "endTime": 97.361,
+            "endValue": 16212,
+            "endPriceRaw": 14671
+          },
+          {
+            "kind": "selloffer",
+            "time": 125.068,
+            "v": 15529,
+            "priceRaw": 14864,
+            "endTime": 125.068,
+            "endValue": 15529,
+            "endPriceRaw": 14864
+          },
+          {
+            "kind": "selloffer",
+            "time": 135.888,
+            "v": 14789,
+            "priceRaw": 15179,
+            "endTime": 135.888,
+            "endValue": 14789,
+            "endPriceRaw": 15179
+          },
+          {
+            "kind": "selloffer",
+            "time": 142.219,
+            "v": 14705,
+            "priceRaw": 15221,
+            "endTime": 142.219,
+            "endValue": 14705,
+            "endPriceRaw": 15221
+          },
+          {
+            "kind": "selloffer",
+            "time": 300.234,
+            "v": 12289,
+            "priceRaw": 16911,
+            "endTime": 300.234,
+            "endValue": 12289,
+            "endPriceRaw": 16911
+          },
+          {
+            "kind": "selloffer",
+            "time": 339.476,
+            "v": 9539,
+            "priceRaw": 19600,
+            "endTime": 339.476,
+            "endValue": 9539,
+            "endPriceRaw": 19600
+          },
+          {
+            "kind": "selloffer",
+            "time": 653.357,
+            "v": 9539,
+            "priceRaw": 19539,
+            "endTime": 653.357,
+            "endValue": 9539,
+            "endPriceRaw": 19539
+          }
+        ]
+      },
+      "storage": {
+        "energycells": 1832,
+        "graphene": 1394,
+        "hullparts": 12289,
+        "refinedmetals": 6562,
+        "foodrations": 4757,
+        "medicalsupplies": 1963
+      },
+      "offers": [
+        {
+          "ware": "energycells",
+          "side": "buy",
+          "priceRaw": 1884,
+          "amount": 2780,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "foodrations",
+          "side": "buy",
+          "priceRaw": 2129,
+          "amount": 4243,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "graphene",
+          "side": "buy",
+          "priceRaw": 15938,
+          "amount": 912,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "hullparts",
+          "side": "sell",
+          "priceRaw": 19539,
+          "amount": 9539,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "medicalsupplies",
+          "side": "buy",
+          "priceRaw": 7726,
+          "amount": 3437,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "refinedmetals",
+          "side": "buy",
+          "priceRaw": 17459,
+          "amount": 9583,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "majadust",
+          "side": "buy",
+          "priceRaw": 57260,
+          "amount": 400,
+          "flags": "buyercargovirtual|buyermoneyvirtual|invertfactionrestriction|shady"
+        },
+        {
+          "ware": "spacefuel",
+          "side": "buy",
+          "priceRaw": 36660,
+          "amount": 450,
+          "flags": "buyercargovirtual|buyermoneyvirtual|invertfactionrestriction|shady"
+        },
+        {
+          "ware": "spaceweed",
+          "side": "buy",
+          "priceRaw": 45620,
+          "amount": 500,
+          "flags": "buyercargovirtual|buyermoneyvirtual|invertfactionrestriction|shady"
+        },
+        {
+          "ware": "stimulants",
+          "side": "buy",
+          "priceRaw": 93500,
+          "amount": 350,
+          "flags": "buyercargovirtual|buyermoneyvirtual|invertfactionrestriction|shady"
+        }
+      ],
+      "inProgress": 0,
+      "hasOwnAccountNode": false
+    },
+    {
+      "time": 701.584,
+      "version": 900,
+      "primary": {
+        "code": "EOB-617",
+        "id": "[0x3068a]",
+        "owner": "holyorder",
+        "sector": "cluster_36_sector001_macro",
+        "product": "microchips",
+        "modules": 1,
+        "productionStates": [
+          "waitingforresources"
+        ],
+        "stored": 2456,
+        "ask": {
+          "ware": "microchips",
+          "side": "sell",
+          "priceRaw": 96190,
+          "amount": 2456,
+          "flags": "invertfactionrestriction"
+        },
+        "cargoHistory": [
+          {
+            "kind": "init",
+            "time": 0,
+            "v": 6718,
+            "endTime": 0,
+            "endValue": 6718
+          },
+          {
+            "kind": "trade",
+            "time": 184.308,
+            "v": 6632,
+            "endTime": 184.308,
+            "endValue": 6632
+          },
+          {
+            "kind": "trade",
+            "time": 280.401,
+            "v": 6202,
+            "endTime": 280.401,
+            "endValue": 6202
+          },
+          {
+            "kind": "trade",
+            "time": 298.529,
+            "v": 5043,
+            "endTime": 298.529,
+            "endValue": 5043
+          },
+          {
+            "kind": "trade",
+            "time": 338.752,
+            "v": 4613,
+            "endTime": 338.752,
+            "endValue": 4613
+          },
+          {
+            "kind": "trade",
+            "time": 391.775,
+            "v": 3454,
+            "endTime": 391.775,
+            "endValue": 3454
+          },
+          {
+            "kind": "trade",
+            "time": 477.886,
+            "v": 2384,
+            "endTime": 477.886,
+            "endValue": 2384
+          },
+          {
+            "kind": "produce",
+            "time": 679.436,
+            "v": 2456,
+            "endTime": 679.436,
+            "endValue": 2456
+          }
+        ],
+        "askHistory": [
+          {
+            "kind": "selloffer",
+            "time": 0,
+            "v": 6718,
+            "priceRaw": 80500,
+            "endTime": 0,
+            "endValue": 6718,
+            "endPriceRaw": 80500
+          },
+          {
+            "kind": "selloffer",
+            "time": 102.795,
+            "v": 6632,
+            "priceRaw": 80500,
+            "endTime": 102.795,
+            "endValue": 6632,
+            "endPriceRaw": 80500
+          },
+          {
+            "kind": "selloffer",
+            "time": 103.944,
+            "v": 6202,
+            "priceRaw": 80500,
+            "endTime": 103.944,
+            "endValue": 6202,
+            "endPriceRaw": 80500
+          },
+          {
+            "kind": "selloffer",
+            "time": 105.416,
+            "v": 5772,
+            "priceRaw": 80500,
+            "endTime": 105.416,
+            "endValue": 5772,
+            "endPriceRaw": 80500
+          },
+          {
+            "kind": "selloffer",
+            "time": 190.837,
+            "v": 4613,
+            "priceRaw": 82070,
+            "endTime": 190.837,
+            "endValue": 4613,
+            "endPriceRaw": 82070
+          },
+          {
+            "kind": "selloffer",
+            "time": 194.447,
+            "v": 3454,
+            "priceRaw": 88653,
+            "endTime": 194.447,
+            "endValue": 3454,
+            "endPriceRaw": 88653
+          },
+          {
+            "kind": "selloffer",
+            "time": 239.158,
+            "v": 2384,
+            "priceRaw": 96740,
+            "endTime": 239.158,
+            "endValue": 2384,
+            "endPriceRaw": 96740
+          },
+          {
+            "kind": "selloffer",
+            "time": 581.805,
+            "v": 2384,
+            "t2": 679.436,
+            "v2": 2456,
+            "priceRaw": 96740,
+            "price2Raw": 96190,
+            "endTime": 679.436,
+            "endValue": 2456,
+            "endPriceRaw": 96190
+          }
+        ]
+      },
+      "storage": {
+        "microchips": 2456,
+        "siliconwafers": 21601,
+        "medicalsupplies": 1260,
+        "sojahusk": 1500
+      },
+      "offers": [
+        {
+          "ware": "energycells",
+          "side": "buy",
+          "priceRaw": 2200,
+          "amount": 8954,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "energycells",
+          "side": "buy",
+          "priceRaw": 1900,
+          "amount": 9293,
+          "flags": "supplies|invertfactionrestriction"
+        },
+        {
+          "ware": "medicalsupplies",
+          "side": "buy",
+          "priceRaw": 6640,
+          "amount": 1170,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "microchips",
+          "side": "sell",
+          "priceRaw": 96190,
+          "amount": 2456,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "missilecomponents",
+          "side": "buy",
+          "priceRaw": 1100,
+          "amount": 9894,
+          "flags": "supplies|invertfactionrestriction"
+        },
+        {
+          "ware": "siliconwafers",
+          "side": "buy",
+          "priceRaw": 26624,
+          "amount": 13219,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "sojahusk",
+          "side": "buy",
+          "priceRaw": 3000,
+          "amount": 1092,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "majadust",
+          "side": "buy",
+          "priceRaw": 42343,
+          "amount": 180,
+          "flags": "buyercargovirtual|buyermoneyvirtual|invertfactionrestriction|shady"
+        },
+        {
+          "ware": "spacefuel",
+          "side": "buy",
+          "priceRaw": 27122,
+          "amount": 230,
+          "flags": "buyercargovirtual|buyermoneyvirtual|invertfactionrestriction|shady"
+        },
+        {
+          "ware": "spaceweed",
+          "side": "buy",
+          "priceRaw": 33715,
+          "amount": 280,
+          "flags": "buyercargovirtual|buyermoneyvirtual|invertfactionrestriction|shady"
+        },
+        {
+          "ware": "stimulants",
+          "side": "buy",
+          "priceRaw": 69118,
+          "amount": 130,
+          "flags": "buyercargovirtual|buyermoneyvirtual|invertfactionrestriction|shady"
+        }
+      ],
+      "inProgress": 0,
+      "hasOwnAccountNode": false
+    },
+    {
+      "time": 701.584,
+      "version": 900,
+      "primary": {
+        "code": "BIL-614",
+        "id": "[0x40ec2]",
+        "owner": "argon",
+        "sector": "cluster_46_sector001_macro",
+        "product": "spices",
+        "modules": 1,
+        "productionStates": [
+          "producing"
+        ],
+        "stored": 10769,
+        "ask": {
+          "ware": "spices",
+          "side": "sell",
+          "priceRaw": 2115,
+          "amount": 10769,
+          "flags": "invertfactionrestriction"
+        },
+        "cargoHistory": [
+          {
+            "kind": "init",
+            "time": 0,
+            "v": 14669,
+            "endTime": 0,
+            "endValue": 14669
+          },
+          {
+            "kind": "trade",
+            "time": 220.049,
+            "v": 13229,
+            "endTime": 220.049,
+            "endValue": 13229
+          },
+          {
+            "kind": "trade",
+            "time": 646.153,
+            "v": 10269,
+            "endTime": 646.153,
+            "endValue": 10269
+          },
+          {
+            "kind": "produce",
+            "time": 670.829,
+            "v": 10769,
+            "endTime": 670.829,
+            "endValue": 10769
+          }
+        ],
+        "askHistory": [
+          {
+            "kind": "selloffer",
+            "time": 0,
+            "v": 14669,
+            "priceRaw": 1747,
+            "endTime": 0,
+            "endValue": 14669,
+            "endPriceRaw": 1747
+          },
+          {
+            "kind": "selloffer",
+            "time": 108.85,
+            "v": 13229,
+            "priceRaw": 1881,
+            "endTime": 108.85,
+            "endValue": 13229,
+            "endPriceRaw": 1881
+          },
+          {
+            "kind": "selloffer",
+            "time": 179.812,
+            "v": 10269,
+            "priceRaw": 2162,
+            "endTime": 179.812,
+            "endValue": 10269,
+            "endPriceRaw": 2162
+          },
+          {
+            "kind": "selloffer",
+            "time": 670.854,
+            "v": 10769,
+            "priceRaw": 2115,
+            "endTime": 670.854,
+            "endValue": 10769,
+            "endPriceRaw": 2115
+          }
+        ]
+      },
+      "storage": {
+        "energycells": 487,
+        "spices": 10769,
+        "water": 2096,
+        "foodrations": 255,
+        "medicalsupplies": 150
+      },
+      "offers": [
+        {
+          "ware": "dronecomponents",
+          "side": "buy",
+          "priceRaw": 102800,
+          "amount": 4,
+          "flags": "supplies|invertfactionrestriction"
+        },
+        {
+          "ware": "energycells",
+          "side": "buy",
+          "priceRaw": 2133,
+          "amount": 1469,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "foodrations",
+          "side": "buy",
+          "priceRaw": 2259,
+          "amount": 285,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "medicalsupplies",
+          "side": "buy",
+          "priceRaw": 7103,
+          "amount": 174,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "smartchips",
+          "side": "buy",
+          "priceRaw": 6300,
+          "amount": 40,
+          "flags": "supplies|invertfactionrestriction"
+        },
+        {
+          "ware": "spices",
+          "side": "sell",
+          "priceRaw": 2115,
+          "amount": 10769,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "water",
+          "side": "buy",
+          "priceRaw": 5817,
+          "amount": 1817,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "majadust",
+          "side": "buy",
+          "priceRaw": 35395,
+          "amount": 118,
+          "flags": "buyercargovirtual|buyermoneyvirtual|invertfactionrestriction|shady"
+        },
+        {
+          "ware": "spacefuel",
+          "side": "buy",
+          "priceRaw": 22679,
+          "amount": 168,
+          "flags": "buyercargovirtual|buyermoneyvirtual|invertfactionrestriction|shady"
+        },
+        {
+          "ware": "spaceweed",
+          "side": "buy",
+          "priceRaw": 28170,
+          "amount": 218,
+          "flags": "buyercargovirtual|buyermoneyvirtual|invertfactionrestriction|shady"
+        },
+        {
+          "ware": "stimulants",
+          "side": "buy",
+          "priceRaw": 57759,
+          "amount": 68,
+          "flags": "buyercargovirtual|buyermoneyvirtual|invertfactionrestriction|shady"
+        }
+      ],
+      "inProgress": 0,
+      "hasOwnAccountNode": false
+    },
+    {
+      "time": 701.584,
+      "version": 900,
+      "primary": {
+        "code": "ACJ-359",
+        "id": "[0x41da7]",
+        "owner": "freesplit",
+        "sector": "cluster_408_sector002_macro",
+        "product": "hullparts",
+        "modules": 2,
+        "productionStates": [
+          "producing",
+          "producing"
+        ],
+        "stored": 7199,
+        "ask": {
+          "ware": "hullparts",
+          "side": "sell",
+          "priceRaw": 19654,
+          "amount": 7199,
+          "flags": "invertfactionrestriction"
+        },
+        "cargoHistory": [
+          {
+            "kind": "init",
+            "time": 0,
+            "v": 7199,
+            "endTime": 0,
+            "endValue": 7199
+          }
+        ],
+        "askHistory": [
+          {
+            "kind": "selloffer",
+            "time": 0,
+            "v": 7199,
+            "priceRaw": 18457,
+            "endTime": 0,
+            "endValue": 7199,
+            "endPriceRaw": 18457
+          },
+          {
+            "kind": "selloffer",
+            "time": 654.091,
+            "v": 7199,
+            "priceRaw": 19654,
+            "endTime": 654.091,
+            "endValue": 7199,
+            "endPriceRaw": 19654
+          }
+        ]
+      },
+      "storage": {
+        "energycells": 1164,
+        "graphene": 635,
+        "hullparts": 7199,
+        "refinedmetals": 4072,
+        "medicalsupplies": 1693,
+        "scruffinfruits": 647
+      },
+      "offers": [
+        {
+          "ware": "energycells",
+          "side": "buy",
+          "priceRaw": 1933,
+          "amount": 1693,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "graphene",
+          "side": "buy",
+          "priceRaw": 19696,
+          "amount": 793,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "hullparts",
+          "side": "sell",
+          "priceRaw": 19654,
+          "amount": 7199,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "medicalsupplies",
+          "side": "buy",
+          "priceRaw": 6198,
+          "amount": 1223,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "refinedmetals",
+          "side": "buy",
+          "priceRaw": 18079,
+          "amount": 5930,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "cheltmeat",
+          "side": "buy",
+          "priceRaw": 7200,
+          "amount": 1101,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "scruffinfruits",
+          "side": "buy",
+          "priceRaw": 3087,
+          "amount": 843,
+          "flags": "invertfactionrestriction"
+        }
+      ],
+      "inProgress": 0,
+      "hasOwnAccountNode": false
+    },
+    {
+      "time": 701.584,
+      "version": 900,
+      "primary": {
+        "code": "CXD-220",
+        "id": "[0x40952]",
+        "owner": "argon",
+        "sector": "cluster_06_sector001_macro",
+        "product": "refinedmetals",
+        "modules": 1,
+        "productionStates": [
+          "producing"
+        ],
+        "stored": 8864,
+        "ask": {
+          "ware": "refinedmetals",
+          "side": "sell",
+          "priceRaw": 14195,
+          "amount": 8864,
+          "flags": "invertfactionrestriction"
+        },
+        "cargoHistory": [
+          {
+            "kind": "init",
+            "time": 0,
+            "v": 8512,
+            "endTime": 0,
+            "endValue": 8512
+          },
+          {
+            "kind": "produce",
+            "time": 185.54,
+            "v": 8600,
+            "t2": 634.269,
+            "v2": 8864,
+            "endTime": 634.269,
+            "endValue": 8864
+          }
+        ],
+        "askHistory": [
+          {
+            "kind": "selloffer",
+            "time": 0,
+            "v": 8512,
+            "t2": 634.285,
+            "v2": 8864,
+            "priceRaw": 14402,
+            "price2Raw": 14038,
+            "endTime": 634.285,
+            "endValue": 8864,
+            "endPriceRaw": 14038
+          },
+          {
+            "kind": "selloffer",
+            "time": 697.295,
+            "v": 8864,
+            "priceRaw": 14195,
+            "endTime": 697.295,
+            "endValue": 8864,
+            "endPriceRaw": 14195
+          }
+        ]
+      },
+      "storage": {
+        "energycells": 15491,
+        "refinedmetals": 8864,
+        "foodrations": 1056,
+        "medicalsupplies": 717,
+        "ore": 26310
+      },
+      "offers": [
+        {
+          "ware": "dronecomponents",
+          "side": "buy",
+          "priceRaw": 102800,
+          "amount": 2,
+          "flags": "supplies|invertfactionrestriction"
+        },
+        {
+          "ware": "foodrations",
+          "side": "buy",
+          "priceRaw": 2146,
+          "amount": 969,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "medicalsupplies",
+          "side": "buy",
+          "priceRaw": 6284,
+          "amount": 498,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "ore",
+          "side": "buy",
+          "priceRaw": 5201,
+          "amount": 23690,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "refinedmetals",
+          "side": "sell",
+          "priceRaw": 14195,
+          "amount": 8864,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "smartchips",
+          "side": "buy",
+          "priceRaw": 6300,
+          "amount": 20,
+          "flags": "supplies|invertfactionrestriction"
+        }
+      ],
+      "inProgress": 0,
+      "hasOwnAccountNode": false
+    },
+    {
+      "time": 701.584,
+      "version": 900,
+      "primary": {
+        "code": "AUA-264",
+        "id": "[0x3daa7]",
+        "owner": "teladi",
+        "sector": "cluster_03_sector001_macro",
+        "product": "hullparts",
+        "modules": 2,
+        "productionStates": [
+          "producing",
+          "producing"
+        ],
+        "stored": 7264,
+        "ask": {
+          "ware": "hullparts",
+          "side": "sell",
+          "priceRaw": 20927,
+          "amount": 7264,
+          "flags": "invertfactionrestriction"
+        },
+        "cargoHistory": [
+          {
+            "kind": "init",
+            "time": 0,
+            "v": 13094,
+            "endTime": 0,
+            "endValue": 13094
+          },
+          {
+            "kind": "trade",
+            "time": 312.272,
+            "v": 11961,
+            "endTime": 312.272,
+            "endValue": 11961
+          },
+          {
+            "kind": "trade",
+            "time": 355.721,
+            "v": 10955,
+            "endTime": 355.721,
+            "endValue": 10955
+          },
+          {
+            "kind": "trade",
+            "time": 419.152,
+            "v": 9697,
+            "endTime": 419.152,
+            "endValue": 9697
+          },
+          {
+            "kind": "trade",
+            "time": 438.736,
+            "v": 7264,
+            "endTime": 438.736,
+            "endValue": 7264
+          }
+        ],
+        "askHistory": [
+          {
+            "kind": "selloffer",
+            "time": 0,
+            "v": 13094,
+            "priceRaw": 14600,
+            "endTime": 0,
+            "endValue": 13094,
+            "endPriceRaw": 14600
+          },
+          {
+            "kind": "selloffer",
+            "time": 121.463,
+            "v": 11961,
+            "priceRaw": 14851,
+            "endTime": 121.463,
+            "endValue": 11961,
+            "endPriceRaw": 14851
+          },
+          {
+            "kind": "selloffer",
+            "time": 146.734,
+            "v": 10955,
+            "priceRaw": 15467,
+            "endTime": 146.734,
+            "endValue": 10955,
+            "endPriceRaw": 15467
+          },
+          {
+            "kind": "selloffer",
+            "time": 147.025,
+            "v": 9697,
+            "priceRaw": 16632,
+            "endTime": 147.025,
+            "endValue": 9697,
+            "endPriceRaw": 16632
+          },
+          {
+            "kind": "selloffer",
+            "time": 214.654,
+            "v": 7264,
+            "priceRaw": 19691,
+            "endTime": 214.654,
+            "endValue": 7264,
+            "endPriceRaw": 19691
+          },
+          {
+            "kind": "selloffer",
+            "time": 588.264,
+            "v": 7264,
+            "priceRaw": 20927,
+            "endTime": 588.264,
+            "endValue": 7264,
+            "endPriceRaw": 20927
+          }
+        ]
+      },
+      "storage": {
+        "energycells": 1263,
+        "graphene": 745,
+        "hullparts": 7264,
+        "teladianium": 4960,
+        "medicalsupplies": 1358,
+        "nostropoil": 1413
+      },
+      "offers": [
+        {
+          "ware": "dronecomponents",
+          "side": "buy",
+          "priceRaw": 102800,
+          "amount": 16,
+          "flags": "supplies|invertfactionrestriction"
+        },
+        {
+          "ware": "energycells",
+          "side": "buy",
+          "priceRaw": 1924,
+          "amount": 1869,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "graphene",
+          "side": "buy",
+          "priceRaw": 18973,
+          "amount": 821,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "hullparts",
+          "side": "sell",
+          "priceRaw": 20927,
+          "amount": 7264,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "medicalsupplies",
+          "side": "buy",
+          "priceRaw": 7054,
+          "amount": 1558,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "nostropoil",
+          "side": "buy",
+          "priceRaw": 3245,
+          "amount": 1049,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "smartchips",
+          "side": "buy",
+          "priceRaw": 6300,
+          "amount": 240,
+          "flags": "supplies|invertfactionrestriction"
+        },
+        {
+          "ware": "teladianium",
+          "side": "buy",
+          "priceRaw": 19762,
+          "amount": 3026,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "majadust",
+          "side": "buy",
+          "priceRaw": 43731,
+          "amount": 237,
+          "flags": "buyercargovirtual|buyermoneyvirtual|invertfactionrestriction|shady"
+        },
+        {
+          "ware": "spacefuel",
+          "side": "buy",
+          "priceRaw": 28009,
+          "amount": 287,
+          "flags": "buyercargovirtual|buyermoneyvirtual|invertfactionrestriction|shady"
+        },
+        {
+          "ware": "spaceweed",
+          "side": "buy",
+          "priceRaw": 34823,
+          "amount": 337,
+          "flags": "buyercargovirtual|buyermoneyvirtual|invertfactionrestriction|shady"
+        },
+        {
+          "ware": "stimulants",
+          "side": "buy",
+          "priceRaw": 71386,
+          "amount": 187,
+          "flags": "buyercargovirtual|buyermoneyvirtual|invertfactionrestriction|shady"
+        }
+      ],
+      "inProgress": 0,
+      "hasOwnAccountNode": false
+    },
+    {
+      "time": 701.584,
+      "version": 900,
+      "primary": {
+        "code": "DCR-141",
+        "id": "[0x40200]",
+        "owner": "argon",
+        "sector": "cluster_30_sector001_macro",
+        "product": "energycells",
+        "modules": 1,
+        "productionStates": [
+          "producing"
+        ],
+        "stored": 61224,
+        "ask": {
+          "ware": "energycells",
+          "side": "sell",
+          "priceRaw": 2199,
+          "amount": 399,
+          "flags": "invertfactionrestriction"
+        },
+        "cargoHistory": [
+          {
+            "kind": "init",
+            "time": 0,
+            "v": 98218,
+            "endTime": 0,
+            "endValue": 98218
+          },
+          {
+            "kind": "trade",
+            "time": 205.176,
+            "v": 97114,
+            "endTime": 205.176,
+            "endValue": 97114
+          },
+          {
+            "kind": "trade",
+            "time": 246.709,
+            "v": 94762,
+            "endTime": 246.709,
+            "endValue": 94762
+          },
+          {
+            "kind": "produce",
+            "time": 271.089,
+            "v": 94895,
+            "endTime": 271.089,
+            "endValue": 94895
+          },
+          {
+            "kind": "trade",
+            "time": 271.114,
+            "v": 92543,
+            "endTime": 271.114,
+            "endValue": 92543
+          },
+          {
+            "kind": "trade",
+            "time": 296.475,
+            "v": 89278,
+            "endTime": 296.475,
+            "endValue": 89278
+          },
+          {
+            "kind": "produce",
+            "time": 337.87,
+            "v": 89411,
+            "endTime": 337.87,
+            "endValue": 89411
+          },
+          {
+            "kind": "trade",
+            "time": 337.916,
+            "v": 81623,
+            "endTime": 337.916,
+            "endValue": 81623
+          },
+          {
+            "kind": "produce",
+            "time": 404.943,
+            "v": 81756,
+            "endTime": 404.943,
+            "endValue": 81756
+          },
+          {
+            "kind": "trade",
+            "time": 408.877,
+            "v": 78732,
+            "endTime": 408.877,
+            "endValue": 78732
+          },
+          {
+            "kind": "trade",
+            "time": 446.335,
+            "v": 68892,
+            "endTime": 446.335,
+            "endValue": 68892
+          },
+          {
+            "kind": "produce",
+            "time": 452.359,
+            "v": 69025,
+            "endTime": 452.359,
+            "endValue": 69025
+          },
+          {
+            "kind": "trade",
+            "time": 505.464,
+            "v": 60825,
+            "endTime": 505.464,
+            "endValue": 60825
+          },
+          {
+            "kind": "produce",
+            "time": 511.468,
+            "v": 60958,
+            "t2": 641.419,
+            "v2": 61224,
+            "endTime": 641.419,
+            "endValue": 61224
+          }
+        ],
+        "askHistory": [
+          {
+            "kind": "selloffer",
+            "time": 0,
+            "v": 98218,
+            "priceRaw": 1000,
+            "endTime": 0,
+            "endValue": 98218,
+            "endPriceRaw": 1000
+          },
+          {
+            "kind": "selloffer",
+            "time": 74.684,
+            "v": 88378,
+            "priceRaw": 1045,
+            "endTime": 74.684,
+            "endValue": 88378,
+            "endPriceRaw": 1045
+          },
+          {
+            "kind": "selloffer",
+            "time": 96.541,
+            "v": 85113,
+            "priceRaw": 1071,
+            "endTime": 96.541,
+            "endValue": 85113,
+            "endPriceRaw": 1071
+          },
+          {
+            "kind": "selloffer",
+            "time": 101.4,
+            "v": 82761,
+            "priceRaw": 1094,
+            "endTime": 101.4,
+            "endValue": 82761,
+            "endPriceRaw": 1094
+          },
+          {
+            "kind": "selloffer",
+            "time": 111.439,
+            "v": 80409,
+            "priceRaw": 1119,
+            "endTime": 111.439,
+            "endValue": 80409,
+            "endPriceRaw": 1119
+          },
+          {
+            "kind": "selloffer",
+            "time": 122.541,
+            "v": 79305,
+            "priceRaw": 1131,
+            "endTime": 122.541,
+            "endValue": 79305,
+            "endPriceRaw": 1131
+          },
+          {
+            "kind": "selloffer",
+            "time": 136.072,
+            "v": 71105,
+            "priceRaw": 1237,
+            "endTime": 136.072,
+            "endValue": 71105,
+            "endPriceRaw": 1237
+          },
+          {
+            "kind": "selloffer",
+            "time": 137.82,
+            "v": 68081,
+            "priceRaw": 1282,
+            "endTime": 137.82,
+            "endValue": 68081,
+            "endPriceRaw": 1282
+          },
+          {
+            "kind": "selloffer",
+            "time": 172.131,
+            "v": 60293,
+            "priceRaw": 1406,
+            "endTime": 172.131,
+            "endValue": 60293,
+            "endPriceRaw": 1406
+          },
+          {
+            "kind": "selloffer",
+            "time": 244.608,
+            "v": 58512,
+            "priceRaw": 1436,
+            "endTime": 244.608,
+            "endValue": 58512,
+            "endPriceRaw": 1436
+          },
+          {
+            "kind": "selloffer",
+            "time": 271.089,
+            "v": 58645,
+            "priceRaw": 1434,
+            "endTime": 271.089,
+            "endValue": 58645,
+            "endPriceRaw": 1434
+          },
+          {
+            "kind": "selloffer",
+            "time": 337.87,
+            "v": 58778,
+            "priceRaw": 1431,
+            "endTime": 337.87,
+            "endValue": 58778,
+            "endPriceRaw": 1431
+          },
+          {
+            "kind": "selloffer",
+            "time": 404.943,
+            "v": 58911,
+            "priceRaw": 1429,
+            "endTime": 404.943,
+            "endValue": 58911,
+            "endPriceRaw": 1429
+          },
+          {
+            "kind": "selloffer",
+            "time": 452.381,
+            "v": 59044,
+            "priceRaw": 1427,
+            "endTime": 452.381,
+            "endValue": 59044,
+            "endPriceRaw": 1427
+          },
+          {
+            "kind": "selloffer",
+            "time": 465.205,
+            "priceRaw": 2200,
+            "endTime": 465.205,
+            "endPriceRaw": 2200
+          },
+          {
+            "kind": "selloffer",
+            "time": 511.479,
+            "v": 133,
+            "t2": 641.419,
+            "v2": 399,
+            "priceRaw": 2199,
+            "endTime": 641.419,
+            "endValue": 399
+          }
+        ]
+      },
+      "storage": {
+        "energycells": 61224,
+        "foodrations": 395,
+        "medicalsupplies": 470
+      },
+      "offers": [
+        {
+          "ware": "energycells",
+          "side": "sell",
+          "priceRaw": 2199,
+          "amount": 399,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "foodrations",
+          "side": "buy",
+          "priceRaw": 2220,
+          "amount": 415,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "medicalsupplies",
+          "side": "buy",
+          "priceRaw": 4410,
+          "amount": 16,
+          "flags": "invertfactionrestriction"
+        },
+        {
+          "ware": "majadust",
+          "side": "buy",
+          "priceRaw": 34546,
+          "amount": 127,
+          "flags": "buyercargovirtual|buyermoneyvirtual|invertfactionrestriction|shady"
+        },
+        {
+          "ware": "spacefuel",
+          "side": "buy",
+          "priceRaw": 22136,
+          "amount": 177,
+          "flags": "buyercargovirtual|buyermoneyvirtual|invertfactionrestriction|shady"
+        },
+        {
+          "ware": "spaceweed",
+          "side": "buy",
+          "priceRaw": 27492,
+          "amount": 227,
+          "flags": "buyercargovirtual|buyermoneyvirtual|invertfactionrestriction|shady"
+        },
+        {
+          "ware": "stimulants",
+          "side": "buy",
+          "priceRaw": 56372,
+          "amount": 77,
+          "flags": "buyercargovirtual|buyermoneyvirtual|invertfactionrestriction|shady"
+        }
+      ],
+      "inProgress": 0,
+      "hasOwnAccountNode": false
+    }
+  ]
+}

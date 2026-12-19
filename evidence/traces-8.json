@@ -1,0 +1,3564 @@
+[
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "argon",
+    "code": "FBD-848",
+    "product": "hullparts",
+    "sector": "cluster_08_sector001_macro",
+    "oldId": "[0x1eb4ef]",
+    "newId": "[0xc6d7]",
+    "oldAskRaw": 17141,
+    "newAskRaw": 20543,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 20469,
+      "produced": 2871,
+      "tradeOut": 7880,
+      "closing": 15460
+    },
+    "activity": {
+      "code": "FBD-848",
+      "owner": "argon",
+      "first": {
+        "produced": 882,
+        "tradeOut": 1274,
+        "minVolume": 882
+      },
+      "second": {
+        "produced": 996,
+        "tradeOut": 3270,
+        "minVolume": 996
+      },
+      "relative": 112.925170
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 21289,
+        "endTime": 0,
+        "endValue": 21289
+      },
+      {
+        "kind": "trade",
+        "time": 248.352,
+        "v": 20469,
+        "endTime": 248.352,
+        "endValue": 20469
+      },
+      {
+        "kind": "trade",
+        "time": 727.655,
+        "v": 19211,
+        "endTime": 727.655,
+        "endValue": 19211
+      },
+      {
+        "kind": "trade",
+        "time": 884.984,
+        "v": 17953,
+        "endTime": 884.984,
+        "endValue": 17953
+      },
+      {
+        "kind": "trade",
+        "time": 913.749,
+        "v": 17270,
+        "endTime": 913.749,
+        "endValue": 17270
+      },
+      {
+        "kind": "produce",
+        "time": 953.733,
+        "v": 18152,
+        "endTime": 953.733,
+        "endValue": 18152
+      },
+      {
+        "kind": "trade",
+        "time": 1743.053,
+        "v": 17561,
+        "endTime": 1743.053,
+        "endValue": 17561
+      },
+      {
+        "kind": "produce",
+        "time": 1848.258,
+        "v": 18557,
+        "endTime": 1848.258,
+        "endValue": 18557
+      },
+      {
+        "kind": "trade",
+        "time": 1983.448,
+        "v": 17299,
+        "endTime": 1983.448,
+        "endValue": 17299
+      },
+      {
+        "kind": "trade",
+        "time": 2217.019,
+        "v": 16293,
+        "endTime": 2217.019,
+        "endValue": 16293
+      },
+      {
+        "kind": "trade",
+        "time": 2423.612,
+        "v": 15287,
+        "endTime": 2423.612,
+        "endValue": 15287
+      },
+      {
+        "kind": "produce",
+        "time": 2739.575,
+        "v": 16280,
+        "endTime": 2739.575,
+        "endValue": 16280
+      },
+      {
+        "kind": "trade",
+        "time": 3084.087,
+        "v": 15460,
+        "endTime": 3084.087,
+        "endValue": 15460
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "argon",
+    "code": "BKX-794",
+    "product": "hullparts",
+    "sector": "cluster_29_sector001_macro",
+    "oldId": "[0x1eec5a]",
+    "newId": "[0x627ca]",
+    "oldAskRaw": 18067,
+    "newAskRaw": 21303,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 16855,
+      "produced": 4980,
+      "tradeOut": 5405,
+      "closing": 16430
+    },
+    "activity": {
+      "code": "BKX-794",
+      "owner": "argon",
+      "first": {
+        "produced": 1470,
+        "tradeOut": 3600,
+        "minVolume": 1470
+      },
+      "second": {
+        "produced": 1750,
+        "tradeOut": 1006,
+        "minVolume": 1006
+      },
+      "relative": 68.435374
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 18902,
+        "endTime": 0,
+        "endValue": 18902
+      },
+      {
+        "kind": "trade",
+        "time": 566.476,
+        "v": 16855,
+        "endTime": 566.476,
+        "endValue": 16855
+      },
+      {
+        "kind": "trade",
+        "time": 890.596,
+        "v": 16239,
+        "endTime": 890.596,
+        "endValue": 16239
+      },
+      {
+        "kind": "produce",
+        "time": 960.548,
+        "v": 17709,
+        "endTime": 960.548,
+        "endValue": 17709
+      },
+      {
+        "kind": "trade",
+        "time": 1600.659,
+        "v": 14109,
+        "endTime": 1600.659,
+        "endValue": 14109
+      },
+      {
+        "kind": "produce",
+        "time": 1866.927,
+        "v": 15859,
+        "endTime": 1866.927,
+        "endValue": 15859
+      },
+      {
+        "kind": "trade",
+        "time": 2204.06,
+        "v": 14853,
+        "endTime": 2204.06,
+        "endValue": 14853
+      },
+      {
+        "kind": "produce",
+        "time": 2763.054,
+        "v": 16613,
+        "endTime": 2763.054,
+        "endValue": 16613
+      },
+      {
+        "kind": "trade",
+        "time": 2893.952,
+        "v": 16430,
+        "endTime": 2893.952,
+        "endValue": 16430
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "argon",
+    "code": "HIV-999",
+    "product": "hullparts",
+    "sector": "cluster_29_sector002_macro",
+    "oldId": "[0x1f090c]",
+    "newId": "[0x61077]",
+    "oldAskRaw": 20918,
+    "newAskRaw": 22957,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 12542,
+      "produced": 3928,
+      "tradeOut": 7288,
+      "closing": 9182
+    },
+    "activity": {
+      "code": "HIV-999",
+      "owner": "argon",
+      "first": {
+        "produced": 1176,
+        "tradeOut": 3688,
+        "minVolume": 1176
+      },
+      "second": {
+        "produced": 1376,
+        "tradeOut": 3600,
+        "minVolume": 1376
+      },
+      "relative": 117.006803
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 16142,
+        "endTime": 0,
+        "endValue": 16142
+      },
+      {
+        "kind": "trade",
+        "time": 519.317,
+        "v": 12542,
+        "endTime": 519.317,
+        "endValue": 12542
+      },
+      {
+        "kind": "produce",
+        "time": 963.029,
+        "v": 13718,
+        "endTime": 963.029,
+        "endValue": 13718
+      },
+      {
+        "kind": "trade",
+        "time": 1451.044,
+        "v": 13113,
+        "endTime": 1451.044,
+        "endValue": 13113
+      },
+      {
+        "kind": "trade",
+        "time": 1522.95,
+        "v": 10030,
+        "endTime": 1522.95,
+        "endValue": 10030
+      },
+      {
+        "kind": "produce",
+        "time": 1859.152,
+        "v": 11406,
+        "endTime": 1859.152,
+        "endValue": 11406
+      },
+      {
+        "kind": "trade",
+        "time": 2474.273,
+        "v": 7806,
+        "endTime": 2474.273,
+        "endValue": 7806
+      },
+      {
+        "kind": "produce",
+        "time": 2768.021,
+        "v": 9182,
+        "endTime": 2768.021,
+        "endValue": 9182
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "argon",
+    "code": "AKE-086",
+    "product": "hullparts",
+    "sector": "cluster_07_sector001_macro",
+    "oldId": "[0x1efa57]",
+    "newId": "[0x75081]",
+    "oldAskRaw": 22388,
+    "newAskRaw": 25033,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 3702,
+      "produced": 954,
+      "tradeOut": 2416,
+      "closing": 2240
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 3702,
+        "endTime": 0,
+        "endValue": 3702
+      },
+      {
+        "kind": "produce",
+        "time": 952.605,
+        "v": 3996,
+        "endTime": 952.605,
+        "endValue": 3996
+      },
+      {
+        "kind": "trade",
+        "time": 1506.07,
+        "v": 1580,
+        "endTime": 1506.07,
+        "endValue": 1580
+      },
+      {
+        "kind": "produce",
+        "time": 1854.536,
+        "v": 1910,
+        "t2": 2755.989,
+        "v2": 2240,
+        "endTime": 2755.989,
+        "endValue": 2240
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "argon",
+    "code": "OSR-617",
+    "product": "hullparts",
+    "sector": "cluster_07_sector001_macro",
+    "oldId": "[0x1f0324]",
+    "newId": "[0x74fc8]",
+    "oldAskRaw": 23434,
+    "newAskRaw": 21795,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 3343,
+      "produced": 1064,
+      "tradeOut": 0,
+      "closing": 4407
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 3343,
+        "endTime": 0,
+        "endValue": 3343
+      },
+      {
+        "kind": "produce",
+        "time": 966.17,
+        "v": 3637,
+        "t2": 2762.261,
+        "v2": 4407,
+        "endTime": 2762.261,
+        "endValue": 4407
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "split",
+    "code": "BZL-099",
+    "product": "hullparts",
+    "sector": "cluster_404_sector001_macro",
+    "oldId": "[0x1e4d7b]",
+    "newId": "[0x1e2bd]",
+    "oldAskRaw": 24180,
+    "newAskRaw": 23414,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 3867,
+      "produced": 2022,
+      "tradeOut": 1336,
+      "closing": 4553
+    },
+    "activity": {
+      "code": "BZL-099",
+      "owner": "split",
+      "first": {
+        "produced": 588,
+        "tradeOut": 3,
+        "minVolume": 3
+      },
+      "second": {
+        "produced": 712,
+        "tradeOut": 1333,
+        "minVolume": 712
+      },
+      "relative": 23733.333333
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 5200,
+        "endTime": 0,
+        "endValue": 5200
+      },
+      {
+        "kind": "trade",
+        "time": 300.938,
+        "v": 3867,
+        "endTime": 300.938,
+        "endValue": 3867
+      },
+      {
+        "kind": "produce",
+        "time": 986.368,
+        "v": 4455,
+        "endTime": 986.368,
+        "endValue": 4455
+      },
+      {
+        "kind": "trade",
+        "time": 1558.431,
+        "v": 4452,
+        "endTime": 1558.431,
+        "endValue": 4452
+      },
+      {
+        "kind": "produce",
+        "time": 1847.8,
+        "v": 5164,
+        "endTime": 1847.8,
+        "endValue": 5164
+      },
+      {
+        "kind": "trade",
+        "time": 2657.753,
+        "v": 3831,
+        "endTime": 2657.753,
+        "endValue": 3831
+      },
+      {
+        "kind": "produce",
+        "time": 2748.84,
+        "v": 4553,
+        "endTime": 2748.84,
+        "endValue": 4553
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "boron",
+    "code": "CAB-617",
+    "product": "hullparts",
+    "sector": "cluster_606_sector002_macro",
+    "oldId": "[0x1ed68b]",
+    "newId": "[0x1b27a]",
+    "oldAskRaw": 20543,
+    "newAskRaw": 21250,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 12436,
+      "produced": 4228,
+      "tradeOut": 4217,
+      "closing": 12447
+    },
+    "activity": {
+      "code": "CAB-617",
+      "owner": "boron",
+      "first": {
+        "produced": 1176,
+        "tradeOut": 766,
+        "minVolume": 766
+      },
+      "second": {
+        "produced": 1472,
+        "tradeOut": 3266,
+        "minVolume": 1472
+      },
+      "relative": 192.167102
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 15702,
+        "endTime": 0,
+        "endValue": 15702
+      },
+      {
+        "kind": "trade",
+        "time": 340.77,
+        "v": 13202,
+        "endTime": 340.77,
+        "endValue": 13202
+      },
+      {
+        "kind": "trade",
+        "time": 554.549,
+        "v": 12436,
+        "endTime": 554.549,
+        "endValue": 12436
+      },
+      {
+        "kind": "produce",
+        "time": 969.869,
+        "v": 13612,
+        "endTime": 969.869,
+        "endValue": 13612
+      },
+      {
+        "kind": "trade",
+        "time": 1235.874,
+        "v": 12846,
+        "endTime": 1235.874,
+        "endValue": 12846
+      },
+      {
+        "kind": "produce",
+        "time": 1866.075,
+        "v": 14318,
+        "endTime": 1866.075,
+        "endValue": 14318
+      },
+      {
+        "kind": "trade",
+        "time": 1976.985,
+        "v": 13552,
+        "endTime": 1976.985,
+        "endValue": 13552
+      },
+      {
+        "kind": "trade",
+        "time": 2518.976,
+        "v": 11052,
+        "endTime": 2518.976,
+        "endValue": 11052
+      },
+      {
+        "kind": "produce",
+        "time": 2811.305,
+        "v": 12632,
+        "endTime": 2811.305,
+        "endValue": 12632
+      },
+      {
+        "kind": "trade",
+        "time": 3078.141,
+        "v": 12447,
+        "endTime": 3078.141,
+        "endValue": 12447
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "teladi",
+    "code": "DUB-810",
+    "product": "hullparts",
+    "sector": "cluster_09_sector001_macro",
+    "oldId": "[0x1e704f]",
+    "newId": "[0x6a8dd]",
+    "oldAskRaw": 17345,
+    "newAskRaw": 20900,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 16945,
+      "produced": 4980,
+      "tradeOut": 9964,
+      "closing": 11961
+    },
+    "activity": {
+      "code": "DUB-810",
+      "owner": "teladi",
+      "first": {
+        "produced": 1470,
+        "tradeOut": 9373,
+        "minVolume": 1470
+      },
+      "second": {
+        "produced": 1750,
+        "tradeOut": 591,
+        "minVolume": 591
+      },
+      "relative": 40.204082
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 16945,
+        "endTime": 0,
+        "endValue": 16945
+      },
+      {
+        "kind": "produce",
+        "time": 944.627,
+        "v": 18415,
+        "endTime": 944.627,
+        "endValue": 18415
+      },
+      {
+        "kind": "trade",
+        "time": 971.467,
+        "v": 14208,
+        "endTime": 971.467,
+        "endValue": 14208
+      },
+      {
+        "kind": "trade",
+        "time": 1672.001,
+        "v": 9042,
+        "endTime": 1672.001,
+        "endValue": 9042
+      },
+      {
+        "kind": "produce",
+        "time": 1847.642,
+        "v": 10792,
+        "endTime": 1847.642,
+        "endValue": 10792
+      },
+      {
+        "kind": "trade",
+        "time": 2621.036,
+        "v": 10201,
+        "endTime": 2621.036,
+        "endValue": 10201
+      },
+      {
+        "kind": "produce",
+        "time": 2741.657,
+        "v": 11961,
+        "endTime": 2741.657,
+        "endValue": 11961
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "split",
+    "code": "FEI-114",
+    "product": "hullparts",
+    "sector": "cluster_418_sector001_macro",
+    "oldId": "[0x1f1576]",
+    "newId": "[0x33a80]",
+    "oldAskRaw": 18490,
+    "newAskRaw": 22322,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 5181,
+      "produced": 635,
+      "tradeOut": 1958,
+      "closing": 3858
+    },
+    "activity": {
+      "code": "FEI-114",
+      "owner": "split",
+      "first": {
+        "produced": 294,
+        "tradeOut": 0,
+        "minVolume": 0
+      },
+      "second": {
+        "produced": 341,
+        "tradeOut": 1958,
+        "minVolume": 341
+      }
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 5181,
+        "endTime": 0,
+        "endValue": 5181
+      },
+      {
+        "kind": "produce",
+        "time": 1474.622,
+        "v": 5475,
+        "endTime": 1474.622,
+        "endValue": 5475
+      },
+      {
+        "kind": "trade",
+        "time": 2092.406,
+        "v": 4850,
+        "endTime": 2092.406,
+        "endValue": 4850
+      },
+      {
+        "kind": "produce",
+        "time": 2378.056,
+        "v": 5191,
+        "endTime": 2378.056,
+        "endValue": 5191
+      },
+      {
+        "kind": "trade",
+        "time": 2628.245,
+        "v": 3858,
+        "endTime": 2628.245,
+        "endValue": 3858
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "split",
+    "code": "GJS-567",
+    "product": "hullparts",
+    "sector": "cluster_405_sector001_macro",
+    "oldId": "[0x1ebe2d]",
+    "newId": "[0x179bd]",
+    "oldAskRaw": 20727,
+    "newAskRaw": 22351,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 5467,
+      "produced": 1092,
+      "tradeOut": 2583,
+      "closing": 3976
+    },
+    "activity": {
+      "code": "GJS-567",
+      "owner": "split",
+      "first": {
+        "produced": 294,
+        "tradeOut": 1250,
+        "minVolume": 294
+      },
+      "second": {
+        "produced": 396,
+        "tradeOut": 1333,
+        "minVolume": 396
+      },
+      "relative": 134.693878
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 5467,
+        "endTime": 0,
+        "endValue": 5467
+      },
+      {
+        "kind": "produce",
+        "time": 959.019,
+        "v": 5761,
+        "endTime": 959.019,
+        "endValue": 5761
+      },
+      {
+        "kind": "trade",
+        "time": 1379.651,
+        "v": 5136,
+        "endTime": 1379.651,
+        "endValue": 5136
+      },
+      {
+        "kind": "trade",
+        "time": 1498.29,
+        "v": 4511,
+        "endTime": 1498.29,
+        "endValue": 4511
+      },
+      {
+        "kind": "produce",
+        "time": 1866.214,
+        "v": 4907,
+        "endTime": 1866.214,
+        "endValue": 4907
+      },
+      {
+        "kind": "trade",
+        "time": 2631.223,
+        "v": 3574,
+        "endTime": 2631.223,
+        "endValue": 3574
+      },
+      {
+        "kind": "produce",
+        "time": 2776.741,
+        "v": 3976,
+        "endTime": 2776.741,
+        "endValue": 3976
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "freesplit",
+    "code": "HHG-395",
+    "product": "hullparts",
+    "sector": "cluster_421_sector001_macro",
+    "oldId": "[0x1f1219]",
+    "newId": "[0x4fccb]",
+    "oldAskRaw": 20616,
+    "newAskRaw": 19743,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 12339,
+      "produced": 3042,
+      "tradeOut": 1875,
+      "closing": 13506
+    },
+    "activity": {
+      "code": "HHG-395",
+      "owner": "freesplit",
+      "first": {
+        "produced": 882,
+        "tradeOut": 1250,
+        "minVolume": 882
+      },
+      "second": {
+        "produced": 1071,
+        "tradeOut": 625,
+        "minVolume": 625
+      },
+      "relative": 70.861678
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 12339,
+        "endTime": 0,
+        "endValue": 12339
+      },
+      {
+        "kind": "produce",
+        "time": 957.291,
+        "v": 13221,
+        "endTime": 957.291,
+        "endValue": 13221
+      },
+      {
+        "kind": "trade",
+        "time": 1037.65,
+        "v": 12596,
+        "endTime": 1037.65,
+        "endValue": 12596
+      },
+      {
+        "kind": "trade",
+        "time": 1563.208,
+        "v": 11971,
+        "endTime": 1563.208,
+        "endValue": 11971
+      },
+      {
+        "kind": "produce",
+        "time": 1863.941,
+        "v": 13042,
+        "endTime": 1863.941,
+        "endValue": 13042
+      },
+      {
+        "kind": "trade",
+        "time": 2125.636,
+        "v": 12417,
+        "endTime": 2125.636,
+        "endValue": 12417
+      },
+      {
+        "kind": "produce",
+        "time": 2757.582,
+        "v": 13506,
+        "endTime": 2757.582,
+        "endValue": 13506
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "paranid",
+    "code": "HLJ-265",
+    "product": "hullparts",
+    "sector": "cluster_22_sector001_macro",
+    "oldId": "[0x1ef92e]",
+    "newId": "[0x4daf7]",
+    "oldAskRaw": 19038,
+    "newAskRaw": 21462,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 14469,
+      "produced": 5090,
+      "tradeOut": 8346,
+      "closing": 11213
+    },
+    "activity": {
+      "code": "HLJ-265",
+      "owner": "paranid",
+      "first": {
+        "produced": 1470,
+        "tradeOut": 3209,
+        "minVolume": 1470
+      },
+      "second": {
+        "produced": 1805,
+        "tradeOut": 4424,
+        "minVolume": 1805
+      },
+      "relative": 122.789116
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 14469,
+        "endTime": 0,
+        "endValue": 14469
+      },
+      {
+        "kind": "produce",
+        "time": 945.863,
+        "v": 15939,
+        "endTime": 945.863,
+        "endValue": 15939
+      },
+      {
+        "kind": "trade",
+        "time": 1325.681,
+        "v": 15513,
+        "endTime": 1325.681,
+        "endValue": 15513
+      },
+      {
+        "kind": "trade",
+        "time": 1488.561,
+        "v": 14855,
+        "endTime": 1488.561,
+        "endValue": 14855
+      },
+      {
+        "kind": "trade",
+        "time": 1618.408,
+        "v": 12730,
+        "endTime": 1618.408,
+        "endValue": 12730
+      },
+      {
+        "kind": "produce",
+        "time": 1840.864,
+        "v": 14535,
+        "endTime": 1840.864,
+        "endValue": 14535
+      },
+      {
+        "kind": "trade",
+        "time": 2094.257,
+        "v": 12410,
+        "endTime": 2094.257,
+        "endValue": 12410
+      },
+      {
+        "kind": "trade",
+        "time": 2236.177,
+        "v": 10285,
+        "endTime": 2236.177,
+        "endValue": 10285
+      },
+      {
+        "kind": "trade",
+        "time": 2320.009,
+        "v": 10111,
+        "endTime": 2320.009,
+        "endValue": 10111
+      },
+      {
+        "kind": "produce",
+        "time": 2740.225,
+        "v": 11926,
+        "endTime": 2740.225,
+        "endValue": 11926
+      },
+      {
+        "kind": "trade",
+        "time": 2912.902,
+        "v": 11213,
+        "endTime": 2912.902,
+        "endValue": 11213
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "teladi",
+    "code": "HLN-966",
+    "product": "hullparts",
+    "sector": "cluster_09_sector001_macro",
+    "oldId": "[0x1ecea5]",
+    "newId": "[0x6ae50]",
+    "oldAskRaw": 19625,
+    "newAskRaw": 23498,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 14994,
+      "produced": 5080,
+      "tradeOut": 11660,
+      "closing": 8414
+    },
+    "activity": {
+      "code": "HLN-966",
+      "owner": "teladi",
+      "first": {
+        "produced": 1470,
+        "tradeOut": 5488,
+        "minVolume": 1470
+      },
+      "second": {
+        "produced": 1800,
+        "tradeOut": 1006,
+        "minVolume": 1006
+      },
+      "relative": 68.435374
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 21671,
+        "endTime": 0,
+        "endValue": 21671
+      },
+      {
+        "kind": "trade",
+        "time": 257.269,
+        "v": 21540,
+        "endTime": 257.269,
+        "endValue": 21540
+      },
+      {
+        "kind": "trade",
+        "time": 263.775,
+        "v": 21409,
+        "endTime": 263.775,
+        "endValue": 21409
+      },
+      {
+        "kind": "trade",
+        "time": 332.339,
+        "v": 16243,
+        "endTime": 332.339,
+        "endValue": 16243
+      },
+      {
+        "kind": "trade",
+        "time": 495.105,
+        "v": 15585,
+        "endTime": 495.105,
+        "endValue": 15585
+      },
+      {
+        "kind": "trade",
+        "time": 680.022,
+        "v": 14994,
+        "endTime": 680.022,
+        "endValue": 14994
+      },
+      {
+        "kind": "trade",
+        "time": 935.545,
+        "v": 14672,
+        "endTime": 935.545,
+        "endValue": 14672
+      },
+      {
+        "kind": "produce",
+        "time": 941.555,
+        "v": 16142,
+        "endTime": 941.555,
+        "endValue": 16142
+      },
+      {
+        "kind": "trade",
+        "time": 1226.805,
+        "v": 10976,
+        "endTime": 1226.805,
+        "endValue": 10976
+      },
+      {
+        "kind": "trade",
+        "time": 1813.968,
+        "v": 9970,
+        "endTime": 1813.968,
+        "endValue": 9970
+      },
+      {
+        "kind": "produce",
+        "time": 1847.642,
+        "v": 11770,
+        "endTime": 1847.642,
+        "endValue": 11770
+      },
+      {
+        "kind": "trade",
+        "time": 2722.755,
+        "v": 6604,
+        "endTime": 2722.755,
+        "endValue": 6604
+      },
+      {
+        "kind": "produce",
+        "time": 2741.657,
+        "v": 8414,
+        "endTime": 2741.657,
+        "endValue": 8414
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "freesplit",
+    "code": "LNH-034",
+    "product": "hullparts",
+    "sector": "cluster_409_sector001_macro",
+    "oldId": "[0x1ed77f]",
+    "newId": "[0x2106]",
+    "oldAskRaw": 14600,
+    "newAskRaw": 19527,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 27747,
+      "produced": 3072,
+      "tradeOut": 17020,
+      "closing": 13799
+    },
+    "activity": {
+      "code": "LNH-034",
+      "owner": "freesplit",
+      "first": {
+        "produced": 882,
+        "tradeOut": 9076,
+        "minVolume": 882
+      },
+      "second": {
+        "produced": 1086,
+        "tradeOut": 3208,
+        "minVolume": 1086
+      },
+      "relative": 123.129252
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 34112,
+        "endTime": 0,
+        "endValue": 34112
+      },
+      {
+        "kind": "trade",
+        "time": 130.827,
+        "v": 34000,
+        "endTime": 130.827,
+        "endValue": 34000
+      },
+      {
+        "kind": "trade",
+        "time": 191.461,
+        "v": 33375,
+        "endTime": 191.461,
+        "endValue": 33375
+      },
+      {
+        "kind": "trade",
+        "time": 219.352,
+        "v": 33263,
+        "endTime": 219.352,
+        "endValue": 33263
+      },
+      {
+        "kind": "trade",
+        "time": 228.759,
+        "v": 32638,
+        "endTime": 228.759,
+        "endValue": 32638
+      },
+      {
+        "kind": "trade",
+        "time": 270.778,
+        "v": 32526,
+        "endTime": 270.778,
+        "endValue": 32526
+      },
+      {
+        "kind": "trade",
+        "time": 299.458,
+        "v": 31901,
+        "endTime": 299.458,
+        "endValue": 31901
+      },
+      {
+        "kind": "trade",
+        "time": 337.624,
+        "v": 31432,
+        "endTime": 337.624,
+        "endValue": 31432
+      },
+      {
+        "kind": "trade",
+        "time": 343.004,
+        "v": 30807,
+        "endTime": 343.004,
+        "endValue": 30807
+      },
+      {
+        "kind": "trade",
+        "time": 350.773,
+        "v": 30695,
+        "endTime": 350.773,
+        "endValue": 30695
+      },
+      {
+        "kind": "trade",
+        "time": 376.047,
+        "v": 30583,
+        "endTime": 376.047,
+        "endValue": 30583
+      },
+      {
+        "kind": "trade",
+        "time": 398,
+        "v": 29958,
+        "endTime": 398,
+        "endValue": 29958
+      },
+      {
+        "kind": "trade",
+        "time": 439.907,
+        "v": 29333,
+        "endTime": 439.907,
+        "endValue": 29333
+      },
+      {
+        "kind": "trade",
+        "time": 454.954,
+        "v": 29221,
+        "endTime": 454.954,
+        "endValue": 29221
+      },
+      {
+        "kind": "trade",
+        "time": 457.647,
+        "v": 29109,
+        "endTime": 457.647,
+        "endValue": 29109
+      },
+      {
+        "kind": "trade",
+        "time": 506.27,
+        "v": 28484,
+        "endTime": 506.27,
+        "endValue": 28484
+      },
+      {
+        "kind": "trade",
+        "time": 580.988,
+        "v": 27859,
+        "endTime": 580.988,
+        "endValue": 27859
+      },
+      {
+        "kind": "trade",
+        "time": 606.279,
+        "v": 27747,
+        "endTime": 606.279,
+        "endValue": 27747
+      },
+      {
+        "kind": "trade",
+        "time": 732.201,
+        "v": 27635,
+        "endTime": 732.201,
+        "endValue": 27635
+      },
+      {
+        "kind": "trade",
+        "time": 804.442,
+        "v": 26302,
+        "endTime": 804.442,
+        "endValue": 26302
+      },
+      {
+        "kind": "trade",
+        "time": 821.635,
+        "v": 24969,
+        "endTime": 821.635,
+        "endValue": 24969
+      },
+      {
+        "kind": "trade",
+        "time": 909.474,
+        "v": 24857,
+        "endTime": 909.474,
+        "endValue": 24857
+      },
+      {
+        "kind": "trade",
+        "time": 1059.05,
+        "v": 24232,
+        "endTime": 1059.05,
+        "endValue": 24232
+      },
+      {
+        "kind": "produce",
+        "time": 1093.417,
+        "v": 24526,
+        "t2": 1099.94,
+        "v2": 25114,
+        "endTime": 1099.94,
+        "endValue": 25114
+      },
+      {
+        "kind": "trade",
+        "time": 1124.9,
+        "v": 24489,
+        "endTime": 1124.9,
+        "endValue": 24489
+      },
+      {
+        "kind": "trade",
+        "time": 1177.766,
+        "v": 23864,
+        "endTime": 1177.766,
+        "endValue": 23864
+      },
+      {
+        "kind": "trade",
+        "time": 1184.42,
+        "v": 23752,
+        "endTime": 1184.42,
+        "endValue": 23752
+      },
+      {
+        "kind": "trade",
+        "time": 1220.16,
+        "v": 23127,
+        "endTime": 1220.16,
+        "endValue": 23127
+      },
+      {
+        "kind": "trade",
+        "time": 1352.682,
+        "v": 22502,
+        "endTime": 1352.682,
+        "endValue": 22502
+      },
+      {
+        "kind": "trade",
+        "time": 1379.319,
+        "v": 21877,
+        "endTime": 1379.319,
+        "endValue": 21877
+      },
+      {
+        "kind": "trade",
+        "time": 1450.963,
+        "v": 21252,
+        "endTime": 1450.963,
+        "endValue": 21252
+      },
+      {
+        "kind": "trade",
+        "time": 1480.479,
+        "v": 19991,
+        "endTime": 1480.479,
+        "endValue": 19991
+      },
+      {
+        "kind": "trade",
+        "time": 1581.247,
+        "v": 19366,
+        "endTime": 1581.247,
+        "endValue": 19366
+      },
+      {
+        "kind": "trade",
+        "time": 1694.646,
+        "v": 18108,
+        "endTime": 1694.646,
+        "endValue": 18108
+      },
+      {
+        "kind": "trade",
+        "time": 1719.199,
+        "v": 16775,
+        "endTime": 1719.199,
+        "endValue": 16775
+      },
+      {
+        "kind": "trade",
+        "time": 1861.827,
+        "v": 16150,
+        "endTime": 1861.827,
+        "endValue": 16150
+      },
+      {
+        "kind": "produce",
+        "time": 2025.216,
+        "v": 17236,
+        "endTime": 2025.216,
+        "endValue": 17236
+      },
+      {
+        "kind": "trade",
+        "time": 2027.863,
+        "v": 16611,
+        "endTime": 2027.863,
+        "endValue": 16611
+      },
+      {
+        "kind": "trade",
+        "time": 2061.693,
+        "v": 15986,
+        "endTime": 2061.693,
+        "endValue": 15986
+      },
+      {
+        "kind": "trade",
+        "time": 2240.124,
+        "v": 14653,
+        "endTime": 2240.124,
+        "endValue": 14653
+      },
+      {
+        "kind": "trade",
+        "time": 2711.503,
+        "v": 13320,
+        "endTime": 2711.503,
+        "endValue": 13320
+      },
+      {
+        "kind": "produce",
+        "time": 2895.948,
+        "v": 14424,
+        "endTime": 2895.948,
+        "endValue": 14424
+      },
+      {
+        "kind": "trade",
+        "time": 3073.465,
+        "v": 13799,
+        "endTime": 3073.465,
+        "endValue": 13799
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "holyorder",
+    "code": "NEO-980",
+    "product": "hullparts",
+    "sector": "cluster_12_sector001_macro",
+    "oldId": "[0x1ef811]",
+    "newId": "[0xe97c]",
+    "oldAskRaw": 15842,
+    "newAskRaw": 19505,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 19627,
+      "produced": 4770,
+      "tradeOut": 9068,
+      "closing": 15329
+    },
+    "activity": {
+      "code": "NEO-980",
+      "owner": "holyorder",
+      "first": {
+        "produced": 1470,
+        "tradeOut": 4495,
+        "minVolume": 1470
+      },
+      "second": {
+        "produced": 1650,
+        "tradeOut": 4573,
+        "minVolume": 1650
+      },
+      "relative": 112.244898
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 19627,
+        "endTime": 0,
+        "endValue": 19627
+      },
+      {
+        "kind": "produce",
+        "time": 958.048,
+        "v": 21097,
+        "endTime": 958.048,
+        "endValue": 21097
+      },
+      {
+        "kind": "trade",
+        "time": 1399.705,
+        "v": 18972,
+        "endTime": 1399.705,
+        "endValue": 18972
+      },
+      {
+        "kind": "trade",
+        "time": 1399.887,
+        "v": 18182,
+        "endTime": 1399.887,
+        "endValue": 18182
+      },
+      {
+        "kind": "trade",
+        "time": 1438.429,
+        "v": 17392,
+        "endTime": 1438.429,
+        "endValue": 17392
+      },
+      {
+        "kind": "trade",
+        "time": 1493.93,
+        "v": 16602,
+        "endTime": 1493.93,
+        "endValue": 16602
+      },
+      {
+        "kind": "produce",
+        "time": 1862.079,
+        "v": 18252,
+        "endTime": 1862.079,
+        "endValue": 18252
+      },
+      {
+        "kind": "trade",
+        "time": 2329.141,
+        "v": 17462,
+        "endTime": 2329.141,
+        "endValue": 17462
+      },
+      {
+        "kind": "trade",
+        "time": 2337.283,
+        "v": 15337,
+        "endTime": 2337.283,
+        "endValue": 15337
+      },
+      {
+        "kind": "trade",
+        "time": 2341.706,
+        "v": 14627,
+        "endTime": 2341.706,
+        "endValue": 14627
+      },
+      {
+        "kind": "trade",
+        "time": 2395.722,
+        "v": 13837,
+        "endTime": 2395.722,
+        "endValue": 13837
+      },
+      {
+        "kind": "trade",
+        "time": 2405.317,
+        "v": 13679,
+        "endTime": 2405.317,
+        "endValue": 13679
+      },
+      {
+        "kind": "produce",
+        "time": 2779.983,
+        "v": 15329,
+        "endTime": 2779.983,
+        "endValue": 15329
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "freesplit",
+    "code": "NPR-538",
+    "product": "hullparts",
+    "sector": "cluster_411_sector001_macro",
+    "oldId": "[0x1f1719]",
+    "newId": "[0x55cf4]",
+    "oldAskRaw": 20675,
+    "newAskRaw": 20827,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 14221,
+      "produced": 5130,
+      "tradeOut": 5960,
+      "closing": 13391
+    },
+    "activity": {
+      "code": "NPR-538",
+      "owner": "freesplit",
+      "first": {
+        "produced": 1470,
+        "tradeOut": 2669,
+        "minVolume": 1470
+      },
+      "second": {
+        "produced": 1825,
+        "tradeOut": 1333,
+        "minVolume": 1333
+      },
+      "relative": 90.680272
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 17512,
+        "endTime": 0,
+        "endValue": 17512
+      },
+      {
+        "kind": "trade",
+        "time": 239.983,
+        "v": 16179,
+        "endTime": 239.983,
+        "endValue": 16179
+      },
+      {
+        "kind": "trade",
+        "time": 351.499,
+        "v": 14846,
+        "endTime": 351.499,
+        "endValue": 14846
+      },
+      {
+        "kind": "trade",
+        "time": 574.927,
+        "v": 14221,
+        "endTime": 574.927,
+        "endValue": 14221
+      },
+      {
+        "kind": "trade",
+        "time": 815.565,
+        "v": 12888,
+        "endTime": 815.565,
+        "endValue": 12888
+      },
+      {
+        "kind": "trade",
+        "time": 831.369,
+        "v": 12263,
+        "endTime": 831.369,
+        "endValue": 12263
+      },
+      {
+        "kind": "produce",
+        "time": 922.257,
+        "v": 13733,
+        "endTime": 922.257,
+        "endValue": 13733
+      },
+      {
+        "kind": "trade",
+        "time": 922.592,
+        "v": 13730,
+        "endTime": 922.592,
+        "endValue": 13730
+      },
+      {
+        "kind": "trade",
+        "time": 1070.516,
+        "v": 12397,
+        "endTime": 1070.516,
+        "endValue": 12397
+      },
+      {
+        "kind": "trade",
+        "time": 1351.654,
+        "v": 11064,
+        "endTime": 1351.654,
+        "endValue": 11064
+      },
+      {
+        "kind": "produce",
+        "time": 1815.468,
+        "v": 12889,
+        "endTime": 1815.468,
+        "endValue": 12889
+      },
+      {
+        "kind": "trade",
+        "time": 2554.64,
+        "v": 11556,
+        "endTime": 2554.64,
+        "endValue": 11556
+      },
+      {
+        "kind": "produce",
+        "time": 2758.233,
+        "v": 13391,
+        "endTime": 2758.233,
+        "endValue": 13391
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "holyorder",
+    "code": "OAS-988",
+    "product": "hullparts",
+    "sector": "cluster_12_sector001_macro",
+    "oldId": "[0x1eabd1]",
+    "newId": "[0xd340]",
+    "oldAskRaw": 15752,
+    "newAskRaw": 20294,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 19821,
+      "produced": 5325,
+      "tradeOut": 12379,
+      "closing": 12767
+    },
+    "activity": {
+      "code": "OAS-988",
+      "owner": "holyorder",
+      "first": {
+        "produced": 1470,
+        "tradeOut": 2915,
+        "minVolume": 1470
+      },
+      "second": {
+        "produced": 1915,
+        "tradeOut": 4811,
+        "minVolume": 1915
+      },
+      "relative": 130.272109
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 19821,
+        "endTime": 0,
+        "endValue": 19821
+      },
+      {
+        "kind": "produce",
+        "time": 971.662,
+        "v": 21291,
+        "endTime": 971.662,
+        "endValue": 21291
+      },
+      {
+        "kind": "trade",
+        "time": 1196.583,
+        "v": 20501,
+        "endTime": 1196.583,
+        "endValue": 20501
+      },
+      {
+        "kind": "trade",
+        "time": 1437.326,
+        "v": 18376,
+        "endTime": 1437.326,
+        "endValue": 18376
+      },
+      {
+        "kind": "produce",
+        "time": 1857.086,
+        "v": 20291,
+        "endTime": 1857.086,
+        "endValue": 20291
+      },
+      {
+        "kind": "trade",
+        "time": 1938.15,
+        "v": 19501,
+        "endTime": 1938.15,
+        "endValue": 19501
+      },
+      {
+        "kind": "trade",
+        "time": 1974.19,
+        "v": 18711,
+        "endTime": 1974.19,
+        "endValue": 18711
+      },
+      {
+        "kind": "trade",
+        "time": 2534.47,
+        "v": 18553,
+        "endTime": 2534.47,
+        "endValue": 18553
+      },
+      {
+        "kind": "trade",
+        "time": 2549.989,
+        "v": 18395,
+        "endTime": 2549.989,
+        "endValue": 18395
+      },
+      {
+        "kind": "trade",
+        "time": 2627.907,
+        "v": 17605,
+        "endTime": 2627.907,
+        "endValue": 17605
+      },
+      {
+        "kind": "trade",
+        "time": 2650.785,
+        "v": 15480,
+        "endTime": 2650.785,
+        "endValue": 15480
+      },
+      {
+        "kind": "trade",
+        "time": 2751.303,
+        "v": 14690,
+        "endTime": 2751.303,
+        "endValue": 14690
+      },
+      {
+        "kind": "produce",
+        "time": 2757.329,
+        "v": 16630,
+        "endTime": 2757.329,
+        "endValue": 16630
+      },
+      {
+        "kind": "trade",
+        "time": 2774.319,
+        "v": 14505,
+        "endTime": 2774.319,
+        "endValue": 14505
+      },
+      {
+        "kind": "trade",
+        "time": 2848.687,
+        "v": 14347,
+        "endTime": 2848.687,
+        "endValue": 14347
+      },
+      {
+        "kind": "trade",
+        "time": 2895.913,
+        "v": 13557,
+        "endTime": 2895.913,
+        "endValue": 13557
+      },
+      {
+        "kind": "trade",
+        "time": 2977.235,
+        "v": 12767,
+        "endTime": 2977.235,
+        "endValue": 12767
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "boron",
+    "code": "PGT-436",
+    "product": "hullparts",
+    "sector": "cluster_606_sector001_macro",
+    "oldId": "[0x1e7ea3]",
+    "newId": "[0x1ad9e]",
+    "oldAskRaw": 14600,
+    "newAskRaw": 21346,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 26132,
+      "produced": 4392,
+      "tradeOut": 19157,
+      "closing": 11367
+    },
+    "activity": {
+      "code": "PGT-436",
+      "owner": "boron",
+      "first": {
+        "produced": 1176,
+        "tradeOut": 7087,
+        "minVolume": 1176
+      },
+      "second": {
+        "produced": 1608,
+        "tradeOut": 8038,
+        "minVolume": 1608
+      },
+      "relative": 136.734694
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 33985,
+        "endTime": 0,
+        "endValue": 33985
+      },
+      {
+        "kind": "trade",
+        "time": 372.396,
+        "v": 33219,
+        "endTime": 372.396,
+        "endValue": 33219
+      },
+      {
+        "kind": "trade",
+        "time": 523.196,
+        "v": 33034,
+        "endTime": 523.196,
+        "endValue": 33034
+      },
+      {
+        "kind": "trade",
+        "time": 573.588,
+        "v": 30534,
+        "endTime": 573.588,
+        "endValue": 30534
+      },
+      {
+        "kind": "trade",
+        "time": 577.435,
+        "v": 28034,
+        "endTime": 577.435,
+        "endValue": 28034
+      },
+      {
+        "kind": "trade",
+        "time": 600.337,
+        "v": 27849,
+        "endTime": 600.337,
+        "endValue": 27849
+      },
+      {
+        "kind": "trade",
+        "time": 602.599,
+        "v": 27083,
+        "endTime": 602.599,
+        "endValue": 27083
+      },
+      {
+        "kind": "trade",
+        "time": 649.932,
+        "v": 26898,
+        "endTime": 649.932,
+        "endValue": 26898
+      },
+      {
+        "kind": "trade",
+        "time": 696.532,
+        "v": 26132,
+        "endTime": 696.532,
+        "endValue": 26132
+      },
+      {
+        "kind": "trade",
+        "time": 706.257,
+        "v": 25366,
+        "endTime": 706.257,
+        "endValue": 25366
+      },
+      {
+        "kind": "trade",
+        "time": 989.221,
+        "v": 25181,
+        "endTime": 989.221,
+        "endValue": 25181
+      },
+      {
+        "kind": "trade",
+        "time": 1246.737,
+        "v": 22681,
+        "endTime": 1246.737,
+        "endValue": 22681
+      },
+      {
+        "kind": "trade",
+        "time": 1262.439,
+        "v": 21915,
+        "endTime": 1262.439,
+        "endValue": 21915
+      },
+      {
+        "kind": "produce",
+        "time": 1280.493,
+        "v": 23091,
+        "endTime": 1280.493,
+        "endValue": 23091
+      },
+      {
+        "kind": "trade",
+        "time": 1321.828,
+        "v": 22906,
+        "endTime": 1321.828,
+        "endValue": 22906
+      },
+      {
+        "kind": "trade",
+        "time": 1433.988,
+        "v": 22721,
+        "endTime": 1433.988,
+        "endValue": 22721
+      },
+      {
+        "kind": "trade",
+        "time": 1540.103,
+        "v": 20221,
+        "endTime": 1540.103,
+        "endValue": 20221
+      },
+      {
+        "kind": "trade",
+        "time": 1777.221,
+        "v": 19455,
+        "endTime": 1777.221,
+        "endValue": 19455
+      },
+      {
+        "kind": "trade",
+        "time": 1878.897,
+        "v": 18689,
+        "endTime": 1878.897,
+        "endValue": 18689
+      },
+      {
+        "kind": "trade",
+        "time": 1887.464,
+        "v": 18504,
+        "endTime": 1887.464,
+        "endValue": 18504
+      },
+      {
+        "kind": "trade",
+        "time": 1898.987,
+        "v": 17738,
+        "endTime": 1898.987,
+        "endValue": 17738
+      },
+      {
+        "kind": "trade",
+        "time": 1919.475,
+        "v": 16972,
+        "endTime": 1919.475,
+        "endValue": 16972
+      },
+      {
+        "kind": "trade",
+        "time": 2060.858,
+        "v": 16787,
+        "endTime": 2060.858,
+        "endValue": 16787
+      },
+      {
+        "kind": "produce",
+        "time": 2186.694,
+        "v": 18395,
+        "endTime": 2186.694,
+        "endValue": 18395
+      },
+      {
+        "kind": "trade",
+        "time": 2243.104,
+        "v": 18210,
+        "endTime": 2243.104,
+        "endValue": 18210
+      },
+      {
+        "kind": "trade",
+        "time": 2292.552,
+        "v": 18025,
+        "endTime": 2292.552,
+        "endValue": 18025
+      },
+      {
+        "kind": "trade",
+        "time": 2370.198,
+        "v": 15525,
+        "endTime": 2370.198,
+        "endValue": 15525
+      },
+      {
+        "kind": "trade",
+        "time": 2542.503,
+        "v": 13025,
+        "endTime": 2542.503,
+        "endValue": 13025
+      },
+      {
+        "kind": "trade",
+        "time": 2715.132,
+        "v": 10525,
+        "endTime": 2715.132,
+        "endValue": 10525
+      },
+      {
+        "kind": "trade",
+        "time": 2743.892,
+        "v": 9759,
+        "endTime": 2743.892,
+        "endValue": 9759
+      },
+      {
+        "kind": "produce",
+        "time": 3108.896,
+        "v": 11367,
+        "endTime": 3108.896,
+        "endValue": 11367
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "antigone",
+    "code": "PKL-438",
+    "product": "hullparts",
+    "sector": "cluster_13_sector001_macro",
+    "oldId": "[0x1ecc8a]",
+    "newId": "[0x560d0]",
+    "oldAskRaw": 18085,
+    "newAskRaw": 24330,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 19987,
+      "produced": 2988,
+      "tradeOut": 10634,
+      "closing": 12341
+    },
+    "activity": {
+      "code": "PKL-438",
+      "owner": "antigone",
+      "first": {
+        "produced": 882,
+        "tradeOut": 2043,
+        "minVolume": 882
+      },
+      "second": {
+        "produced": 1053,
+        "tradeOut": 5853,
+        "minVolume": 1053
+      },
+      "relative": 119.387755
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 22202,
+        "endTime": 0,
+        "endValue": 22202
+      },
+      {
+        "kind": "trade",
+        "time": 146.692,
+        "v": 21586,
+        "endTime": 146.692,
+        "endValue": 21586
+      },
+      {
+        "kind": "trade",
+        "time": 294.47,
+        "v": 21423,
+        "endTime": 294.47,
+        "endValue": 21423
+      },
+      {
+        "kind": "trade",
+        "time": 422.004,
+        "v": 20807,
+        "endTime": 422.004,
+        "endValue": 20807
+      },
+      {
+        "kind": "trade",
+        "time": 584.97,
+        "v": 19987,
+        "endTime": 584.97,
+        "endValue": 19987
+      },
+      {
+        "kind": "trade",
+        "time": 778.827,
+        "v": 19247,
+        "endTime": 778.827,
+        "endValue": 19247
+      },
+      {
+        "kind": "trade",
+        "time": 816.837,
+        "v": 18507,
+        "endTime": 816.837,
+        "endValue": 18507
+      },
+      {
+        "kind": "trade",
+        "time": 875.9,
+        "v": 17249,
+        "endTime": 875.9,
+        "endValue": 17249
+      },
+      {
+        "kind": "produce",
+        "time": 909.122,
+        "v": 18131,
+        "endTime": 909.122,
+        "endValue": 18131
+      },
+      {
+        "kind": "trade",
+        "time": 909.158,
+        "v": 17391,
+        "endTime": 909.158,
+        "endValue": 17391
+      },
+      {
+        "kind": "trade",
+        "time": 977.024,
+        "v": 16708,
+        "endTime": 977.024,
+        "endValue": 16708
+      },
+      {
+        "kind": "trade",
+        "time": 1002.621,
+        "v": 16704,
+        "endTime": 1002.621,
+        "endValue": 16704
+      },
+      {
+        "kind": "trade",
+        "time": 1726.215,
+        "v": 16088,
+        "endTime": 1726.215,
+        "endValue": 16088
+      },
+      {
+        "kind": "produce",
+        "time": 1810.124,
+        "v": 17141,
+        "endTime": 1810.124,
+        "endValue": 17141
+      },
+      {
+        "kind": "trade",
+        "time": 2069.32,
+        "v": 16550,
+        "endTime": 2069.32,
+        "endValue": 16550
+      },
+      {
+        "kind": "trade",
+        "time": 2094.887,
+        "v": 15810,
+        "endTime": 2094.887,
+        "endValue": 15810
+      },
+      {
+        "kind": "trade",
+        "time": 2229.116,
+        "v": 15127,
+        "endTime": 2229.116,
+        "endValue": 15127
+      },
+      {
+        "kind": "trade",
+        "time": 2313.636,
+        "v": 14444,
+        "endTime": 2313.636,
+        "endValue": 14444
+      },
+      {
+        "kind": "trade",
+        "time": 2374.329,
+        "v": 12028,
+        "endTime": 2374.329,
+        "endValue": 12028
+      },
+      {
+        "kind": "trade",
+        "time": 2563.793,
+        "v": 11288,
+        "endTime": 2563.793,
+        "endValue": 11288
+      },
+      {
+        "kind": "produce",
+        "time": 2708.975,
+        "v": 12341,
+        "endTime": 2708.975,
+        "endValue": 12341
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "split",
+    "code": "PYA-565",
+    "product": "hullparts",
+    "sector": "cluster_406_sector001_macro",
+    "oldId": "[0x1f0f14]",
+    "newId": "[0x1d418]",
+    "oldAskRaw": 21587,
+    "newAskRaw": 20910,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 5203,
+      "produced": 1784,
+      "tradeOut": 1253,
+      "closing": 5734
+    },
+    "activity": {
+      "code": "PYA-565",
+      "owner": "split",
+      "first": {
+        "produced": 588,
+        "tradeOut": 625,
+        "minVolume": 588
+      },
+      "second": {
+        "produced": 588,
+        "tradeOut": 625,
+        "minVolume": 588
+      },
+      "relative": 100
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 5828,
+        "endTime": 0,
+        "endValue": 5828
+      },
+      {
+        "kind": "trade",
+        "time": 276.637,
+        "v": 5203,
+        "endTime": 276.637,
+        "endValue": 5203
+      },
+      {
+        "kind": "produce",
+        "time": 953.236,
+        "v": 5791,
+        "endTime": 953.236,
+        "endValue": 5791
+      },
+      {
+        "kind": "trade",
+        "time": 1094.762,
+        "v": 5166,
+        "endTime": 1094.762,
+        "endValue": 5166
+      },
+      {
+        "kind": "produce",
+        "time": 1871.203,
+        "v": 5754,
+        "endTime": 1871.203,
+        "endValue": 5754
+      },
+      {
+        "kind": "trade",
+        "time": 2477.911,
+        "v": 5129,
+        "endTime": 2477.911,
+        "endValue": 5129
+      },
+      {
+        "kind": "produce",
+        "time": 2752.735,
+        "v": 5737,
+        "endTime": 2752.735,
+        "endValue": 5737
+      },
+      {
+        "kind": "trade",
+        "time": 2973.275,
+        "v": 5734,
+        "endTime": 2973.275,
+        "endValue": 5734
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "holyorder",
+    "code": "QIS-288",
+    "product": "hullparts",
+    "sector": "cluster_35_sector001_macro",
+    "oldId": "[0x1e7594]",
+    "newId": "[0x67fcb]",
+    "oldAskRaw": 19064,
+    "newAskRaw": 22705,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 14433,
+      "produced": 5465,
+      "tradeOut": 10366,
+      "closing": 9532
+    },
+    "activity": {
+      "code": "QIS-288",
+      "owner": "holyorder",
+      "first": {
+        "produced": 1470,
+        "tradeOut": 961,
+        "minVolume": 961
+      },
+      "second": {
+        "produced": 1985,
+        "tradeOut": 2240,
+        "minVolume": 1985
+      },
+      "relative": 206.555671
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 16558,
+        "endTime": 0,
+        "endValue": 16558
+      },
+      {
+        "kind": "trade",
+        "time": 305.793,
+        "v": 14433,
+        "endTime": 305.793,
+        "endValue": 14433
+      },
+      {
+        "kind": "produce",
+        "time": 968.694,
+        "v": 15903,
+        "endTime": 968.694,
+        "endValue": 15903
+      },
+      {
+        "kind": "trade",
+        "time": 1298.302,
+        "v": 15732,
+        "endTime": 1298.302,
+        "endValue": 15732
+      },
+      {
+        "kind": "trade",
+        "time": 1787.661,
+        "v": 14942,
+        "endTime": 1787.661,
+        "endValue": 14942
+      },
+      {
+        "kind": "produce",
+        "time": 1864.477,
+        "v": 16927,
+        "endTime": 1864.477,
+        "endValue": 16927
+      },
+      {
+        "kind": "trade",
+        "time": 1918.904,
+        "v": 14802,
+        "endTime": 1918.904,
+        "endValue": 14802
+      },
+      {
+        "kind": "trade",
+        "time": 2271.956,
+        "v": 14687,
+        "endTime": 2271.956,
+        "endValue": 14687
+      },
+      {
+        "kind": "produce",
+        "time": 2764.225,
+        "v": 16697,
+        "endTime": 2764.225,
+        "endValue": 16697
+      },
+      {
+        "kind": "trade",
+        "time": 2903.801,
+        "v": 15907,
+        "endTime": 2903.801,
+        "endValue": 15907
+      },
+      {
+        "kind": "trade",
+        "time": 3061.136,
+        "v": 13782,
+        "endTime": 3061.136,
+        "endValue": 13782
+      },
+      {
+        "kind": "trade",
+        "time": 3078.339,
+        "v": 11657,
+        "endTime": 3078.339,
+        "endValue": 11657
+      },
+      {
+        "kind": "trade",
+        "time": 3088.45,
+        "v": 9532,
+        "endTime": 3088.45,
+        "endValue": 9532
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "holyorder",
+    "code": "QMH-688",
+    "product": "hullparts",
+    "sector": "cluster_24_sector001_macro",
+    "oldId": "[0x1ed12c]",
+    "newId": "[0x49ab0]",
+    "oldAskRaw": 18510,
+    "newAskRaw": 24192,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 8520,
+      "produced": 2144,
+      "tradeOut": 6391,
+      "closing": 4273
+    },
+    "activity": {
+      "code": "QMH-688",
+      "owner": "holyorder",
+      "first": {
+        "produced": 588,
+        "tradeOut": 4807,
+        "minVolume": 588
+      },
+      "second": {
+        "produced": 752,
+        "tradeOut": 1584,
+        "minVolume": 752
+      },
+      "relative": 127.891156
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 12040,
+        "endTime": 0,
+        "endValue": 12040
+      },
+      {
+        "kind": "trade",
+        "time": 210.007,
+        "v": 11250,
+        "endTime": 210.007,
+        "endValue": 11250
+      },
+      {
+        "kind": "trade",
+        "time": 267.777,
+        "v": 10540,
+        "endTime": 267.777,
+        "endValue": 10540
+      },
+      {
+        "kind": "trade",
+        "time": 481.607,
+        "v": 10100,
+        "endTime": 481.607,
+        "endValue": 10100
+      },
+      {
+        "kind": "trade",
+        "time": 545.525,
+        "v": 9310,
+        "endTime": 545.525,
+        "endValue": 9310
+      },
+      {
+        "kind": "trade",
+        "time": 670.363,
+        "v": 8520,
+        "endTime": 670.363,
+        "endValue": 8520
+      },
+      {
+        "kind": "trade",
+        "time": 986.847,
+        "v": 7730,
+        "endTime": 986.847,
+        "endValue": 7730
+      },
+      {
+        "kind": "produce",
+        "time": 1112.567,
+        "v": 8318,
+        "endTime": 1112.567,
+        "endValue": 8318
+      },
+      {
+        "kind": "trade",
+        "time": 1128.165,
+        "v": 7528,
+        "endTime": 1128.165,
+        "endValue": 7528
+      },
+      {
+        "kind": "trade",
+        "time": 1493.989,
+        "v": 5403,
+        "endTime": 1493.989,
+        "endValue": 5403
+      },
+      {
+        "kind": "trade",
+        "time": 1545.892,
+        "v": 5091,
+        "endTime": 1545.892,
+        "endValue": 5091
+      },
+      {
+        "kind": "trade",
+        "time": 1568.88,
+        "v": 4301,
+        "endTime": 1568.88,
+        "endValue": 4301
+      },
+      {
+        "kind": "produce",
+        "time": 2017.342,
+        "v": 5053,
+        "endTime": 2017.342,
+        "endValue": 5053
+      },
+      {
+        "kind": "trade",
+        "time": 2106.656,
+        "v": 4263,
+        "endTime": 2106.656,
+        "endValue": 4263
+      },
+      {
+        "kind": "trade",
+        "time": 2530.292,
+        "v": 3473,
+        "endTime": 2530.292,
+        "endValue": 3473
+      },
+      {
+        "kind": "trade",
+        "time": 2631.63,
+        "v": 3469,
+        "endTime": 2631.63,
+        "endValue": 3469
+      },
+      {
+        "kind": "produce",
+        "time": 2926.724,
+        "v": 4273,
+        "endTime": 2926.724,
+        "endValue": 4273
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "teladi",
+    "code": "QZE-009",
+    "product": "hullparts",
+    "sector": "cluster_03_sector001_macro",
+    "oldId": "[0x1f1b02]",
+    "newId": "[0x3c033]",
+    "oldAskRaw": 17898,
+    "newAskRaw": 20616,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 8157,
+      "produced": 1057,
+      "tradeOut": 3165,
+      "closing": 6049
+    },
+    "activity": {
+      "code": "QZE-009",
+      "owner": "teladi",
+      "first": {
+        "produced": 294,
+        "tradeOut": 1849,
+        "minVolume": 294
+      },
+      "second": {
+        "produced": 372,
+        "tradeOut": 1316,
+        "minVolume": 372
+      },
+      "relative": 126.530612
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 9421,
+        "endTime": 0,
+        "endValue": 9421
+      },
+      {
+        "kind": "trade",
+        "time": 253.401,
+        "v": 8415,
+        "endTime": 253.401,
+        "endValue": 8415
+      },
+      {
+        "kind": "trade",
+        "time": 257.297,
+        "v": 8157,
+        "endTime": 257.297,
+        "endValue": 8157
+      },
+      {
+        "kind": "produce",
+        "time": 1160.583,
+        "v": 8451,
+        "endTime": 1160.583,
+        "endValue": 8451
+      },
+      {
+        "kind": "trade",
+        "time": 1378.551,
+        "v": 7860,
+        "endTime": 1378.551,
+        "endValue": 7860
+      },
+      {
+        "kind": "trade",
+        "time": 1691.978,
+        "v": 6602,
+        "endTime": 1691.978,
+        "endValue": 6602
+      },
+      {
+        "kind": "produce",
+        "time": 2062.803,
+        "v": 6974,
+        "endTime": 2062.803,
+        "endValue": 6974
+      },
+      {
+        "kind": "trade",
+        "time": 2072.21,
+        "v": 6316,
+        "endTime": 2072.21,
+        "endValue": 6316
+      },
+      {
+        "kind": "trade",
+        "time": 2102.615,
+        "v": 5658,
+        "endTime": 2102.615,
+        "endValue": 5658
+      },
+      {
+        "kind": "produce",
+        "time": 2966.447,
+        "v": 6049,
+        "endTime": 2966.447,
+        "endValue": 6049
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "split",
+    "code": "RNR-206",
+    "product": "hullparts",
+    "sector": "cluster_405_sector001_macro",
+    "oldId": "[0x1f1920]",
+    "newId": "[0x175a1]",
+    "oldAskRaw": 20358,
+    "newAskRaw": 23017,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 4839,
+      "produced": 737,
+      "tradeOut": 1958,
+      "closing": 3618
+    },
+    "activity": {
+      "code": "RNR-206",
+      "owner": "split",
+      "first": {
+        "produced": 365,
+        "tradeOut": 0,
+        "minVolume": 0
+      },
+      "second": {
+        "produced": 372,
+        "tradeOut": 1958,
+        "minVolume": 372
+      }
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 5464,
+        "endTime": 0,
+        "endValue": 5464
+      },
+      {
+        "kind": "trade",
+        "time": 679.859,
+        "v": 4839,
+        "endTime": 679.859,
+        "endValue": 4839
+      },
+      {
+        "kind": "produce",
+        "time": 1555.167,
+        "v": 5204,
+        "endTime": 1555.167,
+        "endValue": 5204
+      },
+      {
+        "kind": "trade",
+        "time": 1882.616,
+        "v": 4579,
+        "endTime": 1882.616,
+        "endValue": 4579
+      },
+      {
+        "kind": "trade",
+        "time": 1980.443,
+        "v": 3246,
+        "endTime": 1980.443,
+        "endValue": 3246
+      },
+      {
+        "kind": "produce",
+        "time": 2458.747,
+        "v": 3618,
+        "endTime": 2458.747,
+        "endValue": 3618
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "teladi",
+    "code": "WKQ-741",
+    "product": "hullparts",
+    "sector": "cluster_34_sector001_macro",
+    "oldId": "[0x1ee721]",
+    "newId": "[0x544ca]",
+    "oldAskRaw": 21075,
+    "newAskRaw": 23324,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 14450,
+      "produced": 3108,
+      "tradeOut": 8894,
+      "closing": 8664
+    },
+    "activity": {
+      "code": "WKQ-741",
+      "owner": "teladi",
+      "first": {
+        "produced": 882,
+        "tradeOut": 2722,
+        "minVolume": 882
+      },
+      "second": {
+        "produced": 1104,
+        "tradeOut": 6172,
+        "minVolume": 1104
+      },
+      "relative": 125.170068
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 15456,
+        "endTime": 0,
+        "endValue": 15456
+      },
+      {
+        "kind": "trade",
+        "time": 412.959,
+        "v": 14450,
+        "endTime": 412.959,
+        "endValue": 14450
+      },
+      {
+        "kind": "trade",
+        "time": 916.893,
+        "v": 13317,
+        "endTime": 916.893,
+        "endValue": 13317
+      },
+      {
+        "kind": "produce",
+        "time": 957.792,
+        "v": 14199,
+        "endTime": 957.792,
+        "endValue": 14199
+      },
+      {
+        "kind": "trade",
+        "time": 1205.684,
+        "v": 13516,
+        "endTime": 1205.684,
+        "endValue": 13516
+      },
+      {
+        "kind": "trade",
+        "time": 1389.634,
+        "v": 12610,
+        "endTime": 1389.634,
+        "endValue": 12610
+      },
+      {
+        "kind": "produce",
+        "time": 1855.393,
+        "v": 13714,
+        "endTime": 1855.393,
+        "endValue": 13714
+      },
+      {
+        "kind": "trade",
+        "time": 2038.938,
+        "v": 12708,
+        "endTime": 2038.938,
+        "endValue": 12708
+      },
+      {
+        "kind": "trade",
+        "time": 2203.168,
+        "v": 7542,
+        "endTime": 2203.168,
+        "endValue": 7542
+      },
+      {
+        "kind": "produce",
+        "time": 2755.519,
+        "v": 8664,
+        "endTime": 2755.519,
+        "endValue": 8664
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "antigone",
+    "code": "XGG-377",
+    "product": "hullparts",
+    "sector": "cluster_40_sector001_macro",
+    "oldId": "[0x1e6c04]",
+    "newId": "[0x13c85]",
+    "oldAskRaw": 16082,
+    "newAskRaw": 20628,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 20779,
+      "produced": 5440,
+      "tradeOut": 9076,
+      "closing": 17143
+    },
+    "activity": {
+      "code": "XGG-377",
+      "owner": "antigone",
+      "first": {
+        "produced": 1470,
+        "tradeOut": 2052,
+        "minVolume": 1470
+      },
+      "second": {
+        "produced": 1960,
+        "tradeOut": 5613,
+        "minVolume": 1960
+      },
+      "relative": 133.333333
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 22135,
+        "endTime": 0,
+        "endValue": 22135
+      },
+      {
+        "kind": "trade",
+        "time": 363.775,
+        "v": 21395,
+        "endTime": 363.775,
+        "endValue": 21395
+      },
+      {
+        "kind": "trade",
+        "time": 697.941,
+        "v": 20779,
+        "endTime": 697.941,
+        "endValue": 20779
+      },
+      {
+        "kind": "trade",
+        "time": 891.069,
+        "v": 19959,
+        "endTime": 891.069,
+        "endValue": 19959
+      },
+      {
+        "kind": "produce",
+        "time": 953.236,
+        "v": 21429,
+        "endTime": 953.236,
+        "endValue": 21429
+      },
+      {
+        "kind": "trade",
+        "time": 1169.11,
+        "v": 20609,
+        "endTime": 1169.11,
+        "endValue": 20609
+      },
+      {
+        "kind": "trade",
+        "time": 1530.638,
+        "v": 19993,
+        "endTime": 1530.638,
+        "endValue": 19993
+      },
+      {
+        "kind": "trade",
+        "time": 1724.629,
+        "v": 19377,
+        "endTime": 1724.629,
+        "endValue": 19377
+      },
+      {
+        "kind": "produce",
+        "time": 1855.423,
+        "v": 21337,
+        "endTime": 1855.423,
+        "endValue": 21337
+      },
+      {
+        "kind": "trade",
+        "time": 1930.387,
+        "v": 20517,
+        "endTime": 1930.387,
+        "endValue": 20517
+      },
+      {
+        "kind": "trade",
+        "time": 1983.181,
+        "v": 19859,
+        "endTime": 1983.181,
+        "endValue": 19859
+      },
+      {
+        "kind": "trade",
+        "time": 2088.41,
+        "v": 19119,
+        "endTime": 2088.41,
+        "endValue": 19119
+      },
+      {
+        "kind": "trade",
+        "time": 2114.155,
+        "v": 18436,
+        "endTime": 2114.155,
+        "endValue": 18436
+      },
+      {
+        "kind": "trade",
+        "time": 2213.938,
+        "v": 17820,
+        "endTime": 2213.938,
+        "endValue": 17820
+      },
+      {
+        "kind": "trade",
+        "time": 2395.003,
+        "v": 17204,
+        "endTime": 2395.003,
+        "endValue": 17204
+      },
+      {
+        "kind": "trade",
+        "time": 2611.801,
+        "v": 16464,
+        "endTime": 2611.801,
+        "endValue": 16464
+      },
+      {
+        "kind": "trade",
+        "time": 2632.641,
+        "v": 15724,
+        "endTime": 2632.641,
+        "endValue": 15724
+      },
+      {
+        "kind": "produce",
+        "time": 2751.105,
+        "v": 17734,
+        "endTime": 2751.105,
+        "endValue": 17734
+      },
+      {
+        "kind": "trade",
+        "time": 2943.41,
+        "v": 17143,
+        "endTime": 2943.41,
+        "endValue": 17143
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "boron",
+    "code": "YIX-765",
+    "product": "hullparts",
+    "sector": "cluster_606_sector001_macro",
+    "oldId": "[0x1f02eb]",
+    "newId": "[0x19d39]",
+    "oldAskRaw": 15597,
+    "newAskRaw": 20954,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 8126,
+      "produced": 696,
+      "tradeOut": 4032,
+      "closing": 4790
+    },
+    "activity": {
+      "code": "YIX-765",
+      "owner": "boron",
+      "first": {
+        "produced": 294,
+        "tradeOut": 766,
+        "minVolume": 294
+      },
+      "second": {
+        "produced": 402,
+        "tradeOut": 3266,
+        "minVolume": 402
+      },
+      "relative": 136.734694
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 8496,
+        "endTime": 0,
+        "endValue": 8496
+      },
+      {
+        "kind": "trade",
+        "time": 200.269,
+        "v": 8311,
+        "endTime": 200.269,
+        "endValue": 8311
+      },
+      {
+        "kind": "trade",
+        "time": 488.334,
+        "v": 8126,
+        "endTime": 488.334,
+        "endValue": 8126
+      },
+      {
+        "kind": "produce",
+        "time": 1392.495,
+        "v": 8420,
+        "endTime": 1392.495,
+        "endValue": 8420
+      },
+      {
+        "kind": "trade",
+        "time": 1710.836,
+        "v": 7654,
+        "endTime": 1710.836,
+        "endValue": 7654
+      },
+      {
+        "kind": "trade",
+        "time": 1824.555,
+        "v": 6888,
+        "endTime": 1824.555,
+        "endValue": 6888
+      },
+      {
+        "kind": "trade",
+        "time": 1927.908,
+        "v": 4388,
+        "endTime": 1927.908,
+        "endValue": 4388
+      },
+      {
+        "kind": "produce",
+        "time": 2293.2,
+        "v": 4790,
+        "endTime": 2293.2,
+        "endValue": 4790
+      }
+    ]
+  },
+  {
+    "version": 800,
+    "start": 701.869,
+    "end": 3128.771,
+    "owner": "holyorder",
+    "code": "ZBK-894",
+    "product": "hullparts",
+    "sector": "cluster_12_sector001_macro",
+    "oldId": "[0x1ee877]",
+    "newId": "[0xe372]",
+    "oldAskRaw": 15722,
+    "newAskRaw": 19593,
+    "flowAvailable": true,
+    "flow": {
+      "opening": 24301,
+      "produced": 4148,
+      "tradeOut": 14740,
+      "closing": 13709
+    },
+    "activity": {
+      "code": "ZBK-894",
+      "owner": "holyorder",
+      "first": {
+        "produced": 1176,
+        "tradeOut": 3705,
+        "minVolume": 1176
+      },
+      "second": {
+        "produced": 1476,
+        "tradeOut": 4495,
+        "minVolume": 1476
+      },
+      "relative": 125.510204
+    },
+    "cargoHistory": [
+      {
+        "kind": "init",
+        "time": 0,
+        "v": 34671,
+        "endTime": 0,
+        "endValue": 34671
+      },
+      {
+        "kind": "trade",
+        "time": 137.14,
+        "v": 34513,
+        "endTime": 137.14,
+        "endValue": 34513
+      },
+      {
+        "kind": "trade",
+        "time": 158.949,
+        "v": 34355,
+        "endTime": 158.949,
+        "endValue": 34355
+      },
+      {
+        "kind": "trade",
+        "time": 179.712,
+        "v": 34197,
+        "endTime": 179.712,
+        "endValue": 34197
+      },
+      {
+        "kind": "trade",
+        "time": 193.754,
+        "v": 33487,
+        "endTime": 193.754,
+        "endValue": 33487
+      },
+      {
+        "kind": "trade",
+        "time": 223.887,
+        "v": 32697,
+        "endTime": 223.887,
+        "endValue": 32697
+      },
+      {
+        "kind": "trade",
+        "time": 267.59,
+        "v": 32121,
+        "endTime": 267.59,
+        "endValue": 32121
+      },
+      {
+        "kind": "trade",
+        "time": 279.598,
+        "v": 31411,
+        "endTime": 279.598,
+        "endValue": 31411
+      },
+      {
+        "kind": "trade",
+        "time": 302.82,
+        "v": 30621,
+        "endTime": 302.82,
+        "endValue": 30621
+      },
+      {
+        "kind": "trade",
+        "time": 367.932,
+        "v": 29831,
+        "endTime": 367.932,
+        "endValue": 29831
+      },
+      {
+        "kind": "trade",
+        "time": 393.389,
+        "v": 29041,
+        "endTime": 393.389,
+        "endValue": 29041
+      },
+      {
+        "kind": "trade",
+        "time": 443.216,
+        "v": 28251,
+        "endTime": 443.216,
+        "endValue": 28251
+      },
+      {
+        "kind": "trade",
+        "time": 469.64,
+        "v": 27461,
+        "endTime": 469.64,
+        "endValue": 27461
+      },
+      {
+        "kind": "trade",
+        "time": 519.951,
+        "v": 26671,
+        "endTime": 519.951,
+        "endValue": 26671
+      },
+      {
+        "kind": "trade",
+        "time": 544.454,
+        "v": 25881,
+        "endTime": 544.454,
+        "endValue": 25881
+      },
+      {
+        "kind": "trade",
+        "time": 598.799,
+        "v": 25091,
+        "endTime": 598.799,
+        "endValue": 25091
+      },
+      {
+        "kind": "trade",
+        "time": 628.046,
+        "v": 24301,
+        "endTime": 628.046,
+        "endValue": 24301
+      },
+      {
+        "kind": "trade",
+        "time": 703.801,
+        "v": 22176,
+        "endTime": 703.801,
+        "endValue": 22176
+      },
+      {
+        "kind": "trade",
+        "time": 703.889,
+        "v": 21386,
+        "endTime": 703.889,
+        "endValue": 21386
+      },
+      {
+        "kind": "trade",
+        "time": 741.421,
+        "v": 20676,
+        "endTime": 741.421,
+        "endValue": 20676
+      },
+      {
+        "kind": "trade",
+        "time": 817.886,
+        "v": 19886,
+        "endTime": 817.886,
+        "endValue": 19886
+      },
+      {
+        "kind": "produce",
+        "time": 1061.071,
+        "v": 20180,
+        "t2": 1076.732,
+        "v2": 21062,
+        "endTime": 1076.732,
+        "endValue": 21062
+      },
+      {
+        "kind": "trade",
+        "time": 1223.564,
+        "v": 20272,
+        "endTime": 1223.564,
+        "endValue": 20272
+      },
+      {
+        "kind": "trade",
+        "time": 1251.378,
+        "v": 19482,
+        "endTime": 1251.378,
+        "endValue": 19482
+      },
+      {
+        "kind": "trade",
+        "time": 1390.136,
+        "v": 17357,
+        "endTime": 1390.136,
+        "endValue": 17357
+      },
+      {
+        "kind": "produce",
+        "time": 1962.521,
+        "v": 18464,
+        "t2": 1967.957,
+        "v2": 18833,
+        "endTime": 1967.957,
+        "endValue": 18833
+      },
+      {
+        "kind": "trade",
+        "time": 2048.973,
+        "v": 16708,
+        "endTime": 2048.973,
+        "endValue": 16708
+      },
+      {
+        "kind": "trade",
+        "time": 2073.463,
+        "v": 15918,
+        "endTime": 2073.463,
+        "endValue": 15918
+      },
+      {
+        "kind": "trade",
+        "time": 2172.08,
+        "v": 15128,
+        "endTime": 2172.08,
+        "endValue": 15128
+      },
+      {
+        "kind": "trade",
+        "time": 2326.623,
+        "v": 14338,
+        "endTime": 2326.623,
+        "endValue": 14338
+      },
+      {
+        "kind": "produce",
+        "time": 2864.873,
+        "v": 15834,
+        "endTime": 2864.873,
+        "endValue": 15834
+      },
+      {
+        "kind": "trade",
+        "time": 3128.343,
+        "v": 13709,
+        "endTime": 3128.343,
+        "endValue": 13709
+      }
+    ]
+  }
+]

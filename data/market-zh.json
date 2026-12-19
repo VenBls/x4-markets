@@ -1,0 +1,812 @@
+{
+  "countries": [
+    {
+      "code": "ARG",
+      "name": "阿贡联邦",
+      "venue": "阿贡联邦证券交易所",
+      "index": "道琼星工业指",
+      "currency": "联邦星元",
+      "prefix": [
+        "环星",
+        "自由港",
+        "新华尔"
+      ]
+    },
+    {
+      "code": "TEL",
+      "name": "泰拉迪公司",
+      "venue": "大交易所利润板",
+      "index": "恒赚商业指",
+      "currency": "泰利铢",
+      "prefix": [
+        "泰赚",
+        "金鳞",
+        "复利"
+      ]
+    },
+    {
+      "code": "PAR",
+      "name": "帕拉尼德神界",
+      "venue": "圣三一证券交易所",
+      "index": "三眼蓝筹指",
+      "currency": "圣三一盾",
+      "prefix": [
+        "三眼",
+        "神谕",
+        "圣光"
+      ]
+    },
+    {
+      "code": "ANT",
+      "name": "安提戈涅共和国",
+      "venue": "共和复兴交易所",
+      "index": "复兴基建指",
+      "currency": "共和里拉",
+      "prefix": [
+        "安泰",
+        "共和",
+        "复兴"
+      ]
+    },
+    {
+      "code": "BOR",
+      "name": "博伦女王国",
+      "venue": "王国深蓝交易所",
+      "index": "深水蓝筹指",
+      "currency": "深海克朗",
+      "prefix": [
+        "碧潮",
+        "王冠",
+        "海月"
+      ]
+    },
+    {
+      "code": "FRF",
+      "name": "自由部族联盟",
+      "venue": "自由部族联合交易所",
+      "index": "自由锻造指",
+      "currency": "自由第纳尔",
+      "prefix": [
+        "烈火",
+        "自由锤",
+        "裂爪"
+      ]
+    },
+    {
+      "code": "HOP",
+      "name": "教皇圣教团",
+      "venue": "圣教公议交易所",
+      "index": "圣谕重工指",
+      "currency": "教廷金镑",
+      "prefix": [
+        "圣谕",
+        "教廷",
+        "圣战"
+      ]
+    },
+    {
+      "code": "VIG",
+      "name": "活力辛迪加",
+      "venue": "辛迪加场外交易所",
+      "index": "标贫补给指",
+      "currency": "活力比索",
+      "prefix": [
+        "活力",
+        "讨债人",
+        "有借"
+      ]
+    },
+    {
+      "code": "PIO",
+      "name": "赛格瑞斯先驱者",
+      "venue": "先驱科技证券交易所",
+      "index": "先驱科创指",
+      "currency": "先驱法郎",
+      "prefix": [
+        "先驱",
+        "远航",
+        "拓荒"
+      ]
+    },
+    {
+      "code": "SCA",
+      "name": "鳞片公约组织",
+      "venue": "鳞片灰市交易所",
+      "index": "黑水小盘指",
+      "currency": "鳞片卢布",
+      "prefix": [
+        "黑鳞",
+        "过路费",
+        "暗港"
+      ]
+    },
+    {
+      "code": "ZYA",
+      "name": "扎亚斯氏族",
+      "venue": "氏族军工交易所",
+      "index": "尖牙军工指",
+      "currency": "扎亚马克",
+      "prefix": [
+        "尖牙",
+        "战斧",
+        "赤刃"
+      ]
+    },
+    {
+      "code": "TER",
+      "name": "地球保护国",
+      "venue": "地月联合证券交易所",
+      "index": "纳硅达克科技指",
+      "currency": "地球元",
+      "prefix": [
+        "地月",
+        "蓝星",
+        "太阳系"
+      ]
+    },
+    {
+      "code": "HAT",
+      "name": "希望之歌自由联盟",
+      "venue": "希望之歌自由港交易所",
+      "index": "自由港微盘指",
+      "currency": "自由港元",
+      "prefix": [
+        "希望",
+        "自由港",
+        "无税"
+      ]
+    }
+  ],
+  "products": [
+    {
+      "id": "advancedcomposites",
+      "code": "01",
+      "name": "先进复合材料",
+      "sector": "工业材料",
+      "profile": 6,
+      "analogy": "航空复材、碳纤维结构件",
+      "terms": [
+        "碳纤先锋",
+        "叠甲复材",
+        "轻舟复材"
+      ]
+    },
+    {
+      "id": "advancedelectronics",
+      "code": "02",
+      "name": "先进电子设备",
+      "sector": "电子科技",
+      "profile": 4,
+      "analogy": "工业电子、精密电控和航电",
+      "terms": [
+        "英微达航电",
+        "电到为止精工",
+        "芯想事成电控"
+      ]
+    },
+    {
+      "id": "antimatterconverters",
+      "code": "03",
+      "name": "反物质转换器",
+      "sector": "舰船制造",
+      "profile": 1,
+      "analogy": "船舶动力系统、能量转换设备",
+      "terms": [
+        "反转动力",
+        "对撞机电",
+        "湮灭重能"
+      ]
+    },
+    {
+      "id": "claytronics",
+      "code": "04",
+      "name": "电子黏土",
+      "sector": "星区建设",
+      "profile": 7,
+      "analogy": "可编程建材、站内电控和装配式工程",
+      "terms": [
+        "星空基建",
+        "一夜筑城",
+        "万星智建"
+      ]
+    },
+    {
+      "id": "computronicsubstrate",
+      "code": "05",
+      "name": "电子基质",
+      "sector": "电子科技",
+      "profile": 4,
+      "analogy": "算力硬件、先进芯片封装与基板",
+      "terms": [
+        "英维算力",
+        "积电基板",
+        "极紫光电"
+      ]
+    },
+    {
+      "id": "dronecomponents",
+      "code": "06",
+      "name": "无人机组件",
+      "sector": "军工防务",
+      "profile": 5,
+      "analogy": "无人机机体、飞控和自动化制造",
+      "terms": [
+        "大江无人机",
+        "蜂群智控",
+        "放飞科技"
+      ]
+    },
+    {
+      "id": "energycells",
+      "code": "07",
+      "name": "能量电池",
+      "sector": "公共事业",
+      "profile": 2,
+      "analogy": "太阳能发电、储能和工业供电",
+      "terms": [
+        "宁得电池",
+        "阳光储能",
+        "充到天亮"
+      ]
+    },
+    {
+      "id": "engineparts",
+      "code": "08",
+      "name": "引擎部件",
+      "sector": "舰船制造",
+      "profile": 1,
+      "analogy": "船用发动机和动力总成",
+      "terms": [
+        "推背动力",
+        "星驰引擎",
+        "涡轮重工"
+      ]
+    },
+    {
+      "id": "foodrations",
+      "code": "09",
+      "name": "食品配给",
+      "sector": "医疗民生",
+      "profile": 3,
+      "analogy": "团餐、预制食品和冷链配送",
+      "terms": [
+        "干饭人团餐",
+        "饭票食品",
+        "一口饱餐饮"
+      ]
+    },
+    {
+      "id": "graphene",
+      "code": "10",
+      "name": "石墨烯",
+      "sector": "工业材料",
+      "profile": 6,
+      "analogy": "碳素化工和电池材料",
+      "terms": [
+        "碳为观止新材",
+        "碳路材料",
+        "黑金碳材"
+      ]
+    },
+    {
+      "id": "hullparts",
+      "code": "11",
+      "name": "船体部件",
+      "sector": "舰船制造",
+      "profile": 1,
+      "analogy": "船用钢材、船体分段和船坞配套",
+      "terms": [
+        "不沉船材",
+        "远洋船舶",
+        "钢好造船"
+      ]
+    },
+    {
+      "id": "majadust",
+      "code": "12",
+      "name": "艳耀星尘",
+      "sector": "特殊消费",
+      "profile": 9,
+      "analogy": "高风险娱乐消费和管制商品",
+      "terms": [
+        "飘飘星尘",
+        "眩目夜场",
+        "霓虹星粉"
+      ]
+    },
+    {
+      "id": "majasnails",
+      "code": "13",
+      "name": "艳耀蜗牛",
+      "sector": "农业食品",
+      "profile": 8,
+      "analogy": "特种养殖、食品及化工原料",
+      "terms": [
+        "慢牛养殖",
+        "壳上蜗业",
+        "牛市蜗场"
+      ]
+    },
+    {
+      "id": "meat",
+      "code": "14",
+      "name": "食用肉",
+      "sector": "农业食品",
+      "profile": 8,
+      "analogy": "畜牧、肉制品和冷链加工",
+      "terms": [
+        "双荤肉联",
+        "牧星肉业",
+        "肉多多"
+      ]
+    },
+    {
+      "id": "medicalsupplies",
+      "code": "15",
+      "name": "医疗物资",
+      "sector": "医疗民生",
+      "profile": 3,
+      "analogy": "基础制药、医疗器械和耗材",
+      "terms": [
+        "平安药房",
+        "保命制药",
+        "急救在线"
+      ]
+    },
+    {
+      "id": "metallicmicrolattice",
+      "code": "16",
+      "name": "金属微晶",
+      "sector": "工业材料",
+      "profile": 6,
+      "analogy": "精密冶金、轻质晶格材料",
+      "terms": [
+        "微晶铝业",
+        "千层金工",
+        "格物新材"
+      ]
+    },
+    {
+      "id": "microchips",
+      "code": "17",
+      "name": "微芯片",
+      "sector": "电子科技",
+      "profile": 4,
+      "analogy": "芯片代工、半导体制造",
+      "terms": [
+        "星积芯片",
+        "芯海代工",
+        "硅谷晶圆"
+      ]
+    },
+    {
+      "id": "missilecomponents",
+      "code": "18",
+      "name": "导弹部件",
+      "sector": "军工防务",
+      "profile": 5,
+      "analogy": "制导系统、推进剂与弹体制造",
+      "terms": [
+        "东风快递",
+        "百发制导",
+        "准点弹业"
+      ]
+    },
+    {
+      "id": "nostropoil",
+      "code": "19",
+      "name": "滋养油",
+      "sector": "医疗民生",
+      "profile": 3,
+      "analogy": "食用油和营养品加工",
+      "terms": [
+        "金龙油坊",
+        "油多利",
+        "营养榨油"
+      ]
+    },
+    {
+      "id": "plasmaconductors",
+      "code": "20",
+      "name": "等离子导体",
+      "sector": "工业材料",
+      "profile": 6,
+      "analogy": "特种导体、高压输电及线缆",
+      "terms": [
+        "通电线缆",
+        "等离金工",
+        "导电有方"
+      ]
+    },
+    {
+      "id": "proteinpaste",
+      "code": "21",
+      "name": "蛋白糊",
+      "sector": "医疗民生",
+      "profile": 3,
+      "analogy": "工业食品原料和替代蛋白",
+      "terms": [
+        "糊里有粮",
+        "蛋白工坊",
+        "糊口食品"
+      ]
+    },
+    {
+      "id": "quantumtubes",
+      "code": "22",
+      "name": "量子管",
+      "sector": "电子科技",
+      "profile": 4,
+      "analogy": "精密电子管和光电子器件",
+      "terms": [
+        "一管到底",
+        "量芯光电",
+        "纠缠电子"
+      ]
+    },
+    {
+      "id": "refinedmetals",
+      "code": "23",
+      "name": "精炼金属",
+      "sector": "工业材料",
+      "profile": 6,
+      "analogy": "矿石冶炼、钢铁和有色金属",
+      "terms": [
+        "宝星钢铁",
+        "融金冶炼",
+        "炉火钢联"
+      ]
+    },
+    {
+      "id": "scanningarrays",
+      "code": "24",
+      "name": "扫描阵列",
+      "sector": "电子科技",
+      "profile": 4,
+      "analogy": "雷达、传感器和光学设备",
+      "terms": [
+        "一眼看穿雷达",
+        "海康星视",
+        "千里眼光电"
+      ]
+    },
+    {
+      "id": "scruffinfruits",
+      "code": "25",
+      "name": "颈鳍果",
+      "sector": "农业食品",
+      "profile": 8,
+      "analogy": "经济作物、果蔬种植和加工",
+      "terms": [
+        "百果星园",
+        "鲜果到家",
+        "果然农业"
+      ]
+    },
+    {
+      "id": "siliconcarbide",
+      "code": "26",
+      "name": "碳化硅",
+      "sector": "工业材料",
+      "profile": 6,
+      "analogy": "高性能陶瓷与碳化硅材料",
+      "terms": [
+        "耐高温陶材",
+        "硅力新材",
+        "金刚碳硅"
+      ]
+    },
+    {
+      "id": "siliconwafers",
+      "code": "27",
+      "name": "硅晶片",
+      "sector": "电子科技",
+      "profile": 4,
+      "analogy": "半导体硅片和光伏基材",
+      "terms": [
+        "隆硅光电",
+        "硅途晶圆",
+        "大片硅业"
+      ]
+    },
+    {
+      "id": "smartchips",
+      "code": "28",
+      "name": "智能芯片",
+      "sector": "电子科技",
+      "profile": 4,
+      "analogy": "嵌入式芯片和工业控制器",
+      "terms": [
+        "高星通芯",
+        "芯机智造",
+        "小脑半导体"
+      ]
+    },
+    {
+      "id": "sojabeans",
+      "code": "29",
+      "name": "白豆",
+      "sector": "农业食品",
+      "profile": 8,
+      "analogy": "大豆种植和油料作物",
+      "terms": [
+        "豆你玩",
+        "豆丰农场",
+        "一亩三豆"
+      ]
+    },
+    {
+      "id": "sojahusk",
+      "code": "30",
+      "name": "白豆荚",
+      "sector": "农业食品",
+      "profile": 8,
+      "analogy": "豆制品加工和植物蛋白",
+      "terms": [
+        "豆本豆坊",
+        "豆有钱",
+        "满荚食品"
+      ]
+    },
+    {
+      "id": "spacefuel",
+      "code": "31",
+      "name": "太空燃料",
+      "sector": "特殊消费",
+      "profile": 9,
+      "analogy": "粮食酿酒、蒸馏酒及受管制消费",
+      "terms": [
+        "茅星老窖",
+        "五粮星液",
+        "一口跃迁酒"
+      ]
+    },
+    {
+      "id": "spaceweed",
+      "code": "32",
+      "name": "太空烟草",
+      "sector": "特殊消费",
+      "profile": 9,
+      "analogy": "特种烟草种植和受管制消费",
+      "terms": [
+        "云上烟业",
+        "过眼云烟",
+        "星叶烟草"
+      ]
+    },
+    {
+      "id": "spices",
+      "code": "33",
+      "name": "香料",
+      "sector": "农业食品",
+      "profile": 8,
+      "analogy": "调味品和香精香料",
+      "terms": [
+        "海天星味",
+        "味好鲜",
+        "香飘星海"
+      ]
+    },
+    {
+      "id": "sunriseflowers",
+      "code": "34",
+      "name": "日出花",
+      "sector": "农业食品",
+      "profile": 8,
+      "analogy": "油料作物、温室及水培农业",
+      "terms": [
+        "日光花田",
+        "向阳油种",
+        "朝阳花业"
+      ]
+    },
+    {
+      "id": "superfluidcoolant",
+      "code": "35",
+      "name": "超流体冷却剂",
+      "sector": "工业材料",
+      "profile": 6,
+      "analogy": "工业气体、低温制冷和液冷",
+      "terms": [
+        "冰点液冷",
+        "冷静制冷",
+        "一氦降温"
+      ]
+    },
+    {
+      "id": "swampplant",
+      "code": "36",
+      "name": "沼泽植物",
+      "sector": "农业食品",
+      "profile": 8,
+      "analogy": "湿地农业、特种植物种植",
+      "terms": [
+        "泥足农业",
+        "沼泽苗圃",
+        "绿泥种植"
+      ]
+    },
+    {
+      "id": "teladianium",
+      "code": "37",
+      "name": "T 材料",
+      "sector": "工业材料",
+      "profile": 6,
+      "analogy": "泰拉迪特种合金与建筑钢材",
+      "terms": [
+        "泰合金",
+        "泰钢重材",
+        "铁公鸡钢业"
+      ]
+    },
+    {
+      "id": "terranmre",
+      "code": "38",
+      "name": "Terran 即食餐",
+      "sector": "医疗民生",
+      "profile": 3,
+      "analogy": "军用口粮和速食食品",
+      "terms": [
+        "地球速食",
+        "三分钟军粮",
+        "蓝星餐盒"
+      ]
+    },
+    {
+      "id": "turretcomponents",
+      "code": "39",
+      "name": "炮塔部件",
+      "sector": "军工防务",
+      "profile": 5,
+      "analogy": "舰炮、遥控武器站和伺服系统",
+      "terms": [
+        "火力全开炮塔",
+        "转得快军工",
+        "哨兵防务"
+      ]
+    },
+    {
+      "id": "water",
+      "code": "40",
+      "name": "水",
+      "sector": "公共事业",
+      "profile": 2,
+      "analogy": "制水、供水和水处理",
+      "terms": [
+        "农夫星泉",
+        "一滴不漏水务",
+        "冰川供水"
+      ]
+    },
+    {
+      "id": "weaponcomponents",
+      "code": "41",
+      "name": "武器部件",
+      "sector": "军工防务",
+      "profile": 5,
+      "analogy": "舰载武器、军工装备和零部件",
+      "terms": [
+        "星际兵工",
+        "和平器械",
+        "远程说服重工"
+      ]
+    },
+    {
+      "id": "wheat",
+      "code": "42",
+      "name": "小麦",
+      "sector": "农业食品",
+      "profile": 8,
+      "analogy": "谷物种植、水培农场和粮食加工",
+      "terms": [
+        "丰收麦业",
+        "麦田守望",
+        "五谷星仓"
+      ]
+    },
+    {
+      "id": "antimattercells",
+      "code": "43",
+      "name": "反物质单元",
+      "sector": "工业材料",
+      "profile": 6,
+      "analogy": "高能燃料和特种化工",
+      "terms": [
+        "反向充电",
+        "聚能燃料",
+        "对撞能源"
+      ]
+    },
+    {
+      "id": "fieldcoils",
+      "code": "44",
+      "name": "励磁线圈",
+      "sector": "电子科技",
+      "profile": 4,
+      "analogy": "电磁设备、工业绕组和变压器",
+      "terms": [
+        "绕得好电气",
+        "磁力机电",
+        "线圈兄弟"
+      ]
+    },
+    {
+      "id": "shieldcomponents",
+      "code": "45",
+      "name": "护盾部件",
+      "sector": "军工防务",
+      "profile": 5,
+      "analogy": "主动防护、舰船防御系统",
+      "terms": [
+        "金钟护盾",
+        "盾构防务",
+        "安如泰盾"
+      ]
+    },
+    {
+      "id": "bofu",
+      "code": "46",
+      "name": "Bo腐",
+      "sector": "医疗民生",
+      "profile": 3,
+      "analogy": "水产加工与配方食品",
+      "terms": [
+        "海底捞粮",
+        "深蓝餐坊",
+        "鲜浪食品"
+      ]
+    },
+    {
+      "id": "bogas",
+      "code": "47",
+      "name": "Bo气",
+      "sector": "工业材料",
+      "profile": 6,
+      "analogy": "水产营养介质、工业气体",
+      "terms": [
+        "水中供气",
+        "蓝海气体",
+        "气泡生科"
+      ]
+    },
+    {
+      "id": "plankton",
+      "code": "48",
+      "name": "浮游生物",
+      "sector": "农业食品",
+      "profile": 8,
+      "analogy": "藻类养殖、饲料和生物基原料",
+      "terms": [
+        "藻日发财",
+        "浮游生科",
+        "一口藻业"
+      ]
+    },
+    {
+      "id": "cheltmeat",
+      "code": "49",
+      "name": "钳鱼肉",
+      "sector": "农业食品",
+      "profile": 8,
+      "analogy": "水产养殖和冷链加工",
+      "terms": [
+        "鲜钳水产",
+        "鱼跃冷链",
+        "钳途渔业"
+      ]
+    },
+    {
+      "id": "stimulants",
+      "code": "50",
+      "name": "兴奋剂",
+      "sector": "特殊消费",
+      "profile": 9,
+      "analogy": "功能药品与特殊消费品",
+      "terms": [
+        "不眠生物",
+        "醒神制药",
+        "熬夜药业"
+      ]
+    }
+  ]
+}

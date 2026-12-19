@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+  <title>星海交易所 · X4 Markets</title>
+  <style>/*__CSS__*/</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand">
+      <svg width="42" height="42" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+        <path d="M4 28 21 3l6 9-17 25z" fill="#67c9ff"/><path d="M15 37 30 15l11 18-5 6-7-12-7 10z" fill="#a8f1d5"/><path d="m32 3 2 4 4 1-4 2-2 4-2-4-4-2 4-1z" fill="#e7f6ff"/>
+      </svg>
+      <div><h1>星海交易所</h1><small>X4 MARKETS　/　单人试盘</small></div>
+    </div>
+    <div id="clock"></div>
+    <div class="transport">
+      <button data-act="palette" class="tertiary">红涨绿跌 ⇄</button>
+      <button data-act="run" id="run">▶ 播放</button>
+      <button data-act="step" id="step" class="solid">＋1 分钟</button>
+      <button data-act="jump" id="jump">下次开盘</button>
+      <button data-act="restart" class="tertiary">重置</button>
+    </div>
+  </header>
+  <div id="calendar"></div>
+  <section id="balance" class="card" aria-label="我的账户"></section>
+  <section class="pit">
+    <section id="watch" class="card" aria-label="市场列表"></section>
+    <section id="asset" class="card" aria-label="价格走势与行情依据"></section>
+    <section class="card" id="ticket" aria-label="下单">
+      <div class="head"><h2>交易委托</h2><span id="capacity"></span></div>
+      <div id="terms"></div>
+      <form id="order">
+        <div class="field"><label for="quantity">交易数量</label><span id="unit"></span></div>
+        <input id="quantity" type="number" value="100" min="1" max="1000000" step="1" required autocomplete="off">
+        <div id="fractions" class="buttons"></div>
+        <div id="cost"></div>
+        <button id="send" class="solid" type="submit">提交</button>
+      </form>
+      <div id="fine"></div>
+    </section>
+  </section>
+  <div id="notice" role="status" aria-live="polite"></div>
+  <section class="card" id="desk" aria-label="账户业务">
+    <div id="tabs"></div>
+    <div id="panel"></div>
+  </section>
+  <footer><span>X4 8.00 · 单局存档重建 · 87 座工厂 · 含模组标记</span><span>虚拟 Cr · 本页离线运行 · 刷新清空试盘 · 不读写游戏</span></footer>
+</main>
+<dialog id="reset"><h2>重置试盘？</h2><p>会清除本轮的所有模拟仓位、发行、借款与情景。回到第 15 分钟，初始资金为 100,000 Cr。</p><form method="dialog" class="buttons"><button value="no" autofocus>保留</button><button value="yes" class="solid">重新开始</button></form></dialog>
+<script id="observations" type="application/json">__OBSERVATIONS__</script>
+<script>/*__ENGINE__*/</script>
+<script>/*__VIEW__*/</script>
+</body>
+</html>

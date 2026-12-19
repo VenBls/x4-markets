@@ -1,0 +1,1796 @@
+{
+  "version": 800,
+  "build": 577453,
+  "start": 701.869,
+  "end": 3128.771,
+  "startCandidates": 800,
+  "endCandidates": 798,
+  "matched": 798,
+  "changedNumericIds": 798,
+  "hullParts": {
+    "matched": 68,
+    "pairedAsks": 66,
+    "equalWeightAskIndex": 108.233736,
+    "prices": [
+      {
+        "code": "AKE-086",
+        "start": 22388,
+        "end": 25033
+      },
+      {
+        "code": "BBC-821",
+        "start": 24323,
+        "end": 22419
+      },
+      {
+        "code": "BHI-678",
+        "start": 20855,
+        "end": 23575
+      },
+      {
+        "code": "BHV-417",
+        "start": 26917,
+        "end": 26074
+      },
+      {
+        "code": "BKX-794",
+        "start": 18067,
+        "end": 21303
+      },
+      {
+        "code": "BLI-350",
+        "start": 22691,
+        "end": 21234
+      },
+      {
+        "code": "BMP-627",
+        "start": 19938,
+        "end": 25098
+      },
+      {
+        "code": "BZL-099",
+        "start": 24180,
+        "end": 23414
+      },
+      {
+        "code": "CAB-617",
+        "start": 20543,
+        "end": 21250
+      },
+      {
+        "code": "DUB-810",
+        "start": 17345,
+        "end": 20900
+      },
+      {
+        "code": "DXZ-506",
+        "start": 21607,
+        "end": 20105
+      },
+      {
+        "code": "FBD-848",
+        "start": 17141,
+        "end": 20543
+      },
+      {
+        "code": "FEI-114",
+        "start": 18490,
+        "end": 22322
+      },
+      {
+        "code": "FLX-645",
+        "start": 23137,
+        "end": 20738
+      },
+      {
+        "code": "GDR-543",
+        "start": 22221,
+        "end": 22809
+      },
+      {
+        "code": "GJS-567",
+        "start": 20727,
+        "end": 22351
+      },
+      {
+        "code": "HGU-252",
+        "start": 22318,
+        "end": 25716
+      },
+      {
+        "code": "HHG-395",
+        "start": 20616,
+        "end": 19743
+      },
+      {
+        "code": "HIV-999",
+        "start": 20918,
+        "end": 22957
+      },
+      {
+        "code": "HLJ-265",
+        "start": 19038,
+        "end": 21462
+      },
+      {
+        "code": "HLN-966",
+        "start": 19625,
+        "end": 23498
+      },
+      {
+        "code": "HQM-889",
+        "start": 21244,
+        "end": 22096
+      },
+      {
+        "code": "KEA-254",
+        "start": 23322,
+        "end": 21654
+      },
+      {
+        "code": "KLF-306",
+        "start": 24063,
+        "end": 21436
+      },
+      {
+        "code": "LNH-034",
+        "start": 14600,
+        "end": 19527
+      },
+      {
+        "code": "NAD-549",
+        "start": 25391,
+        "end": 22813
+      },
+      {
+        "code": "NEO-980",
+        "start": 15842,
+        "end": 19505
+      },
+      {
+        "code": "NHZ-107",
+        "start": 21785,
+        "end": 24781
+      },
+      {
+        "code": "NPR-538",
+        "start": 20675,
+        "end": 20827
+      },
+      {
+        "code": "OAS-988",
+        "start": 15752,
+        "end": 20294
+      },
+      {
+        "code": "OBI-078",
+        "start": 16764,
+        "end": 20107
+      },
+      {
+        "code": "OCZ-607",
+        "start": 21954,
+        "end": 20954
+      },
+      {
+        "code": "OSR-617",
+        "start": 23434,
+        "end": 21795
+      },
+      {
+        "code": "OXB-250",
+        "start": 25367,
+        "end": 24416
+      },
+      {
+        "code": "PDB-597",
+        "start": 23074,
+        "end": 21424
+      },
+      {
+        "code": "PDI-882",
+        "start": 23639,
+        "end": 20825
+      },
+      {
+        "code": "PGT-436",
+        "start": 14600,
+        "end": 21346
+      },
+      {
+        "code": "PHG-145",
+        "start": 19708,
+        "end": 23441
+      },
+      {
+        "code": "PKL-438",
+        "start": 18085,
+        "end": 24330
+      },
+      {
+        "code": "PYA-565",
+        "start": 21587,
+        "end": 20910
+      },
+      {
+        "code": "QIS-288",
+        "start": 19064,
+        "end": 22705
+      },
+      {
+        "code": "QMH-688",
+        "start": 18510,
+        "end": 24192
+      },
+      {
+        "code": "QUB-396",
+        "start": 23673,
+        "end": 22916
+      },
+      {
+        "code": "QZE-009",
+        "start": 17898,
+        "end": 20616
+      },
+      {
+        "code": "RNR-206",
+        "start": 20358,
+        "end": 23017
+      },
+      {
+        "code": "RRN-233",
+        "start": 23445,
+        "end": 21932
+      },
+      {
+        "code": "RYE-437",
+        "start": 25875,
+        "end": 24469
+      },
+      {
+        "code": "SVK-980",
+        "start": 20401,
+        "end": 18977
+      },
+      {
+        "code": "TCI-963",
+        "start": 18071,
+        "end": 22330
+      },
+      {
+        "code": "TDL-974",
+        "start": 23741,
+        "end": 21844
+      },
+      {
+        "code": "VPC-795",
+        "start": 26518,
+        "end": 27082
+      },
+      {
+        "code": "WCY-451",
+        "start": 24354,
+        "end": 23877
+      },
+      {
+        "code": "WKQ-741",
+        "start": 21075,
+        "end": 23324
+      },
+      {
+        "code": "XCD-774",
+        "start": 25111,
+        "end": 24699
+      },
+      {
+        "code": "XFY-215",
+        "start": 21124,
+        "end": 22083
+      },
+      {
+        "code": "XGG-377",
+        "start": 16082,
+        "end": 20628
+      },
+      {
+        "code": "XKH-512",
+        "start": 20639,
+        "end": 20953
+      },
+      {
+        "code": "YEQ-079",
+        "start": 15346,
+        "end": 24899
+      },
+      {
+        "code": "YIX-765",
+        "start": 15597,
+        "end": 20954
+      },
+      {
+        "code": "YME-717",
+        "start": 21463,
+        "end": 20677
+      },
+      {
+        "code": "YRS-106",
+        "start": 21200,
+        "end": 21888
+      },
+      {
+        "code": "YXG-318",
+        "start": 23059,
+        "end": 25336
+      },
+      {
+        "code": "ZAE-291",
+        "start": 25584,
+        "end": 23237
+      },
+      {
+        "code": "ZBK-894",
+        "start": 15722,
+        "end": 19593
+      },
+      {
+        "code": "ZLI-527",
+        "start": 23864,
+        "end": 21917
+      },
+      {
+        "code": "ZOV-377",
+        "start": 26983,
+        "end": 26420
+      }
+    ],
+    "validFlowCount": 63,
+    "flows": [
+      {
+        "code": "AKE-086",
+        "owner": "argon",
+        "flow": {
+          "opening": 3702,
+          "produced": 954,
+          "tradeOut": 2416,
+          "closing": 2240
+        }
+      },
+      {
+        "code": "BBC-821",
+        "owner": "split",
+        "flow": {
+          "opening": 2867,
+          "produced": 1094,
+          "tradeOut": 0,
+          "closing": 3961
+        }
+      },
+      {
+        "code": "BHI-678",
+        "owner": "paranid",
+        "flow": {
+          "opening": 4207,
+          "produced": 895,
+          "tradeOut": 2125,
+          "closing": 2977
+        }
+      },
+      {
+        "code": "BHV-417",
+        "owner": "teladi",
+        "flow": {
+          "opening": 5895,
+          "produced": 1061,
+          "tradeOut": 5166,
+          "closing": 1790
+        }
+      },
+      {
+        "code": "BKX-794",
+        "owner": "argon",
+        "flow": {
+          "opening": 16855,
+          "produced": 4980,
+          "tradeOut": 5405,
+          "closing": 16430
+        }
+      },
+      {
+        "code": "BLI-350",
+        "owner": "teladi",
+        "flow": {
+          "opening": 3988,
+          "produced": 1008,
+          "tradeOut": 0,
+          "closing": 4996
+        }
+      },
+      {
+        "code": "BMP-627",
+        "owner": "teladi",
+        "flow": {
+          "opening": 8173,
+          "produced": 2168,
+          "tradeOut": 6673,
+          "closing": 3668
+        }
+      },
+      {
+        "code": "BZL-099",
+        "owner": "split",
+        "flow": {
+          "opening": 3867,
+          "produced": 2022,
+          "tradeOut": 1336,
+          "closing": 4553
+        }
+      },
+      {
+        "code": "CAB-617",
+        "owner": "boron",
+        "flow": {
+          "opening": 12436,
+          "produced": 4228,
+          "tradeOut": 4217,
+          "closing": 12447
+        }
+      },
+      {
+        "code": "DUB-810",
+        "owner": "teladi",
+        "flow": {
+          "opening": 16945,
+          "produced": 4980,
+          "tradeOut": 9964,
+          "closing": 11961
+        }
+      },
+      {
+        "code": "DXZ-506",
+        "owner": "teladi",
+        "flow": {
+          "opening": 8030,
+          "produced": 1018,
+          "tradeOut": 3448,
+          "closing": 5600
+        }
+      },
+      {
+        "code": "FBD-848",
+        "owner": "argon",
+        "flow": {
+          "opening": 20469,
+          "produced": 2871,
+          "tradeOut": 7880,
+          "closing": 15460
+        }
+      },
+      {
+        "code": "FEI-114",
+        "owner": "split",
+        "flow": {
+          "opening": 5181,
+          "produced": 635,
+          "tradeOut": 1958,
+          "closing": 3858
+        }
+      },
+      {
+        "code": "FLX-645",
+        "owner": "split",
+        "flow": {
+          "opening": 4206,
+          "produced": 1764,
+          "tradeOut": 0,
+          "closing": 5970
+        }
+      },
+      {
+        "code": "GDR-543",
+        "owner": "antigone",
+        "flow": {
+          "opening": 5465,
+          "produced": 1984,
+          "tradeOut": 2416,
+          "closing": 5033
+        }
+      },
+      {
+        "code": "GJS-567",
+        "owner": "split",
+        "flow": {
+          "opening": 5467,
+          "produced": 1092,
+          "tradeOut": 2583,
+          "closing": 3976
+        }
+      },
+      {
+        "code": "HGU-252",
+        "owner": "teladi",
+        "flow": {
+          "opening": 6016,
+          "produced": 2072,
+          "tradeOut": 5166,
+          "closing": 2922
+        }
+      },
+      {
+        "code": "HHG-395",
+        "owner": "freesplit",
+        "flow": {
+          "opening": 12339,
+          "produced": 3042,
+          "tradeOut": 1875,
+          "closing": 13506
+        }
+      },
+      {
+        "code": "HIV-999",
+        "owner": "argon",
+        "flow": {
+          "opening": 12542,
+          "produced": 3928,
+          "tradeOut": 7288,
+          "closing": 9182
+        }
+      },
+      {
+        "code": "HLJ-265",
+        "owner": "paranid",
+        "flow": {
+          "opening": 14469,
+          "produced": 5090,
+          "tradeOut": 8346,
+          "closing": 11213
+        }
+      },
+      {
+        "code": "HLN-966",
+        "owner": "teladi",
+        "flow": {
+          "opening": 14994,
+          "produced": 5080,
+          "tradeOut": 11660,
+          "closing": 8414
+        }
+      },
+      {
+        "code": "HQM-889",
+        "owner": "paranid",
+        "flow": {
+          "opening": 6096,
+          "produced": 1940,
+          "tradeOut": 0,
+          "closing": 8036
+        }
+      },
+      {
+        "code": "KEA-254",
+        "owner": "freesplit",
+        "flow": {
+          "opening": 3251,
+          "produced": 1009,
+          "tradeOut": 0,
+          "closing": 4260
+        }
+      },
+      {
+        "code": "KLF-306",
+        "owner": "paranid",
+        "flow": {
+          "opening": 4333,
+          "produced": 2176,
+          "tradeOut": 0,
+          "closing": 6509
+        }
+      },
+      {
+        "code": "LNH-034",
+        "owner": "freesplit",
+        "flow": {
+          "opening": 27747,
+          "produced": 3072,
+          "tradeOut": 17020,
+          "closing": 13799
+        }
+      },
+      {
+        "code": "NAD-549",
+        "owner": "teladi",
+        "flow": {
+          "opening": 5399,
+          "produced": 3984,
+          "tradeOut": 0,
+          "closing": 9383
+        }
+      },
+      {
+        "code": "NEO-980",
+        "owner": "holyorder",
+        "flow": {
+          "opening": 19627,
+          "produced": 4770,
+          "tradeOut": 9068,
+          "closing": 15329
+        }
+      },
+      {
+        "code": "NPR-538",
+        "owner": "freesplit",
+        "flow": {
+          "opening": 14221,
+          "produced": 5130,
+          "tradeOut": 5960,
+          "closing": 13391
+        }
+      },
+      {
+        "code": "OAS-988",
+        "owner": "holyorder",
+        "flow": {
+          "opening": 19821,
+          "produced": 5325,
+          "tradeOut": 12379,
+          "closing": 12767
+        }
+      },
+      {
+        "code": "OBI-078",
+        "owner": "freesplit",
+        "flow": {
+          "opening": 6790,
+          "produced": 1016,
+          "tradeOut": 2242,
+          "closing": 5564
+        }
+      },
+      {
+        "code": "OCZ-607",
+        "owner": "freesplit",
+        "flow": {
+          "opening": 5623,
+          "produced": 2088,
+          "tradeOut": 0,
+          "closing": 7711
+        }
+      },
+      {
+        "code": "OSR-617",
+        "owner": "argon",
+        "flow": {
+          "opening": 3343,
+          "produced": 1064,
+          "tradeOut": 0,
+          "closing": 4407
+        }
+      },
+      {
+        "code": "OXB-250",
+        "owner": "argon",
+        "flow": {
+          "opening": 4314,
+          "produced": 990,
+          "tradeOut": 2416,
+          "closing": 2888
+        }
+      },
+      {
+        "code": "PDB-597",
+        "owner": "paranid",
+        "flow": {
+          "opening": 4428,
+          "produced": 1946,
+          "tradeOut": 0,
+          "closing": 6374
+        }
+      },
+      {
+        "code": "PDI-882",
+        "owner": "freesplit",
+        "flow": {
+          "opening": 4288,
+          "produced": 2012,
+          "tradeOut": 0,
+          "closing": 6300
+        }
+      },
+      {
+        "code": "PGT-436",
+        "owner": "boron",
+        "flow": {
+          "opening": 26132,
+          "produced": 4392,
+          "tradeOut": 19157,
+          "closing": 11367
+        }
+      },
+      {
+        "code": "PKL-438",
+        "owner": "antigone",
+        "flow": {
+          "opening": 19987,
+          "produced": 2988,
+          "tradeOut": 10634,
+          "closing": 12341
+        }
+      },
+      {
+        "code": "PYA-565",
+        "owner": "split",
+        "flow": {
+          "opening": 5203,
+          "produced": 1784,
+          "tradeOut": 1253,
+          "closing": 5734
+        }
+      },
+      {
+        "code": "QIS-288",
+        "owner": "holyorder",
+        "flow": {
+          "opening": 14433,
+          "produced": 5465,
+          "tradeOut": 10366,
+          "closing": 9532
+        }
+      },
+      {
+        "code": "QMH-688",
+        "owner": "holyorder",
+        "flow": {
+          "opening": 8520,
+          "produced": 2144,
+          "tradeOut": 6391,
+          "closing": 4273
+        }
+      },
+      {
+        "code": "QUB-396",
+        "owner": "teladi",
+        "flow": {
+          "opening": 4802,
+          "produced": 2008,
+          "tradeOut": 1258,
+          "closing": 5552
+        }
+      },
+      {
+        "code": "QZE-009",
+        "owner": "teladi",
+        "flow": {
+          "opening": 8157,
+          "produced": 1057,
+          "tradeOut": 3165,
+          "closing": 6049
+        }
+      },
+      {
+        "code": "RNR-206",
+        "owner": "split",
+        "flow": {
+          "opening": 4839,
+          "produced": 737,
+          "tradeOut": 1958,
+          "closing": 3618
+        }
+      },
+      {
+        "code": "RRN-233",
+        "owner": "teladi",
+        "flow": {
+          "opening": 3625,
+          "produced": 1041,
+          "tradeOut": 0,
+          "closing": 4666
+        }
+      },
+      {
+        "code": "RYE-437",
+        "owner": "paranid",
+        "flow": {
+          "opening": 1799,
+          "produced": 1062,
+          "tradeOut": 0,
+          "closing": 2861
+        }
+      },
+      {
+        "code": "SVK-980",
+        "owner": "holyorder",
+        "flow": {
+          "opening": 4854,
+          "produced": 1001,
+          "tradeOut": 0,
+          "closing": 5855
+        }
+      },
+      {
+        "code": "TCI-963",
+        "owner": "antigone",
+        "flow": {
+          "opening": 7738,
+          "produced": 1980,
+          "tradeOut": 4857,
+          "closing": 4861
+        }
+      },
+      {
+        "code": "TDL-974",
+        "owner": "boron",
+        "flow": {
+          "opening": 3040,
+          "produced": 996,
+          "tradeOut": 0,
+          "closing": 4036
+        }
+      },
+      {
+        "code": "WKQ-741",
+        "owner": "teladi",
+        "flow": {
+          "opening": 14450,
+          "produced": 3108,
+          "tradeOut": 8894,
+          "closing": 8664
+        }
+      },
+      {
+        "code": "XCD-774",
+        "owner": "teladi",
+        "flow": {
+          "opening": 3133,
+          "produced": 1039,
+          "tradeOut": 658,
+          "closing": 3514
+        }
+      },
+      {
+        "code": "XFY-215",
+        "owner": "freesplit",
+        "flow": {
+          "opening": 4419,
+          "produced": 1022,
+          "tradeOut": 1333,
+          "closing": 4108
+        }
+      },
+      {
+        "code": "XGG-377",
+        "owner": "antigone",
+        "flow": {
+          "opening": 20779,
+          "produced": 5440,
+          "tradeOut": 9076,
+          "closing": 17143
+        }
+      },
+      {
+        "code": "XKH-512",
+        "owner": "freesplit",
+        "flow": {
+          "opening": 6790,
+          "produced": 2184,
+          "tradeOut": 0,
+          "closing": 8974
+        }
+      },
+      {
+        "code": "YEQ-079",
+        "owner": "split",
+        "flow": {
+          "opening": 7691,
+          "produced": 990,
+          "tradeOut": 3916,
+          "closing": 4765
+        }
+      },
+      {
+        "code": "YIX-765",
+        "owner": "boron",
+        "flow": {
+          "opening": 8126,
+          "produced": 696,
+          "tradeOut": 4032,
+          "closing": 4790
+        }
+      },
+      {
+        "code": "YKE-356",
+        "owner": "teladi",
+        "flow": {
+          "opening": 4,
+          "produced": 694,
+          "tradeOut": 0,
+          "closing": 698
+        }
+      },
+      {
+        "code": "YME-717",
+        "owner": "freesplit",
+        "flow": {
+          "opening": 4426,
+          "produced": 1084,
+          "tradeOut": 0,
+          "closing": 5510
+        }
+      },
+      {
+        "code": "YRS-106",
+        "owner": "paranid",
+        "flow": {
+          "opening": 6268,
+          "produced": 1966,
+          "tradeOut": 817,
+          "closing": 7417
+        }
+      },
+      {
+        "code": "YXG-318",
+        "owner": "split",
+        "flow": {
+          "opening": 4224,
+          "produced": 1090,
+          "tradeOut": 3125,
+          "closing": 2189
+        }
+      },
+      {
+        "code": "ZAE-291",
+        "owner": "antigone",
+        "flow": {
+          "opening": 2877,
+          "produced": 2182,
+          "tradeOut": 0,
+          "closing": 5059
+        }
+      },
+      {
+        "code": "ZBK-894",
+        "owner": "holyorder",
+        "flow": {
+          "opening": 24301,
+          "produced": 4148,
+          "tradeOut": 14740,
+          "closing": 13709
+        }
+      },
+      {
+        "code": "ZLI-527",
+        "owner": "boron",
+        "flow": {
+          "opening": 3171,
+          "produced": 1096,
+          "tradeOut": 0,
+          "closing": 4267
+        }
+      },
+      {
+        "code": "ZOV-377",
+        "owner": "teladi",
+        "flow": {
+          "opening": 791,
+          "produced": 882,
+          "tradeOut": 249,
+          "closing": 1424
+        }
+      }
+    ],
+    "activityComparison": {
+      "windows": "(900,1800] vs (1800,2700] in game seconds",
+      "matched": 26,
+      "available": true,
+      "firstMinVolume": 23486,
+      "secondMinVolume": 27982,
+      "relative": 119.143319,
+      "stations": [
+        {
+          "code": "BKX-794",
+          "owner": "argon",
+          "first": {
+            "produced": 1470,
+            "tradeOut": 3600,
+            "minVolume": 1470
+          },
+          "second": {
+            "produced": 1750,
+            "tradeOut": 1006,
+            "minVolume": 1006
+          },
+          "relative": 68.435374
+        },
+        {
+          "code": "BZL-099",
+          "owner": "split",
+          "first": {
+            "produced": 588,
+            "tradeOut": 3,
+            "minVolume": 3
+          },
+          "second": {
+            "produced": 712,
+            "tradeOut": 1333,
+            "minVolume": 712
+          },
+          "relative": 23733.333333
+        },
+        {
+          "code": "CAB-617",
+          "owner": "boron",
+          "first": {
+            "produced": 1176,
+            "tradeOut": 766,
+            "minVolume": 766
+          },
+          "second": {
+            "produced": 1472,
+            "tradeOut": 3266,
+            "minVolume": 1472
+          },
+          "relative": 192.167102
+        },
+        {
+          "code": "DUB-810",
+          "owner": "teladi",
+          "first": {
+            "produced": 1470,
+            "tradeOut": 9373,
+            "minVolume": 1470
+          },
+          "second": {
+            "produced": 1750,
+            "tradeOut": 591,
+            "minVolume": 591
+          },
+          "relative": 40.204082
+        },
+        {
+          "code": "FBD-848",
+          "owner": "argon",
+          "first": {
+            "produced": 882,
+            "tradeOut": 1274,
+            "minVolume": 882
+          },
+          "second": {
+            "produced": 996,
+            "tradeOut": 3270,
+            "minVolume": 996
+          },
+          "relative": 112.925170
+        },
+        {
+          "code": "FEI-114",
+          "owner": "split",
+          "first": {
+            "produced": 294,
+            "tradeOut": 0,
+            "minVolume": 0
+          },
+          "second": {
+            "produced": 341,
+            "tradeOut": 1958,
+            "minVolume": 341
+          }
+        },
+        {
+          "code": "GJS-567",
+          "owner": "split",
+          "first": {
+            "produced": 294,
+            "tradeOut": 1250,
+            "minVolume": 294
+          },
+          "second": {
+            "produced": 396,
+            "tradeOut": 1333,
+            "minVolume": 396
+          },
+          "relative": 134.693878
+        },
+        {
+          "code": "HHG-395",
+          "owner": "freesplit",
+          "first": {
+            "produced": 882,
+            "tradeOut": 1250,
+            "minVolume": 882
+          },
+          "second": {
+            "produced": 1071,
+            "tradeOut": 625,
+            "minVolume": 625
+          },
+          "relative": 70.861678
+        },
+        {
+          "code": "HIV-999",
+          "owner": "argon",
+          "first": {
+            "produced": 1176,
+            "tradeOut": 3688,
+            "minVolume": 1176
+          },
+          "second": {
+            "produced": 1376,
+            "tradeOut": 3600,
+            "minVolume": 1376
+          },
+          "relative": 117.006803
+        },
+        {
+          "code": "HLJ-265",
+          "owner": "paranid",
+          "first": {
+            "produced": 1470,
+            "tradeOut": 3209,
+            "minVolume": 1470
+          },
+          "second": {
+            "produced": 1805,
+            "tradeOut": 4424,
+            "minVolume": 1805
+          },
+          "relative": 122.789116
+        },
+        {
+          "code": "HLN-966",
+          "owner": "teladi",
+          "first": {
+            "produced": 1470,
+            "tradeOut": 5488,
+            "minVolume": 1470
+          },
+          "second": {
+            "produced": 1800,
+            "tradeOut": 1006,
+            "minVolume": 1006
+          },
+          "relative": 68.435374
+        },
+        {
+          "code": "LNH-034",
+          "owner": "freesplit",
+          "first": {
+            "produced": 882,
+            "tradeOut": 9076,
+            "minVolume": 882
+          },
+          "second": {
+            "produced": 1086,
+            "tradeOut": 3208,
+            "minVolume": 1086
+          },
+          "relative": 123.129252
+        },
+        {
+          "code": "NEO-980",
+          "owner": "holyorder",
+          "first": {
+            "produced": 1470,
+            "tradeOut": 4495,
+            "minVolume": 1470
+          },
+          "second": {
+            "produced": 1650,
+            "tradeOut": 4573,
+            "minVolume": 1650
+          },
+          "relative": 112.244898
+        },
+        {
+          "code": "NPR-538",
+          "owner": "freesplit",
+          "first": {
+            "produced": 1470,
+            "tradeOut": 2669,
+            "minVolume": 1470
+          },
+          "second": {
+            "produced": 1825,
+            "tradeOut": 1333,
+            "minVolume": 1333
+          },
+          "relative": 90.680272
+        },
+        {
+          "code": "OAS-988",
+          "owner": "holyorder",
+          "first": {
+            "produced": 1470,
+            "tradeOut": 2915,
+            "minVolume": 1470
+          },
+          "second": {
+            "produced": 1915,
+            "tradeOut": 4811,
+            "minVolume": 1915
+          },
+          "relative": 130.272109
+        },
+        {
+          "code": "PGT-436",
+          "owner": "boron",
+          "first": {
+            "produced": 1176,
+            "tradeOut": 7087,
+            "minVolume": 1176
+          },
+          "second": {
+            "produced": 1608,
+            "tradeOut": 8038,
+            "minVolume": 1608
+          },
+          "relative": 136.734694
+        },
+        {
+          "code": "PKL-438",
+          "owner": "antigone",
+          "first": {
+            "produced": 882,
+            "tradeOut": 2043,
+            "minVolume": 882
+          },
+          "second": {
+            "produced": 1053,
+            "tradeOut": 5853,
+            "minVolume": 1053
+          },
+          "relative": 119.387755
+        },
+        {
+          "code": "PYA-565",
+          "owner": "split",
+          "first": {
+            "produced": 588,
+            "tradeOut": 625,
+            "minVolume": 588
+          },
+          "second": {
+            "produced": 588,
+            "tradeOut": 625,
+            "minVolume": 588
+          },
+          "relative": 100
+        },
+        {
+          "code": "QIS-288",
+          "owner": "holyorder",
+          "first": {
+            "produced": 1470,
+            "tradeOut": 961,
+            "minVolume": 961
+          },
+          "second": {
+            "produced": 1985,
+            "tradeOut": 2240,
+            "minVolume": 1985
+          },
+          "relative": 206.555671
+        },
+        {
+          "code": "QMH-688",
+          "owner": "holyorder",
+          "first": {
+            "produced": 588,
+            "tradeOut": 4807,
+            "minVolume": 588
+          },
+          "second": {
+            "produced": 752,
+            "tradeOut": 1584,
+            "minVolume": 752
+          },
+          "relative": 127.891156
+        },
+        {
+          "code": "QZE-009",
+          "owner": "teladi",
+          "first": {
+            "produced": 294,
+            "tradeOut": 1849,
+            "minVolume": 294
+          },
+          "second": {
+            "produced": 372,
+            "tradeOut": 1316,
+            "minVolume": 372
+          },
+          "relative": 126.530612
+        },
+        {
+          "code": "RNR-206",
+          "owner": "split",
+          "first": {
+            "produced": 365,
+            "tradeOut": 0,
+            "minVolume": 0
+          },
+          "second": {
+            "produced": 372,
+            "tradeOut": 1958,
+            "minVolume": 372
+          }
+        },
+        {
+          "code": "WKQ-741",
+          "owner": "teladi",
+          "first": {
+            "produced": 882,
+            "tradeOut": 2722,
+            "minVolume": 882
+          },
+          "second": {
+            "produced": 1104,
+            "tradeOut": 6172,
+            "minVolume": 1104
+          },
+          "relative": 125.170068
+        },
+        {
+          "code": "XGG-377",
+          "owner": "antigone",
+          "first": {
+            "produced": 1470,
+            "tradeOut": 2052,
+            "minVolume": 1470
+          },
+          "second": {
+            "produced": 1960,
+            "tradeOut": 5613,
+            "minVolume": 1960
+          },
+          "relative": 133.333333
+        },
+        {
+          "code": "YIX-765",
+          "owner": "boron",
+          "first": {
+            "produced": 294,
+            "tradeOut": 766,
+            "minVolume": 294
+          },
+          "second": {
+            "produced": 402,
+            "tradeOut": 3266,
+            "minVolume": 402
+          },
+          "relative": 136.734694
+        },
+        {
+          "code": "ZBK-894",
+          "owner": "holyorder",
+          "first": {
+            "produced": 1176,
+            "tradeOut": 3705,
+            "minVolume": 1176
+          },
+          "second": {
+            "produced": 1476,
+            "tradeOut": 4495,
+            "minVolume": 1476
+          },
+          "relative": 125.510204
+        }
+      ]
+    }
+  },
+  "relativeBasket": {
+    "available": true,
+    "argon": {
+      "costIndex": 105.229761,
+      "items": [
+        {
+          "ware": "energycells",
+          "pairs": 9,
+          "startMedianRaw": 1845,
+          "endMedianRaw": 1805,
+          "quotes": [
+            {
+              "code": "BBZ-020",
+              "start": 1828,
+              "end": 1877
+            },
+            {
+              "code": "GPE-815",
+              "start": 1730,
+              "end": 1751
+            },
+            {
+              "code": "HQG-820",
+              "start": 1845,
+              "end": 1805
+            },
+            {
+              "code": "ISW-467",
+              "start": 1888,
+              "end": 1793
+            },
+            {
+              "code": "IYW-975",
+              "start": 2096,
+              "end": 1945
+            },
+            {
+              "code": "OFT-790",
+              "start": 1932,
+              "end": 1815
+            },
+            {
+              "code": "WWZ-504",
+              "start": 1965,
+              "end": 1783
+            },
+            {
+              "code": "ZIH-391",
+              "start": 1836,
+              "end": 2191
+            },
+            {
+              "code": "ZJH-765",
+              "start": 1790,
+              "end": 1738
+            }
+          ]
+        },
+        {
+          "ware": "hullparts",
+          "pairs": 6,
+          "startMedianRaw": 21653,
+          "endMedianRaw": 22376,
+          "quotes": [
+            {
+              "code": "AKE-086",
+              "start": 22388,
+              "end": 25033
+            },
+            {
+              "code": "BKX-794",
+              "start": 18067,
+              "end": 21303
+            },
+            {
+              "code": "FBD-848",
+              "start": 17141,
+              "end": 20543
+            },
+            {
+              "code": "HIV-999",
+              "start": 20918,
+              "end": 22957
+            },
+            {
+              "code": "OSR-617",
+              "start": 23434,
+              "end": 21795
+            },
+            {
+              "code": "OXB-250",
+              "start": 25367,
+              "end": 24416
+            }
+          ]
+        },
+        {
+          "ware": "medicalsupplies",
+          "pairs": 12,
+          "startMedianRaw": 6087.5,
+          "endMedianRaw": 6815,
+          "quotes": [
+            {
+              "code": "BSD-023",
+              "start": 7614,
+              "end": 7544
+            },
+            {
+              "code": "DOL-266",
+              "start": 6891,
+              "end": 7042
+            },
+            {
+              "code": "EEP-691",
+              "start": 6210,
+              "end": 7001
+            },
+            {
+              "code": "GGF-689",
+              "start": 5882,
+              "end": 6470
+            },
+            {
+              "code": "HKG-206",
+              "start": 5940,
+              "end": 6643
+            },
+            {
+              "code": "III-920",
+              "start": 5856,
+              "end": 6538
+            },
+            {
+              "code": "JFG-462",
+              "start": 7486,
+              "end": 6803
+            },
+            {
+              "code": "MEI-209",
+              "start": 7401,
+              "end": 6949
+            },
+            {
+              "code": "PYQ-176",
+              "start": 5965,
+              "end": 6827
+            },
+            {
+              "code": "RXW-951",
+              "start": 5912,
+              "end": 6940
+            },
+            {
+              "code": "VCD-045",
+              "start": 6950,
+              "end": 6698
+            },
+            {
+              "code": "YDO-576",
+              "start": 5657,
+              "end": 6108
+            }
+          ]
+        },
+        {
+          "ware": "microchips",
+          "pairs": 3,
+          "startMedianRaw": 81823,
+          "endMedianRaw": 88203,
+          "quotes": [
+            {
+              "code": "FJK-004",
+              "start": 80500,
+              "end": 87570
+            },
+            {
+              "code": "FLW-370",
+              "start": 81823,
+              "end": 88203
+            },
+            {
+              "code": "QSD-032",
+              "start": 98112,
+              "end": 93525
+            }
+          ]
+        }
+      ]
+    },
+    "teladi": {
+      "costIndex": 99.431021,
+      "items": [
+        {
+          "ware": "energycells",
+          "pairs": 6,
+          "startMedianRaw": 1851,
+          "endMedianRaw": 1792.5,
+          "quotes": [
+            {
+              "code": "DHN-046",
+              "start": 1951,
+              "end": 1743
+            },
+            {
+              "code": "FOS-908",
+              "start": 1792,
+              "end": 1759
+            },
+            {
+              "code": "HBR-642",
+              "start": 1945,
+              "end": 2189
+            },
+            {
+              "code": "HSQ-797",
+              "start": 1865,
+              "end": 1805
+            },
+            {
+              "code": "QPA-917",
+              "start": 1768,
+              "end": 1780
+            },
+            {
+              "code": "UWR-778",
+              "start": 1837,
+              "end": 1849
+            }
+          ]
+        },
+        {
+          "ware": "hullparts",
+          "pairs": 15,
+          "startMedianRaw": 22691,
+          "endMedianRaw": 23324,
+          "quotes": [
+            {
+              "code": "BHV-417",
+              "start": 26917,
+              "end": 26074
+            },
+            {
+              "code": "BLI-350",
+              "start": 22691,
+              "end": 21234
+            },
+            {
+              "code": "BMP-627",
+              "start": 19938,
+              "end": 25098
+            },
+            {
+              "code": "DUB-810",
+              "start": 17345,
+              "end": 20900
+            },
+            {
+              "code": "DXZ-506",
+              "start": 21607,
+              "end": 20105
+            },
+            {
+              "code": "HGU-252",
+              "start": 22318,
+              "end": 25716
+            },
+            {
+              "code": "HLN-966",
+              "start": 19625,
+              "end": 23498
+            },
+            {
+              "code": "NAD-549",
+              "start": 25391,
+              "end": 22813
+            },
+            {
+              "code": "QUB-396",
+              "start": 23673,
+              "end": 22916
+            },
+            {
+              "code": "QZE-009",
+              "start": 17898,
+              "end": 20616
+            },
+            {
+              "code": "RRN-233",
+              "start": 23445,
+              "end": 21932
+            },
+            {
+              "code": "WCY-451",
+              "start": 24354,
+              "end": 23877
+            },
+            {
+              "code": "WKQ-741",
+              "start": 21075,
+              "end": 23324
+            },
+            {
+              "code": "XCD-774",
+              "start": 25111,
+              "end": 24699
+            },
+            {
+              "code": "ZOV-377",
+              "start": 26983,
+              "end": 26420
+            }
+          ]
+        },
+        {
+          "ware": "medicalsupplies",
+          "pairs": 9,
+          "startMedianRaw": 7293,
+          "endMedianRaw": 7047,
+          "quotes": [
+            {
+              "code": "CFY-886",
+              "start": 7491,
+              "end": 7047
+            },
+            {
+              "code": "ECX-137",
+              "start": 7293,
+              "end": 7160
+            },
+            {
+              "code": "GCP-112",
+              "start": 5861,
+              "end": 7014
+            },
+            {
+              "code": "IIE-833",
+              "start": 6626,
+              "end": 7157
+            },
+            {
+              "code": "IOD-415",
+              "start": 6461,
+              "end": 6693
+            },
+            {
+              "code": "LPZ-728",
+              "start": 7741,
+              "end": 7681
+            },
+            {
+              "code": "MRW-873",
+              "start": 7373,
+              "end": 6985
+            },
+            {
+              "code": "NMK-582",
+              "start": 6825,
+              "end": 6901
+            },
+            {
+              "code": "YIN-448",
+              "start": 8265,
+              "end": 7791
+            }
+          ]
+        },
+        {
+          "ware": "microchips",
+          "pairs": 8,
+          "startMedianRaw": 96220.5,
+          "endMedianRaw": 97633,
+          "quotes": [
+            {
+              "code": "DZI-736",
+              "start": 93022,
+              "end": 99020
+            },
+            {
+              "code": "IEE-276",
+              "start": 100306,
+              "end": 97171
+            },
+            {
+              "code": "LWS-721",
+              "start": 108897,
+              "end": 107707
+            },
+            {
+              "code": "RCN-799",
+              "start": 99466,
+              "end": 98546
+            },
+            {
+              "code": "STW-416",
+              "start": 92615,
+              "end": 97169
+            },
+            {
+              "code": "TLW-463",
+              "start": 92811,
+              "end": 91856
+            },
+            {
+              "code": "VQK-691",
+              "start": 81338,
+              "end": 80810
+            },
+            {
+              "code": "WQF-776",
+              "start": 99419,
+              "end": 98095
+            }
+          ]
+        }
+      ]
+    },
+    "argonOverTeladi": 1.058319
+  }
+}

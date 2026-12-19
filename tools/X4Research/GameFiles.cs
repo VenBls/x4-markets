@@ -1,0 +1,327 @@
+using System.Globalization;
+using System.Text;
+using System.Xml;
+using System.Xml.Linq;
+using System.Xml.Schema;
+
+namespace X4Research;
+
+// Only named text files, read directly from unsigned CAT/DAT pairs. No unpacked game files on disk.
+internal static class GameFiles
+{
+    private static readonly string[] Core =
+    [
+        "md/md.xsd", "libraries/md.xsd", "libraries/common.xsd", "libraries/scriptproperties.xml",
+        "libraries/wares.xml", "libraries/factions.xml",
+        "md/notifications.xml", "md/factionlogic_economy.xml", "md/player_evaluator.xml",
+        "md/rml_trade_wares.xml", "aiscripts/trade.station.xml", "ui/addons/ego_detailmonitor/menu_station_overview.lua",
+        "ui/addons/ego_detailmonitorhelper/helper.lua"
+    ];
+    private static readonly string[] Data = ["libraries/factions.xml","libraries/wares.xml"];
+    private static readonly string[] Addons = ["ego_dlc_boron","ego_dlc_pirate","ego_dlc_split","ego_dlc_terran"];
+
+    // Static catalogue references, not a merge of active extension patches.
+    internal static IEnumerable<(string Source,XDocument Wares)> WareCatalogues(string game)
+    {
+        if(File.ReadAllText(Path.Combine(game,"version.dat")).Trim()!="900")
+            throw new InvalidDataException("模块参考价仅检查过 9.00 目录。");
+        const string target="libraries/wares.xml";
+        yield return ("base",Doc(ReadEntries(game,"",[target])[target]));
+        foreach (var id in Addons)
+        {
+            string dir=Path.Combine(game,"extensions",id);
+            if(Directory.Exists(dir)) yield return (id,Doc(ReadEntries(dir,"ext_",[target])[target]));
+        }
+    }
+
+    internal static object ProductLinks(string game)
+    {
+        string[] examples=["ship_arg_l_destroyer_02_a","ship_tel_l_destroyer_02_a","ship_par_l_destroyer_02_a","ship_spl_l_destroyer_01_a",
+          "ship_ter_l_destroyer_01_a","ship_bor_l_destroyer_01_a","ship_xen_xl_destroyer_01_a"];
+        var rows=new List<object>();
+        foreach(var (source,doc) in WareCatalogues(game))
+        {
+            var defs=source=="base"?doc.Root!.Elements("ware"):
+                doc.Root!.Elements("add").Where(x=>(string?)x.Attribute("sel")=="/wares").Elements("ware");
+            foreach(var def in defs)
+            {
+                string id=(string?)def.Attribute("id")??"";
+                bool selected=examples.Contains(id);
+                if(!selected && !((string?)def.Attribute("tags")??"").Split(' ').Contains("economy"))continue;
+                foreach(var p in def.Elements("production"))
+                {
+                    var inputs=p.Element("primary")?.Elements("ware").Where(x=>x.Attribute("ware")!=null)
+                        .ToDictionary(x=>(string)x.Attribute("ware")!,x=>(long)x.Attribute("amount")!,StringComparer.Ordinal)
+                        ?? new Dictionary<string,long>();
+                    rows.Add(new {id,source,line=((IXmlLineInfo)p).LineNumber,method=(string?)p.Attribute("method")??"default",
+                        isShip=selected,owners=selected?def.Elements("owner").Select(o=>(string?)o.Attribute("faction")).ToArray():null,inputs});
+                }
+            }
+        }
+        return rows;
+    }
+
+    // Manager defaults describe the faction's starting behaviour, never a profit multiplier.
+    internal static object FactionDefaults(string game)
+    {
+        if(File.ReadAllText(Path.Combine(game,"version.dat")).Trim()!="900")
+            throw new InvalidDataException("派系脚本目前仅核对过 9.00。");
+        const string target="md/factionlogic.xml";
+        var defaults=new List<object>();
+        var found=new HashSet<string>(StringComparer.Ordinal);
+        foreach(var source in new[]{"base"}.Concat(Addons))
+        {
+            string root=source=="base"?game:Path.Combine(game,"extensions",source);
+            if(!Directory.Exists(root))continue;
+            var doc=Doc(ReadEntries(root,source=="base"?"":"ext_",[target])[target]);
+            foreach(var cue in doc.Descendants("cue"))
+            {
+                string? Param(string name)=>(string?)cue.Elements("param").FirstOrDefault(p=>(string?)p.Attribute("name")==name)?.Attribute("value");
+                if(Param("Faction") is not string f || !f.StartsWith("faction.",StringComparison.Ordinal)
+                    || Param("BaseAggressionLevel") is not string aggression
+                    || Param("BaseAvariceLevel") is not string avarice) continue;
+                string id=f["faction.".Length..];
+                if(!found.Add(id)) throw new InvalidDataException("派系配置出现多条定义，请先核对补丁顺序。");
+                var preferences=(Param("PreferredHQTypes")??"").Trim('[',']').Split(',',StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries);
+                var first=preferences.FirstOrDefault()?.Trim('\'');
+                if(first=="macro.landmarks_tel_tradestation_01_macro")first="tradestation";
+                defaults.Add(new {id,source,line=((IXmlLineInfo)cue).LineNumber,
+                  aggression=aggression.Replace("moodlevel.",""),avarice=avarice.Replace("moodlevel.",""),firstHQ=first});
+            }
+        }
+        return defaults;
+    }
+
+    private static Dictionary<string,string> ReadEntries(string root, string prefix, string[] names)
+    {
+        var files = new Dictionary<string,string>(StringComparer.Ordinal);
+        var wanted = names.ToHashSet(StringComparer.Ordinal);
+        var cats = Directory.EnumerateFiles(root, prefix+"??.cat").Where(p=>
+        {
+            string name = Path.GetFileNameWithoutExtension(p);
+            return name.Length==prefix.Length+2 && name.StartsWith(prefix,StringComparison.Ordinal) && name[^2..].All(char.IsAsciiDigit);
+        }).OrderDescending(StringComparer.Ordinal);
+        foreach (var cat in cats)
+        {
+            long offset=0;
+            using var stream=File.OpenRead(Path.ChangeExtension(cat, ".dat"));
+            foreach (string line in File.ReadLines(cat))
+            {
+                if (line.Length==0) continue;
+                int checksum = line.LastIndexOf(' ');
+                int stamp = checksum>0 ? line.LastIndexOf(' ',checksum-1) : -1;
+                int size = stamp>0 ? line.LastIndexOf(' ',stamp-1) : -1;
+                if (size<1 || !long.TryParse(line.AsSpan(size+1,stamp-size-1), NumberStyles.None,
+                        CultureInfo.InvariantCulture,out long length) || length>stream.Length-offset)
+                    throw new InvalidDataException("无法识别 CAT 目录或 DAT 大小不一致。");
+                string path=line[..size];
+                if (wanted.Remove(path))
+                {
+                    if (length is 0 or > 32*1024*1024) throw new InvalidDataException("目标文本大小超出预期。");
+                    var bytes=new byte[(int)length];
+                    stream.Position=offset;
+                    stream.ReadExactly(bytes);
+                    files[path]=Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF');
+                }
+                offset+=length;
+            }
+            if (offset!=stream.Length) throw new InvalidDataException("CAT 与 DAT 长度不符。");
+            if (wanted.Count==0) break;
+        }
+        if(wanted.Count!=0) throw new InvalidDataException("未找到 "+string.Join(", ",wanted));
+        return files;
+    }
+
+    private static XmlReader ReadXml(string text) => XmlReader.Create(new StringReader(text),
+        new XmlReaderSettings { DtdProcessing=DtdProcessing.Prohibit, XmlResolver=null });
+
+    private static XDocument Doc(string text)
+    {
+        using var xml = ReadXml(text);
+        return XDocument.Load(xml,LoadOptions.SetLineInfo);
+    }
+
+    private static XmlSchema Schema(string xml,XmlSchema? include=null)
+    {
+        using var reader=ReadXml(xml);
+        var schema=XmlSchema.Read(reader,null) ?? throw new InvalidDataException("无法读取 XSD。");
+        if (include!=null) schema.Includes.OfType<XmlSchemaInclude>().Single().Schema=include;
+        return schema;
+    }
+
+    public static object Exchange(string game,string extension)
+    {
+        string version=File.ReadAllText(Path.Combine(game,"version.dat")).Trim();
+        if(version!="900") throw new InvalidDataException("此原型以 X4 9.00 为基线。");
+        string[] needed=["md/md.xsd","libraries/md.xsd","libraries/common.xsd","ui/core/addon.xsd",
+            "ui/addons/ego_interactmenu/ui.xml","ui/addons/ego_detailmonitorhelper/ui.xml"];
+        var files=ReadEntries(game,"",needed);
+        var schema=Schema(files[needed[0]],Schema(files[needed[1]],Schema(files[needed[2]])));
+        XDocument Check(string relative,XmlSchema s)
+        {
+            var doc=Doc(File.ReadAllText(Path.Combine(extension,relative)));
+            var set=new XmlSchemaSet{XmlResolver=null};
+            set.Add(s);
+            set.Compile();
+            doc.Validate(set,null);
+            return doc;
+        }
+        var md=Check("md/x4m_exchange.xml",schema);
+        var ui=Check("ui.xml",Schema(files[needed[3]]));
+        var addonName=(string?)ui.Root?.Attribute("name");
+        if(string.IsNullOrEmpty(addonName)||addonName.StartsWith("ego_",StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("第三方界面不能使用原版保留的 ego_ 名称。");
+        var ids=needed.Skip(4).Select(key=>(string?)Doc(files[key]).Root?.Attribute("name")).ToHashSet();
+        if(ui.Descendants("dependency").Any(dep=>!ids.Contains((string?)dep.Attribute("name"))))
+            throw new InvalidDataException("界面依赖与基础游戏名称不符。");
+        var manifest=Doc(File.ReadAllText(Path.Combine(extension,"content.xml")));
+        if((string?)manifest.Root?.Attribute("id")!="x4m_exchange" ||
+            (string?)manifest.Root?.Attribute("save")!="false" ||
+            (string?)manifest.Root?.Element("dependency")?.Attribute("version")!=version)
+            throw new InvalidDataException("扩展清单与目标版本不符。");
+        var libs=md.Descendants("library").Select(x=>(string?)x.Attribute("name")).ToArray();
+        if(libs.Distinct().Count()!=libs.Length||md.Descendants("include_actions").Any(x=>!libs.Contains((string?)x.Attribute("ref"))))
+            throw new InvalidDataException("重复或缺失的脚本库。");
+        string[] allowed=["mdscript","cues","cue","library","conditions","actions","delay","cue_is_complete",
+            "check_value","do_if","do_elseif","do_else","do_all","do_for_each","include_actions","debug_text",
+            "event_ui_triggered","find_sector","find_station_by_true_owner","set_value","remove_value","append_to_list","raise_lua_event","reset_cue","transfer_money","find_ship","event_trade_completed","find_buy_offer","find_sell_offer","event_object_destroyed","event_build_finished","create_group","add_to_group","clear_group"];
+        var extra=md.Root!.DescendantsAndSelf().Select(x=>x.Name.LocalName).Except(allowed).ToArray();
+        if(extra.Length!=0)throw new InvalidDataException("未审查的脚本指令 "+string.Join(", ",extra));
+        // Allow the two bank transfers only in the confirmed UI path. Clock,
+        // listings, debt service and the optional test panel cannot move game money.
+        static string? Owner(XElement node) => (string?)node.Ancestors().First(x=>x.Name.LocalName is "library" or "cue").Attribute("name");
+        XElement SingleCall(string name,string parent){
+            var call=md.Descendants("include_actions").Single(x=>(string?)x.Attribute("ref")==name);
+            if(Owner(call)!=parent)throw new InvalidDataException("交易调用路径异常 "+name);
+            return call;
+        }
+        var executeCall=SingleCall("Execute","Input");
+        if((string?)executeCall.Parent?.Attribute("value")!="$Command == 'confirm' and Exchange.$Pending != ''")
+            throw new InvalidDataException("交易必须先确认。");
+        var walletCall=SingleCall("WalletTransfer","Execute");
+        var transfers=md.Descendants("transfer_money").ToArray();
+        if((string?)walletCall.Parent?.Attribute("value")!="$Op == 'deposit' or $Op == 'withdraw'" ||
+            transfers.Length!=2 || transfers.Any(e=>Owner(e)!="WalletTransfer" ||
+                (string?)e.Attribute("amount")!="($AmountCT)ct" || (string?)e.Attribute("result")!="$Moved") ||
+            !transfers.Select(e=>$"{e.Attribute("from")?.Value}->{e.Attribute("to")?.Value}")
+                .SequenceEqual(["faction.player->faction.ownerless","faction.ownerless->faction.player"]))
+            throw new InvalidDataException("游戏钱包只能处理确认后的入金或出金。");
+        foreach(var op in md.Descendants().Where(e=>e.Name.LocalName is "create_group" or "add_to_group" or "clear_group")) {
+            var watch=(string?)op.Attribute("groupname")??(string?)op.Attribute("group");
+            if(watch is not ("Exchange.$HullWatch" or "Exchange.$YardWatch"))throw new InvalidDataException("非观察组 "+watch);
+        }
+        foreach(var el in md.Descendants().Where(e=>e.Name.LocalName is "set_value" or "remove_value" or "append_to_list")){
+            var name=(string?)el.Attribute("name")??"";
+            if(!name.StartsWith('$') && !name.StartsWith("Exchange.$",StringComparison.Ordinal)
+                && name!="player.entity.$X4M_Exchange_Snapshot" && name!="player.entity.$X4M_Area")throw new InvalidDataException("账户以外的写入目标 "+name);
+        }
+        return new {version,mdXsd=true,uiXsd=true,libraries=libs.Length,cues=md.Descendants("cue").Count(),
+            manifest="id / save / game dependency only",runtimeVerified=false};
+    }
+
+    private static object Probe(Dictionary<string,string> files, string file)
+    {
+        var common=Schema(files["libraries/common.xsd"]);
+        var md=Schema(files["libraries/md.xsd"],common);
+        var root=Schema(files["md/md.xsd"],md);
+        var schemas=new XmlSchemaSet{ XmlResolver=null };
+        schemas.Add(root);
+        schemas.Compile();
+        var script=Doc(File.ReadAllText(file));
+        script.Validate(schemas,null);
+
+        // Limited lint for this read-only probe, not a checker for arbitrary extensions.
+        string[] allowed=["mdscript","cues","cue","library","actions","conditions","delay","cue_is_complete",
+            "check_value","check_any","do_if","do_else","do_all","do_for_each","include_actions","debug_text",
+            "generate_shortage_reports","find_sell_offer","find_station_by_true_owner","set_value","remove_value",
+            "cancel_cue","reset_cue","event_trade_started","event_trade_cancelled","event_trade_completed","event_object_production_finished"];
+        var tags = script.Root!.DescendantsAndSelf().Select(x=>x.Name.LocalName).Distinct().Order(StringComparer.Ordinal).ToArray();
+        if (tags.Except(allowed).Any()) throw new InvalidDataException("探针含未审查的指令 " + string.Join(", ",tags.Except(allowed)));
+        var libraries=script.Descendants("library").Select(x=>(string?)x.Attribute("name")).ToHashSet();
+        if (script.Descendants("include_actions").Any(x=>!libraries.Contains((string?)x.Attribute("ref"))))
+            throw new InvalidDataException("探针中的库引用无效。");
+        var names=script.Descendants("cue").Select(x=>(string?)x.Attribute("name")).ToArray();
+        if (names.Distinct().Count()!=names.Length) throw new InvalidDataException("探针中的 cue 名称重复。");
+        var manifest=Doc(File.ReadAllText(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(file))!,"..","content.xml")));
+        if ((string?)manifest.Root?.Attribute("id")!="x4m_observe" || (string?)manifest.Root?.Attribute("save")!="false"
+            || (string?)manifest.Root?.Element("dependency")?.Attribute("version")!="900")
+            throw new InvalidDataException("探针的 content.xml 与项目预期不符。");
+        return new { mdXsd="passed", manifest="checked id, save and version only", runtimeVerified=false,
+            cueCount=names.Length, elements=tags };
+    }
+
+    private static object Counts(string name,Dictionary<string,string> entries)
+    {
+        var factions=Doc(entries["libraries/factions.xml"]).Descendants("faction").Where(f=>f.Attribute("id")!=null).ToArray();
+        var wares=Doc(entries["libraries/wares.xml"]).Descendants("ware")
+            .Where(w=>w.Attribute("id")!=null && ((string?)w.Attribute("tags") ?? "").Split(' ').Contains("economy")).ToArray();
+        return new { source=name, factionDefinitions=factions.Length,
+            explicitAccountDefinitions=factions.Where(f=>f.Element("account")!=null).Select(f=>f.Attribute("id")!.Value).ToArray(),
+            economyTaggedDefinitions=wares.Length };
+    }
+
+    private static int Locate(string file, string token)
+    {
+        int i=file.IndexOf(token,StringComparison.Ordinal);
+        return i<0 ? 0 : file.AsSpan(0,i).Count('\n')+1;
+    }
+
+    public static object Inspect(string game,string? probe=null)
+    {
+        string version=File.ReadAllText(Path.Combine(game,"version.dat")).Trim();
+        if (version!="900") throw new InvalidDataException("本次基准只覆盖 X4 9.00。请先检查本地版本差异。");
+        var files=ReadEntries(game,"",Core);
+        var defs=new List<object>{Counts("base",files)};
+        foreach(var name in Addons)
+        {
+            string dir=Path.Combine(game,"extensions",name);
+            if(Directory.Exists(dir)) defs.Add(Counts(name, ReadEntries(dir,"ext_",Data)));
+        }
+        const string properties="libraries/scriptproperties.xml", xsd="libraries/common.xsd";
+        var propertyElements=Doc(files[properties]).Descendants("property")
+            .ToLookup(p=>(string?)p.Parent?.Attribute("name")+"."+(string?)p.Attribute("name"));
+        string[] requiredProperties=[
+            "component.trueowner","component.isoperational","component.isknown","object.idcode",
+            "object.buildresourcevalue","defensible.productions","container.originalproduct","container.products",
+            "container.resources","container.resources.primary","container.cargo.{$ware}.target","container.sellprice.{$ware}",
+            "container.buyprice.{$ware}","container.buildprice.{$ware}","container.referenceprice.{$ware}",
+            "container.referenceprofit.{$ware}.{$price}.{$amount}","container.productionmoney",
+            "container.hastradesubscription","container.hasownaccount","faction.hasownaccount",
+            "station.isshipyard","station.iswharf","production.isproducing","production.iswaitingforresources",
+            "production.iswaitingforstorage","trade.isorder","trade.unitprice","trade.transferredamount",
+            "trade.destroyedamount","trade.offeramount","trade.buyfree","trade.sellfree",
+            "trade.iswareexchange","trade.iscrewexchange","trade.ismission","ware.averageprice","player.age","player.money"
+        ];
+        var propertyLines=requiredProperties.ToDictionary(key=>key,key=>
+            propertyElements[key].FirstOrDefault() is IXmlLineInfo line ? line.LineNumber : 0);
+        string[] actions=["event_trade_started","event_trade_completed","event_trade_cancelled","event_player_trade_completed",
+            "event_object_production_finished","event_object_changed_owner","event_contained_sector_changed_owner",
+            "event_object_destroyed","event_faction_relation_changed","event_build_finished","find_station_by_true_owner",
+            "generate_shortage_reports","find_sell_offer","find_buy_offer","get_ware_reservation","transfer_money",
+            "raise_lua_event","event_ui_triggered","event_player_money_updated","add_stock"];
+        var actionLines=actions.ToDictionary(key=>key,key=>Locate(files[xsd],"<xs:element name=\""+key+"\""));
+        Dictionary<string,string> examples=new()
+        {
+            ["md/notifications.xml"]="$trade.unitprice * $trade.transferredamount",
+            ["md/player_evaluator.xml"]="$Station.buildresourcevalue",
+            ["md/factionlogic_economy.xml"]="<generate_shortage_reports object=\"$Object\"",
+            ["md/rml_trade_wares.xml"]="The amount of the order will be 0",
+            ["aiscripts/trade.station.xml"]="event.param.isorder",
+            ["ui/addons/ego_detailmonitor/menu_station_overview.lua"]="GetNumCargoStatistics(",
+            ["ui/addons/ego_detailmonitorhelper/helper.lua"]="GetTransactionLog("
+        };
+        var exampleLines=examples.ToDictionary(kv=>kv.Key,kv=>Locate(files[kv.Key],kv.Value));
+        if(propertyLines.Values.Concat(actionLines.Values).Concat(exampleLines.Values).Contains(0))
+            throw new InvalidDataException("存在未定位到的参照 " + string.Join(", ",propertyLines.Concat(actionLines)
+                .Concat(exampleLines).Where(x=>x.Value==0).Select(x=>x.Key)));
+        var ware=Doc(files["libraries/wares.xml"]).Descendants("ware").Single(w=>(string?)w.Attribute("id")=="hullparts");
+        var recipe=ware.Elements("production").Select(p=>new {
+            method=(string?)p.Attribute("method"), seconds=(int?)p.Attribute("time"), amount=(int?)p.Attribute("amount"),
+            inputs=p.Element("primary")?.Elements("ware").ToDictionary(w=>(string)w.Attribute("ware")!,w=>(int)w.Attribute("amount")!)
+        }).ToArray();
+        return new { version,definitions=defs,propertyLines,actionLines,exampleLines,
+            hullparts=new { min=(int?)ware.Element("price")?.Attribute("min"), average=(int?)ware.Element("price")?.Attribute("average"),
+                max=(int?)ware.Element("price")?.Attribute("max"),recipe },
+            probe=probe==null ? null : Probe(files,probe) };
+    }
+}

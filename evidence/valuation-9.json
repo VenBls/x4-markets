@@ -1,0 +1,1085 @@
+{
+  "version": 900,
+  "build": 611726,
+  "modified": true,
+  "time": 701.584,
+  "interpretation": "Fixed current structure plus min(production, trade-tagged outflow) at catalogue average. No securities or cash flow.",
+  "hypotheticalShares": 100000,
+  "windowSeconds": 300,
+  "left": 101.584,
+  "split": 401.584,
+  "uniqueCandidates": 856,
+  "withStructure": 856,
+  "counts": {
+    "ambiguousBalance": 164,
+    "compressedAcrossBoundary": 147,
+    "missingOrAmbiguousOpening": 34,
+    "missingStationStock": 6,
+    "observed": 505
+  },
+  "nonZeroEitherWindow": 117,
+  "changedActivity": 98,
+  "selected": [
+    {
+      "code": "KGW-441",
+      "owner": "argon",
+      "product": "hullparts",
+      "status": "observed",
+      "parts": [
+        {
+          "definition": {
+            "source": "base",
+            "line": 3989,
+            "ware": "module_arg_def_disc_01",
+            "macro": "defence_arg_disc_01_macro",
+            "cr": 627224,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 627224
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 4015,
+            "ware": "module_arg_def_tube_01",
+            "macro": "defence_arg_tube_01_macro",
+            "cr": 544342,
+            "isModule": true
+          },
+          "count": 2,
+          "subtotalCr": 1088684
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 4087,
+            "ware": "module_arg_dock_m_01_lowtech",
+            "macro": "dockarea_arg_m_station_01_lowtech_macro",
+            "cr": 325454,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 325454
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 4217,
+            "ware": "module_arg_hab_m_01",
+            "macro": "hab_arg_m_01_macro",
+            "cr": 13828576,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 13828576
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 4236,
+            "ware": "module_arg_hab_s_01",
+            "macro": "hab_arg_s_01_macro",
+            "cr": 9614848,
+            "isModule": true
+          },
+          "count": 2,
+          "subtotalCr": 19229696
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 4310,
+            "ware": "module_arg_pier_l_04",
+            "macro": "pier_arg_harbor_04_macro",
+            "cr": 1441009,
+            "isModule": true
+          },
+          "count": 2,
+          "subtotalCr": 2882018
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 5325,
+            "ware": "module_gen_prod_hullparts_01",
+            "macro": "prod_gen_hullparts_macro",
+            "cr": 3929640,
+            "isModule": true
+          },
+          "count": 4,
+          "subtotalCr": 15718560
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 4472,
+            "ware": "module_arg_stor_container_m_01",
+            "macro": "storage_arg_m_container_01_macro",
+            "cr": 524088,
+            "isModule": true
+          },
+          "count": 2,
+          "subtotalCr": 1048176
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 3830,
+            "ware": "module_arg_conn_base_01",
+            "macro": "struct_arg_base_01_macro",
+            "cr": 108662,
+            "isModule": true
+          },
+          "count": 7,
+          "subtotalCr": 760634
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 3844,
+            "ware": "module_arg_conn_base_02",
+            "macro": "struct_arg_base_02_macro",
+            "cr": 88924,
+            "isModule": true
+          },
+          "count": 4,
+          "subtotalCr": 355696
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 3858,
+            "ware": "module_arg_conn_base_03",
+            "macro": "struct_arg_base_03_macro",
+            "cr": 116284,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 116284
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 3872,
+            "ware": "module_arg_conn_cross_01",
+            "macro": "struct_arg_cross_01_macro",
+            "cr": 76824,
+            "isModule": true
+          },
+          "count": 7,
+          "subtotalCr": 537768
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 3886,
+            "ware": "module_arg_conn_cross_02",
+            "macro": "struct_arg_cross_02_macro",
+            "cr": 75189,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 75189
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 3900,
+            "ware": "module_arg_conn_cross_03",
+            "macro": "struct_arg_cross_03_macro",
+            "cr": 70084,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 70084
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 3914,
+            "ware": "module_arg_conn_cross_04",
+            "macro": "struct_arg_cross_04_macro",
+            "cr": 65016,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 65016
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 3956,
+            "ware": "module_arg_conn_vertical_02",
+            "macro": "struct_arg_vertical_02_macro",
+            "cr": 83398,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 83398
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 4751,
+            "ware": "module_gen_conn_observationdeck_01",
+            "macro": "struct_gen_observationdeck_01_macro",
+            "cr": 224348,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 224348
+        }
+      ],
+      "unit": {
+        "source": "base",
+        "line": 1651,
+        "ware": "hullparts",
+        "cr": 209,
+        "isModule": false
+      },
+      "activity": {
+        "code": "KGW-441",
+        "owner": "argon",
+        "first": {
+          "produced": 0,
+          "tradeOut": 1507,
+          "minVolume": 0
+        },
+        "second": {
+          "produced": 0,
+          "tradeOut": 3156,
+          "minVolume": 0
+        }
+      },
+      "structureCr": 57036805,
+      "firstActivityCr": 0,
+      "secondActivityCr": 0,
+      "firstPerShareCr": 570.36805,
+      "secondPerShareCr": 570.36805
+    },
+    {
+      "code": "EOB-617",
+      "owner": "holyorder",
+      "product": "microchips",
+      "status": "observed",
+      "parts": [
+        {
+          "definition": {
+            "source": "base",
+            "line": 5881,
+            "ware": "module_par_def_disc_01",
+            "macro": "defence_par_disc_01_macro",
+            "cr": 627224,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 627224
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 4133,
+            "ware": "module_arg_dock_m_02_hightech",
+            "macro": "dockarea_arg_m_station_02_hightech_macro",
+            "cr": 512520,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 512520
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 5941,
+            "ware": "module_par_hab_m_01",
+            "macro": "hab_par_m_01_macro",
+            "cr": 13828576,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 13828576
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 6000,
+            "ware": "module_par_pier_l_02",
+            "macro": "pier_par_harbor_02_macro",
+            "cr": 2078758,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 2078758
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 5348,
+            "ware": "module_gen_prod_microchips_01",
+            "macro": "prod_gen_microchips_macro",
+            "cr": 4849964,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 4849964
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 6138,
+            "ware": "module_par_stor_container_l_01",
+            "macro": "storage_par_l_container_01_macro",
+            "cr": 792972,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 792972
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 4787,
+            "ware": "module_gen_conn_observationdeck_03",
+            "macro": "struct_gen_observationdeck_03_macro",
+            "cr": 254687,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 254687
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 5736,
+            "ware": "module_par_conn_base_02",
+            "macro": "struct_par_base_02_macro",
+            "cr": 108146,
+            "isModule": true
+          },
+          "count": 3,
+          "subtotalCr": 324438
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 5766,
+            "ware": "module_par_conn_cross_01",
+            "macro": "struct_par_cross_01_macro",
+            "cr": 64724,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 64724
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 5781,
+            "ware": "module_par_conn_cross_02",
+            "macro": "struct_par_cross_02_macro",
+            "cr": 134974,
+            "isModule": true
+          },
+          "count": 3,
+          "subtotalCr": 404922
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 5811,
+            "ware": "module_par_conn_vertical_01",
+            "macro": "struct_par_vertical_01_macro",
+            "cr": 63676,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 63676
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 5826,
+            "ware": "module_par_conn_vertical_02",
+            "macro": "struct_par_vertical_02_macro",
+            "cr": 83398,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 83398
+        }
+      ],
+      "unit": {
+        "source": "base",
+        "line": 3045,
+        "ware": "microchips",
+        "cr": 948,
+        "isModule": false
+      },
+      "activity": {
+        "code": "EOB-617",
+        "owner": "holyorder",
+        "first": {
+          "produced": 0,
+          "tradeOut": 3264,
+          "minVolume": 0
+        },
+        "second": {
+          "produced": 72,
+          "tradeOut": 1070,
+          "minVolume": 72
+        }
+      },
+      "structureCr": 23885859,
+      "firstActivityCr": 0,
+      "secondActivityCr": 68256,
+      "firstPerShareCr": 238.85859,
+      "secondPerShareCr": 239.54115
+    },
+    {
+      "code": "BIL-614",
+      "owner": "argon",
+      "product": "spices",
+      "status": "observed",
+      "parts": [
+        {
+          "definition": {
+            "source": "base",
+            "line": 4087,
+            "ware": "module_arg_dock_m_01_lowtech",
+            "macro": "dockarea_arg_m_station_01_lowtech_macro",
+            "cr": 325454,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 325454
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 4217,
+            "ware": "module_arg_hab_m_01",
+            "macro": "hab_arg_m_01_macro",
+            "cr": 13828576,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 13828576
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 4310,
+            "ware": "module_arg_pier_l_04",
+            "macro": "pier_arg_harbor_04_macro",
+            "cr": 1441009,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 1441009
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 5581,
+            "ware": "module_gen_prod_spices_01",
+            "macro": "prod_gen_spices_macro",
+            "cr": 890050,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 890050
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 4491,
+            "ware": "module_arg_stor_container_s_01",
+            "macro": "storage_arg_s_container_01_macro",
+            "cr": 332028,
+            "isModule": true
+          },
+          "count": 2,
+          "subtotalCr": 664056
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 3858,
+            "ware": "module_arg_conn_base_03",
+            "macro": "struct_arg_base_03_macro",
+            "cr": 116284,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 116284
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 3872,
+            "ware": "module_arg_conn_cross_01",
+            "macro": "struct_arg_cross_01_macro",
+            "cr": 76824,
+            "isModule": true
+          },
+          "count": 2,
+          "subtotalCr": 153648
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 3886,
+            "ware": "module_arg_conn_cross_02",
+            "macro": "struct_arg_cross_02_macro",
+            "cr": 75189,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 75189
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 3914,
+            "ware": "module_arg_conn_cross_04",
+            "macro": "struct_arg_cross_04_macro",
+            "cr": 65016,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 65016
+        }
+      ],
+      "unit": {
+        "source": "base",
+        "line": 13371,
+        "ware": "spices",
+        "cr": 20,
+        "isModule": false
+      },
+      "activity": {
+        "code": "BIL-614",
+        "owner": "argon",
+        "first": {
+          "produced": 0,
+          "tradeOut": 1440,
+          "minVolume": 0
+        },
+        "second": {
+          "produced": 500,
+          "tradeOut": 2960,
+          "minVolume": 500
+        }
+      },
+      "structureCr": 17559282,
+      "firstActivityCr": 0,
+      "secondActivityCr": 10000,
+      "firstPerShareCr": 175.59282,
+      "secondPerShareCr": 175.69282
+    },
+    {
+      "code": "ACJ-359",
+      "owner": "freesplit",
+      "product": "hullparts",
+      "status": "observed",
+      "parts": [
+        {
+          "definition": {
+            "source": "ego_dlc_split",
+            "line": 618,
+            "ware": "module_spl_def_tube_01",
+            "macro": "defence_spl_tube_01_macro",
+            "cr": 671694,
+            "isModule": true
+          },
+          "count": 2,
+          "subtotalCr": 1343388
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 4041,
+            "ware": "module_arg_dock_m_01",
+            "macro": "dockarea_arg_m_station_01_macro",
+            "cr": 345708,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 345708
+        },
+        {
+          "definition": {
+            "source": "ego_dlc_split",
+            "line": 637,
+            "ware": "module_spl_hab_l_01",
+            "macro": "hab_spl_l_01_macro",
+            "cr": 19562016,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 19562016
+        },
+        {
+          "definition": {
+            "source": "ego_dlc_split",
+            "line": 656,
+            "ware": "module_spl_hab_m_01",
+            "macro": "hab_spl_m_01_macro",
+            "cr": 13828576,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 13828576
+        },
+        {
+          "definition": {
+            "source": "ego_dlc_split",
+            "line": 694,
+            "ware": "module_spl_pier_l_01",
+            "macro": "pier_spl_harbor_01_macro",
+            "cr": 3466084,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 3466084
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 5325,
+            "ware": "module_gen_prod_hullparts_01",
+            "macro": "prod_gen_hullparts_macro",
+            "cr": 3929640,
+            "isModule": true
+          },
+          "count": 2,
+          "subtotalCr": 7859280
+        },
+        {
+          "definition": {
+            "source": "ego_dlc_split",
+            "line": 826,
+            "ware": "module_spl_stor_container_m_01",
+            "macro": "storage_spl_m_container_01_macro",
+            "cr": 575664,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 575664
+        },
+        {
+          "definition": {
+            "source": "ego_dlc_split",
+            "line": 845,
+            "ware": "module_spl_stor_container_s_01",
+            "macro": "storage_spl_s_container_01_macro",
+            "cr": 389646,
+            "isModule": true
+          },
+          "count": 2,
+          "subtotalCr": 779292
+        },
+        {
+          "definition": {
+            "source": "ego_dlc_split",
+            "line": 538,
+            "ware": "module_spl_conn_cross_01",
+            "macro": "struct_spl_cross_01_macro",
+            "cr": 76824,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 76824
+        }
+      ],
+      "unit": {
+        "source": "base",
+        "line": 1651,
+        "ware": "hullparts",
+        "cr": 209,
+        "isModule": false
+      },
+      "activity": {
+        "code": "ACJ-359",
+        "owner": "freesplit",
+        "first": {
+          "produced": 0,
+          "tradeOut": 0,
+          "minVolume": 0
+        },
+        "second": {
+          "produced": 0,
+          "tradeOut": 0,
+          "minVolume": 0
+        }
+      },
+      "structureCr": 47836832,
+      "firstActivityCr": 0,
+      "secondActivityCr": 0,
+      "firstPerShareCr": 478.36832,
+      "secondPerShareCr": 478.36832
+    },
+    {
+      "code": "CXD-220",
+      "owner": "argon",
+      "product": "refinedmetals",
+      "status": "compressedAcrossBoundary",
+      "parts": [
+        {
+          "definition": {
+            "source": "base",
+            "line": 3989,
+            "ware": "module_arg_def_disc_01",
+            "macro": "defence_arg_disc_01_macro",
+            "cr": 627224,
+            "isModule": true
+          },
+          "count": 2,
+          "subtotalCr": 1254448
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 4041,
+            "ware": "module_arg_dock_m_01",
+            "macro": "dockarea_arg_m_station_01_macro",
+            "cr": 345708,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 345708
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 4198,
+            "ware": "module_arg_hab_l_01",
+            "macro": "hab_arg_l_01_macro",
+            "cr": 19562016,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 19562016
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 4255,
+            "ware": "module_arg_pier_l_01",
+            "macro": "pier_arg_harbor_01_macro",
+            "cr": 3466084,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 3466084
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 5439,
+            "ware": "module_gen_prod_refinedmetals_01",
+            "macro": "prod_gen_refinedmetals_macro",
+            "cr": 232036,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 232036
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 4472,
+            "ware": "module_arg_stor_container_m_01",
+            "macro": "storage_arg_m_container_01_macro",
+            "cr": 524088,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 524088
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 4586,
+            "ware": "module_arg_stor_solid_m_01",
+            "macro": "storage_arg_m_solid_01_macro",
+            "cr": 524088,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 524088
+        }
+      ],
+      "unit": {
+        "source": "base",
+        "line": 9384,
+        "ware": "refinedmetals",
+        "cr": 148,
+        "isModule": false
+      },
+      "structureCr": 25908468
+    },
+    {
+      "code": "AUA-264",
+      "owner": "teladi",
+      "product": "hullparts",
+      "status": "observed",
+      "parts": [
+        {
+          "definition": {
+            "source": "base",
+            "line": 6439,
+            "ware": "module_tel_def_disc_01",
+            "macro": "defence_tel_disc_01_macro",
+            "cr": 627224,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 627224
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 4087,
+            "ware": "module_arg_dock_m_01_lowtech",
+            "macro": "dockarea_arg_m_station_01_lowtech_macro",
+            "cr": 325454,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 325454
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 6477,
+            "ware": "module_tel_hab_l_01",
+            "macro": "hab_tel_l_01_macro",
+            "cr": 18614848,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 18614848
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 6569,
+            "ware": "module_tel_pier_l_03",
+            "macro": "pier_tel_harbor_03_macro",
+            "cr": 3998842,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 3998842
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 6624,
+            "ware": "module_tel_prod_hullparts_01",
+            "macro": "prod_tel_hullparts_macro",
+            "cr": 3929384,
+            "isModule": true
+          },
+          "count": 2,
+          "subtotalCr": 7858768
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 6788,
+            "ware": "module_tel_stor_container_m_01",
+            "macro": "storage_tel_m_container_01_macro",
+            "cr": 498840,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 498840
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 6806,
+            "ware": "module_tel_stor_container_s_01",
+            "macro": "storage_tel_s_container_01_macro",
+            "cr": 326502,
+            "isModule": true
+          },
+          "count": 2,
+          "subtotalCr": 653004
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 6368,
+            "ware": "module_tel_conn_base_03",
+            "macro": "struct_tel_base_03_macro",
+            "cr": 116284,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 116284
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 6381,
+            "ware": "module_tel_conn_cross_01",
+            "macro": "struct_tel_cross_01_macro",
+            "cr": 76824,
+            "isModule": true
+          },
+          "count": 4,
+          "subtotalCr": 307296
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 6394,
+            "ware": "module_tel_conn_vertical_01",
+            "macro": "struct_tel_vertical_01_macro",
+            "cr": 63676,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 63676
+        }
+      ],
+      "unit": {
+        "source": "base",
+        "line": 1651,
+        "ware": "hullparts",
+        "cr": 209,
+        "isModule": false
+      },
+      "activity": {
+        "code": "AUA-264",
+        "owner": "teladi",
+        "first": {
+          "produced": 0,
+          "tradeOut": 2139,
+          "minVolume": 0
+        },
+        "second": {
+          "produced": 0,
+          "tradeOut": 3691,
+          "minVolume": 0
+        }
+      },
+      "structureCr": 33064236,
+      "firstActivityCr": 0,
+      "secondActivityCr": 0,
+      "firstPerShareCr": 330.64236,
+      "secondPerShareCr": 330.64236
+    },
+    {
+      "code": "DCR-141",
+      "owner": "argon",
+      "product": "energycells",
+      "status": "observed",
+      "parts": [
+        {
+          "definition": {
+            "source": "base",
+            "line": 4015,
+            "ware": "module_arg_def_tube_01",
+            "macro": "defence_arg_tube_01_macro",
+            "cr": 544342,
+            "isModule": true
+          },
+          "count": 2,
+          "subtotalCr": 1088684
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 4087,
+            "ware": "module_arg_dock_m_01_lowtech",
+            "macro": "dockarea_arg_m_station_01_lowtech_macro",
+            "cr": 325454,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 325454
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 4198,
+            "ware": "module_arg_hab_l_01",
+            "macro": "hab_arg_l_01_macro",
+            "cr": 19562016,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 19562016
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 4255,
+            "ware": "module_arg_pier_l_01",
+            "macro": "pier_arg_harbor_01_macro",
+            "cr": 3466084,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 3466084
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 5236,
+            "ware": "module_gen_prod_energycells_01",
+            "macro": "prod_gen_energycells_macro",
+            "cr": 1663316,
+            "isModule": true
+          },
+          "count": 1,
+          "subtotalCr": 1663316
+        },
+        {
+          "definition": {
+            "source": "base",
+            "line": 4491,
+            "ware": "module_arg_stor_container_s_01",
+            "macro": "storage_arg_s_container_01_macro",
+            "cr": 332028,
+            "isModule": true
+          },
+          "count": 2,
+          "subtotalCr": 664056
+        }
+      ],
+      "unit": {
+        "source": "base",
+        "line": 200,
+        "ware": "energycells",
+        "cr": 16,
+        "isModule": false
+      },
+      "activity": {
+        "code": "DCR-141",
+        "owner": "argon",
+        "first": {
+          "produced": 266,
+          "tradeOut": 16861,
+          "minVolume": 266
+        },
+        "second": {
+          "produced": 665,
+          "tradeOut": 21064,
+          "minVolume": 665
+        },
+        "relative": 250
+      },
+      "structureCr": 26769610,
+      "firstActivityCr": 4256,
+      "secondActivityCr": 10640,
+      "firstPerShareCr": 267.73866,
+      "secondPerShareCr": 267.8025
+    }
+  ]
+}

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>星海交易所 · X4 模拟盘</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><svg aria-hidden="true" width="39" height="39" viewBox="0 0 40 40" fill="none">
+    <path d="m1 9 11-5 12 14-5.2 6.4z" fill="#48dafe"/><path d="M38 4 27 6 3 35l12-2z" fill="#89eaff"/><path d="m23.1 27 5-6 11 11-9 3z" fill="#299dfa"/><path d="m4 34 14-17 4 5-7 11z" fill="#26aaff"/>
+  </svg><b>星海交易所</b><span class="demo">模拟盘</span></div>
+  <div class="top-metrics" role="button" tabindex="0" data-a="balance" aria-label="查看模拟账户明细" title="查看模拟账户明细">
+    <div><span>账户权益 <small>Cr</small></span><strong id="equity">100,000.00</strong></div>
+    <div><span>可用资金 <small>Cr</small></span><strong id="free">100,000.00</strong></div>
+    <div><span>持仓浮盈 <small>Cr</small></span><strong id="float">0.00</strong></div>
+  </div>
+  <div class="clock-space">
+    <div class="clock">
+      <svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" stroke="#263648"/><circle id="ring" cx="18" cy="18" r="15" stroke="currentColor" stroke-linecap="round" pathLength="100" stroke-dasharray="100" transform="rotate(-90 18 18)"/><path d="M18 10v8l5 3" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div><span id="clock-label">距下次更新</span><strong id="count">00:05</strong></div>
+    </div>
+    <div class="play-box">
+      <button id="play" class="square" data-a="play" title="暂停回放"></button>
+      <button id="next" class="square" data-a="step" title="更新一档（游戏 3 秒）" data-i="step"></button>
+      <label class="speed"><select id="speed" aria-label="回放速度"><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select><span data-i="down"></span></label>
+    </div>
+  </div>
+  <div class="settings"><button class="square" title="数据与设置" aria-label="数据与设置" data-a="settings" data-i="settings"></button></div>
+</header>
+<nav class="mobile-tabs" aria-label="手机视图">
+  <button data-a="mobile" data-v="list">行情</button><button data-a="mobile" data-v="chart" class="active">图表</button>
+  <button data-a="mobile" data-v="deal">交易</button><button data-a="mobile" data-v="account">持仓</button>
+</nav>
+<main id="terminal" data-screen="chart">
+  <aside class="watch pane" aria-label="行情列表">
+    <div class="watch-head"><h1>市场行情 <span id="asset-count"></span></h1>
+      <button data-a="favorites" id="favorites" class="minor" title="只显示自选标的"><span data-i="star"></span>自选</button>
+    </div>
+    <div class="searchrow">
+      <label class="search"><span data-i="search"></span><input id="search" autocomplete="off" placeholder="名称、代码、派系或产品" aria-label="搜索名称、代码、派系或产品"><kbd>/</kbd><button type="button" data-a="clear-search" aria-label="清除搜索" data-i="x" hidden></button></label>
+      <button class="filter square" data-a="clear-all" id="filter" title="清除搜索、筛选和排序" data-i="reset"></button>
+    </div>
+    <nav class="markets" id="kinds" aria-label="市场类型"></nav>
+    <div class="filters" id="filters"><select aria-label="选择交易所或派系" id="faction"></select><select aria-label="选择行业" id="industry"></select></div>
+    <div class="sortrow watchgrid">
+      <button data-a="sort" data-v="name">名称<span data-i="sort"></span></button>
+      <span class="sparkhead">走势</span>
+      <button data-a="sort" data-v="price">最新价<span data-i="sort"></span></button>
+      <button data-a="sort" data-v="rate">涨跌幅<span data-i="sort"></span></button>
+    </div>
+    <div id="rows" class="rows"></div>
+    <div class="pages"><select id="per" aria-label="每页标的数量"><option value="10">10 条 / 页</option><option value="20">20 条 / 页</option><option value="50">50 条 / 页</option><option value="200">全部</option></select><div class="spacer"></div><button id="prev-page" title="上一页" data-a="page" data-v="-1" data-i="left"></button><select id="page" aria-label="跳转页码"></select><button title="下一页" id="next-page" data-a="page" data-v="1" data-i="forward"></button></div>
+    <div class="breadth" id="breadth"></div>
+  </aside>
+  <section class="center">
+    <div class="graph-pane pane">
+      <div class="quote" id="quote"></div>
+      <div class="tools">
+        <div class="modes">
+          <button data-a="mode" data-v="line"><span data-i="trend"></span>分时</button>
+          <button data-a="mode" data-v="k"><span data-i="candle"></span>K 线</button>
+        </div>
+        <div class="frames" id="frames">
+          <button data-a="span" data-v="3">9 秒</button><button data-a="span" data-v="5">15 秒</button><button data-a="span" data-v="10">30 秒</button><button data-a="span" data-v="20">1 分</button>
+        </div>
+        <div class="ind">
+          <button data-a="ma" id="ma" title="切换 MA5 和 MA20">MA</button>
+          <button data-a="macd" id="macd" title="切换 MACD 副图">MACD</button>
+        </div>
+        <div class="spacer"></div>
+        <button class="square z" title="缩小" data-a="zoom" data-v="-1" data-i="minus"></button>
+        <button class="square z" title="放大" data-a="zoom" data-v="1" data-i="plus"></button>
+        <button class="square" title="恢复最新区间" data-a="home" data-i="reset"></button>
+        <button class="square" id="expand" title="放大图表" data-a="expand" data-i="expand"></button>
+      </div>
+      <div id="plot" tabindex="0" role="group" aria-label="价格图表，滚轮缩放，拖动平移，方向键逐点查看">
+        <svg id="series" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
+        <svg id="cursor" aria-hidden="true"></svg><button id="live" data-a="home" hidden>回到最新 <span data-i="forward"></span></button>
+      </div>
+    </div>
+    <section id="ledger" class="ledger pane">
+      <nav class="ledger-nav" id="tabs"></nav>
+      <div id="table" class="table-scroll"></div>
+    </section>
+  </section>
+  <aside class="right pane" aria-label="交易委托">
+    <div class="order">
+      <div class="order-head"><h2>交易委托</h2><button class="minor" title="查看模拟结算规则" data-a="rules" data-i="info"></button></div>
+      <div id="order-symbol"></div>
+      <div class="product">
+        <button data-a="product" data-v="spot">现货</button>
+        <button data-a="product" data-v="margin">杠杆 <span>100×</span></button>
+      </div>
+      <div class="direction"><button data-a="side" data-v="up" id="buy"></button><button data-a="side" data-v="down" id="sell"></button></div>
+      <div class="trade-type">
+        <button data-a="type" data-v="market">市价单</button><button data-a="type" data-v="limit">限价单</button>
+        <span class="type-note" id="type-note"></span>
+      </div>
+      <div id="leverage" hidden>
+        <div class="lev-head"><span>逐仓杠杆</span><label><input id="lev" type="number" min="2" max="100" step="1" value="5" aria-label="杠杆倍数">×</label></div>
+        <input id="lev-slider" class="track" type="range" min="2" max="100" step="1" value="5" aria-label="调节杠杆倍数">
+        <div class="lev-buttons" id="lev-options"></div>
+      </div>
+      <label class="field" id="price-box"><span>价格</span><input type="text" inputmode="decimal" id="limit" aria-label="委托价格" readonly><em id="price-unit">Cr</em></label>
+      <div class="field" id="qty-box"><label for="qty">数量</label><button data-a="qty" data-v="-1" title="减少数量" data-i="minus"></button><input type="text" id="qty" inputmode="numeric" autocomplete="off" aria-label="交易数量" value="100"><em id="unit">股</em><button data-a="qty" data-v="1" title="增加数量" data-i="plus"></button></div>
+      <div class="proportions"><button data-a="pct" data-v="10">10%</button><button data-a="pct" data-v="25">25%</button><button data-a="pct" data-v="50">50%</button><button data-a="pct" data-v="75">75%</button><button data-a="pct" data-v="100">全部</button></div>
+      <div id="estimate"></div><div id="issue" hidden></div>
+      <button id="trade" class="cta" data-a="trade"></button>
+    </div>
+    <div class="local-pos" id="local"></div>
+  </aside>
+</main>
+<footer><button data-a="settings" id="source"></button><div id="tickers"></div><div id="elapsed"></div></footer>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<dialog id="dialog" aria-labelledby="dialog-title">
+  <div class="dialog-top"><h2 id="dialog-title"></h2><button class="square" title="关闭" data-a="dismiss" data-i="x"></button></div>
+  <div id="dialog-body"></div>
+</dialog>
+<script>const Samples=__TAPE__;</script>
+<script>/*MARKET*/</script>
+<script>/*ACCOUNT*/</script>
+<script>/*ICONS*/</script>
+<script>/*CHART*/</script>
+<script>/*VIEW*/</script>
+</body></html>

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>星海企业研究室 · 上市名册与事件推演</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><div class="tag">X4 MARKETS　/　RESEARCH</div><h1>星海企业研究室</h1></div>
+    <div class="topright"><label for="universe">独立存档</label><select id="universe"><option value="0">9.00 A</option><option value="1">9.00 B</option></select><button id="color">红涨绿跌 ⇄</button></div>
+  </header>
+  <div class="overview" id="overview"></div>
+  <section id="pilot">
+    <div class="row"><h2>发生了什么？</h2><div class="target"><label for="zone">前线影响范围</label><select id="zone"></select></div></div>
+    <div id="events"></div>
+    <div id="factors"></div>
+  </section>
+  <nav class="tabs" aria-label="研究视图"><button id="companies" class="on" aria-pressed="true">企业档案</button><button id="compare" aria-pressed="false">派系对照</button><span id="focus"></span></nav>
+  <section id="matrix" hidden>
+    <div class="row"><h2>产业分布与敏感度</h2><span>点派系看企业。点击列标题可排序。</span></div>
+    <div id="xenon"></div>
+    <div class="wide"><table><thead><tr>
+      <th><button data-rank="id">派系</button></th><th><button data-rank="now">当前情景</button></th><th>进攻 / 逐利</th>
+      <th><button data-rank="plants">企业 / 站点</button></th><th>最大板块 · 站点占比</th>
+      <th><button data-rank="building">造舰 / 排队</button></th>
+      <th><button data-rank="tradeLogRows">贸易记录</button></th>
+      <th><button data-rank="0">造舰</button></th><th><button data-rank="1">扩建</button></th><th><button data-rank="2">通商</button></th>
+    </tr></thead><tbody id="regions"></tbody></table></div>
+    <p>进攻与逐利取自派系脚本的初始设置。造舰、排队为该派系站点在存档中记录的新船任务，含其他客户。贸易记录为这些站的货物日志中带 trade 标签的行数，受记录窗口影响，不能换算成成交额。</p>
+    <p>「当前情景」汇总全部假设。造舰、扩建、通商三列分别只把一项因素调到 +100，按候选站数加权。小派系可能只覆盖一两家公司，不能代表完整经济。性格与历史记录供观察，不直接加分。</p>
+  </section>
+  <div class="workspace" id="directory">
+    <section class="registry">
+      <div class="row"><h2>候选企业</h2><span id="count"></span></div>
+      <div class="filters"><input id="search" aria-label="搜索企业" placeholder="搜公司、产品、上游或站号" type="search"><select id="nation" aria-label="筛选派系"></select><select id="industry" aria-label="筛选行业"></select></div>
+      <div class="labels"><span>代码 / 主营</span><span>工厂数</span><button id="sort">情景评分 ↓</button></div>
+      <div id="results"></div>
+    </section>
+    <section class="selected" id="selected"></section>
+  </div>
+  <section id="details"><h2>如何读这张表</h2><p>两个独立的 X4 9.00 早期存档都含修改标记。每个组合至少 3 座具备标准主产品挂卖和库存记录的生产站。Xenon 只作威胁观察。候选总部取生产模块数多的站，平局按站号排序。板块、公司名和参数是模组设计，筛选到的企业不代表游戏已经给它发行证券。</p>
+  <p>前四项模拟全局变化。前线风险可指定整个派系，简化模拟旗下工厂受冲击的程度。选择「Xenon 压境」将当前企业所属派系列为前线，也可单独切换。玩家同业增供和总部受创只作用于选中企业。正向机会乘开工比和风险折扣，负向成本直接扣除。合计限在 −3 到 +3。颜色表示方向，数值是敏感度演示分，与历史收益、已成交价格和真实财报无关。游戏内原型另有逐分钟的采样与计价公式。</p></section>
+  <footer>本机离线运行　·　不访问网络或存档　·　切换存档不会将两局拼接成时间序列</footer>
+</main>
+<script type="application/json" id="source">__DATA__</script>
+<script>/*MODEL*/</script>
+<script>/*VIEW*/</script>
+</body>
+</html>

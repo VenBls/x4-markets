@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>X4 Markets · 市场观测台</title>
+<link rel="stylesheet" href="market.css">
+<script defer src="data.js"></script>
+<script defer src="market.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap mast">
+    <div class="identity">
+      <svg width="43" height="43" viewBox="0 0 44 44" aria-hidden="true" fill="none"><path d="M5 14 22 4l17 10v16L22 40 5 30Z" stroke="currentColor" stroke-width="1.7"/><path d="m10 27 8-9 7 5 9-11m-7 0h7v7" stroke="currentColor" stroke-width="2.7" stroke-linejoin="round"/><path d="m12 32 7-8 7 5 7-9" stroke="currentColor" opacity=".4" stroke-width="2"/></svg>
+      <div><h1>市场观测台</h1><small>X4 MARKETS</small></div>
+    </div>
+    <div class="status"><span class="seal">只读调研</span><span id="source"></span></div>
+  </div>
+</header>
+<div class="wrap">
+  <nav aria-label="视图">
+    <button data-view="value" aria-pressed="true">每股估值</button>
+    <button data-view="station" aria-pressed="false">生产站快照</button>
+    <button data-view="order" aria-pressed="false">交货核对</button>
+    <button data-view="activity" aria-pressed="false">经营回放</button>
+    <button data-view="industry" aria-pressed="false">行业指数</button>
+    <button data-view="relative" aria-pressed="false">模拟汇价</button>
+  </nav>
+  <main id="market"></main>
+  <noscript>本地观测台需要启用 JavaScript。也可以直接阅读项目中的 Markdown 调研报告。</noscript>
+  <footer><span>本机样本 · 全图研究视角 · 不连接游戏或账户</span><span>商品报价以 Cr/件显示，经营指标仅供研究，不代表证券成交。</span></footer>
+</div>
+</body>
+</html>

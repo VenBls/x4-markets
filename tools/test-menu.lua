@@ -1,0 +1,468 @@
+-- Test the real Lua file with an offline MD packet. No Egosoft engine functions run.
+local packet = dofile("local/lua/first-quote.lua")
+local ui,signal,component,entry,request
+local buttons,labels,records,points,frames={}, {}, 0, 0, 0
+local parent={name="InteractMenu",data={convertedComponent=777}}
+parent.prepareActions=function() return true end
+parent.insertInteractionContent=function(section,item) assert(section=="main");entry=item end
+parent.onCloseElement=function() component=nil end
+Menus={parent}
+Helper={viewWidth=1640,viewHeight=940,frameBorder=3,standardFont="standard",
+  topLevelMenus={{id="docked"},{id="map"},{id="other_addon"},{id="help"}}}
+local seta,mx,my,selection,graphCount=false,nil,nil,nil,0
+function GetPlayerActivity() return seta and "seta" or "" end
+function GetLocalMousePosition() return mx,my end
+function SelectGraphDataPoint(id,r,j,on)
+  local graph=ui.probe.graph
+  assert(id==graph.id and graph.series[r].data[j],"bad crosshair index")
+  selection=on and graph.series[r].data[j] or nil
+end
+function Helper.getMenu(name) for _,m in ipairs(Menus) do if m.name==name then return m end end end
+function Helper.registerMenu(m) ui=m end
+local edits,drop,slider,current,clock,scale,broken={}, {},nil,nil,1000,1,false
+Helper.standardFontSize=9;Helper.standardFontBold="bold";Helper.borderSize=2
+Helper.standardButtonHeight=25;Helper.standardTextHeight=16
+function GetCurTime() return clock end
+function Helper.clearDataForRefresh(m)
+  assert(m==ui);buttons={};labels={};records=0;points=0;graphCount=0;edits={};drop={};slider=nil
+end
+function Helper.scaleY(n,enabled) return enabled==false and n or math.floor(n*scale+0.5) end
+Helper.scaleX=Helper.scaleY
+function Helper.scaleFont(_,n) return Helper.scaleY(n) end
+function Helper.closeMenu(m,reason) assert(m==ui and reason=="close") end
+function RegisterEvent(name,fn) assert(name=="X4M_Snapshot");signal=fn end
+function GetNPCBlackboard(id,name) assert(id==404 and name=="$X4M_Exchange_Snapshot");return packet end
+function AddUITriggeredEvent(name,control,payload) assert(name=="X4M_Desk" and control=="action");request=payload end
+function DebugError(msg) error(msg) end
+function IsComponentClass(id,cl) return id==777 and component==cl end
+function OpenMenu(name) assert(name==ui.name);ui.onShowMenu() end
+-- X4's renderer takes RGB bytes but validates alpha as a percentage. A single
+-- out-of-range button invalidates the whole table, even before the first quote.
+local function checkColors(opts)
+  for key,c in pairs(opts or {}) do
+    if type(c)=="table" and (c.r~=nil or c.g~=nil or c.b~=nil or c.a~=nil) then
+      for _,k in ipairs({"r","g","b","a"}) do
+        assert(type(c[k])=="number" and c[k]>=0 and c[k]<=(k=="a" and 100 or 255),
+          "X4 color out of bounds: "..key.."."..k.."="..tostring(c[k]))
+      end
+    end
+  end
+end
+local function cell()
+  local c={handlers={}}
+  function c:setColSpan(size)
+    assert(self.index+size-1<=12 and size>0)
+    for n=self.index,self.index+size-1 do assert(not self.row[n].used);self.row[n].used=true end
+    self.span=size
+    return self
+  end
+  function c:init(kind,opts)
+    checkColors(opts)
+    assert(opts.height>0 and self.span)
+    self.height=Helper.scaleY(opts.height,opts.scaling)
+    self.row.height=math.max(self.row.height,self.height)
+    self.opts=opts;self.kind=kind;self.active=opts.active~=false
+    return self
+  end
+  function c:createText(value,opts)
+    self:init("text",opts)
+    if type(value)=="function" then self.dynamic=value;value=value(self) end
+    assert(type(value)=="string")
+    labels[#labels+1]=value;self.label=value
+    return self
+  end
+  function c:createButton(opts) return self:init("button",opts) end
+  function c:createEditBox(opts)
+    edits[opts.description]=self
+    return self:init("edit",opts)
+  end
+  function c:createDropDown(list,opts)
+    local found=false
+    for _,item in ipairs(list) do
+      assert(type(item.id)=="string" and type(item.text)=="string" and item.icon=="")
+      if item.id==opts.startOption then self.label=item.text;found=true end
+    end
+    assert(found,opts.mouseOverText)
+    self.options=list
+    drop[opts.mouseOverText]=self
+    return self:init("dropdown",opts)
+  end
+  function c:setTextProperties(opts) checkColors(opts);return self end
+  function c:createSliderCell(opts)
+    assert(opts.min==2 and opts.max==100 and opts.start>=2 and opts.start<=100 and opts.step==1)
+    self.label=opts.start.."×";slider=self
+    return self:init("slider",opts)
+  end
+  function c:setText(label,opts)
+    checkColors(opts);assert(type(label)=="string")
+    self.label=label;self.style=opts
+    if self.kind=="button" then
+      buttons[label]=self;buttons[self.row.panel.."/"..label]=self
+    end
+    return self
+  end
+  function c:createGraph(opts)
+    if broken then error("mock-unsupported-graph") end
+    graphCount=graphCount+1
+    assert(graphCount==1,"one native graph per view")
+    self.id=frames+1
+    self.series={}
+    return self:init("graph",opts)
+  end
+  function c:getWidth() return self.row.parent.opts.width end
+  function c:setXAxisLabel(caption,opts)
+    checkColors(opts);assert(#caption>0 and opts.fontsize>0)
+    self.xTitle=caption
+  end
+  function c:setYAxisLabel(caption,opts)
+    checkColors(opts);assert(#caption>0 and opts.fontsize>0)
+    self.yTitle=caption
+    local function ticks(a) return 1+math.floor((a.endvalue-a.startvalue-a.offset)/a.granularity) end
+    assert(ticks(self.xAxis)+ticks(self.yAxis)<=40 and self.xTitle and points<=200)
+  end
+  function c:addDataRecord(opts)
+    assert(opts.markersize>=2 and #opts.mouseOverText>0)
+    checkColors(opts);assert(opts.linewidth>=2 and opts.linewidth%2==0)
+    records=records+1
+    local rec={opts=opts,data={}}
+    self.series[#self.series+1]=rec
+    function rec:addData(x,y)
+      assert(type(x)=="number" and type(y)=="number" and y==y)
+      assert(#self.data==0 or self.data[#self.data].x<=x)
+      self.data[#self.data+1]={x=x,y=y};points=points+1
+      return self
+    end
+    return rec
+  end
+  function c:setXAxis(opts)
+    checkColors(opts);assert(opts.startvalue<opts.endvalue and opts.granularity>0)
+    self.xAxis=opts
+  end
+  function c:setYAxis(opts)
+    checkColors(opts);assert(opts.startvalue<opts.endvalue and opts.granularity>0)
+    self.yAxis=opts
+    for _,rec in ipairs(self.series) do
+      assert(#rec.data>=2)
+      for _,v in ipairs(rec.data) do
+        assert(v.y>=opts.startvalue and v.y<=opts.endvalue)
+        assert(v.x>=self.xAxis.startvalue and v.x<=self.xAxis.endvalue)
+      end
+    end
+  end
+  return c
+end
+local function visible(t) return math.min(t.opts.maxVisibleHeight,t:getFullHeight()) end
+function Helper.createFrameHandle(m,opts)
+  assert(m==ui and opts.layer==5 and opts.x+opts.width<=Helper.viewWidth and opts.y+opts.height<=Helper.viewHeight)
+  local f={panels={},opts=opts,properties=opts}
+  function f:addTable(n,params)
+    checkColors(params);assert(n==12)
+    assert(params.width>0 and params.maxVisibleHeight>0 and params.x>=0 and params.y>=0)
+    assert(params.x+params.width<=opts.width and params.y+params.maxVisibleHeight<=opts.height)
+    assert(not self.panels[params.tabOrder])
+    local t={opts=params,properties=params,rows={}}
+    function t:addRow(_,props)
+      checkColors(props)
+      local r={height=0,panel=params.tabOrder,parent=self,opts=props}
+      for j=1,n do r[j]=cell();r[j].row=r;r[j].index=j end
+      self.rows[#self.rows+1]=r
+      return r
+    end
+    function t:getFullHeight()
+      local height=0
+      for i,r in ipairs(self.rows) do height=height+r.height+(i==1 and 0 or Helper.borderSize) end
+      return height
+    end
+    self.panels[params.tabOrder]=t
+    return t
+  end
+  function f:display()
+    for i,t in ipairs(self.panels) do
+      local a=t.opts
+      for j=1,i-1 do
+        local other=self.panels[j];local b=other.opts
+        assert(a.x+a.width<=b.x or b.x+b.width<=a.x or a.y+visible(t)<=b.y or b.y+visible(other)<=a.y,"overlap "..i.." "..j)
+      end
+    end
+    frames=frames+1;current=self
+  end
+  function f:update()
+    for _,t in ipairs(self.panels) do
+      for _,r in ipairs(t.rows) do
+        for _,c in ipairs(r) do if c.dynamic then
+          c.label=c.dynamic(c)
+          if r.panel==1 then self.time=c.label end
+        end end
+      end
+    end
+  end
+  return f
+end
+local function click(name,expected)
+  local c=assert(buttons[name],"Missing button "..name)
+  assert(c.active,"Disabled button "..name)
+  request=nil;c.handlers.onClick();ui.onUpdate()
+  if expected then assert(request and request.cmd==expected,name.." command mismatch") end
+end
+local function change(name,value)
+  local c=assert(edits[name],"Missing edit "..name)
+  c.handlers.onEditBoxActivated(0)
+  c.handlers.onEditBoxDeactivated(0,value,true)
+  ui.onUpdate()
+end
+local function selectOption(key,val)
+  local c=assert(drop[key],"Missing dropdown "..key)
+  assert(c.active)
+  c.handlers.onDropDownActivated(0)
+  c.handlers.onDropDownConfirmed(0,tostring(val));c.handlers.onDropDownDeactivated(0)
+  ui.onUpdate()
+end
+local function has(str)
+  return table.concat(labels,"\n"):find(str,1,true)
+end
+local function show()
+  signal("X4M_Snapshot",404);ui.onUpdate()
+end
+local function loadPacket(name)
+  packet=dofile("local/lua/"..name..".lua")
+  if ui.data then packet["$rev"]=math.max(packet["$rev"],ui.data.rev+1) end
+  show()
+end
+local function resize(x,y,zoom)
+  Helper.viewWidth=x;Helper.viewHeight=y;scale=zoom or 1;ui.dirty=true;ui.onUpdate()
+end
+-- Optional plain layout trace for local inspection. It uses the real render calls,
+-- not the game renderer. A trace is never packaged in the extension.
+local function trace(name)
+  if not arg or arg[1]~="--trace" then return end
+  local function rgb(c) return c and string.format("#%02x%02x%02x",c.r,c.g,c.b) or "-" end
+  local function put(...)
+    local fields={...}
+    for j,v in ipairs(fields) do fields[j]=tostring(v) end
+    print(table.concat(fields,"\t"))
+  end
+  put("FRAME",name,Helper.viewWidth,Helper.viewHeight,scale)
+  for i,t in ipairs(current.panels) do
+    local a=t.opts
+    local x=current.opts.x+a.x;local y=current.opts.y+a.y
+    local width=a.width-((a.reserveScrollBar and visible(t)<t:getFullHeight()) and 14 or 0)
+    put("PANE",i,x,y,width,visible(t),rgb(a.backgroundColor))
+    for _,r in ipairs(t.rows) do
+      for j,c in ipairs(r) do
+        if c.kind then
+          local style=c.style or c.opts
+          local box=c.opts
+          local label=(c.label=="" and c.opts.defaultText) or c.label or ""
+          put("ITEM",c.kind,math.floor(x+(j-1)*width/12),y,math.floor(c.span*width/12)-1,r.height,
+            rgb(style.color),rgb(box.bgColor or r.opts.bgColor),style.halign or "left",label,c.active and 1 or 0)
+          if c.kind=="graph" then
+            for _,rec in ipairs(c.series) do
+              local numbers={}
+              for _,v in ipairs(rec.data) do
+                numbers[#numbers+1]=string.format("%.5f,%.5f",v.x/c.xAxis.endvalue,(v.y-c.yAxis.startvalue)/(c.yAxis.endvalue-c.yAxis.startvalue))
+              end
+              put("RECORD",rgb(rec.opts.linecolor),rec.opts.linewidth,table.concat(numbers," "))
+            end
+          end
+        end
+      end
+      y=y+r.height+Helper.borderSize
+    end
+  end
+end
+dofile("extension/x4m_exchange/ui/market.lua")
+assert(ui and signal)
+local tabs=Helper.topLevelMenus
+assert(#tabs==5 and tabs[2].id=="map" and tabs[3].menu==ui.name and tabs[4].id=="other_addon")
+assert(tabs[3].name=="星海交易所" and tabs[3].shortcut=="" and tabs[3].icon=="pi_statistics")
+assert(tabs[3].needsdock==nil and tabs[3].param[2]==0)
+dofile("extension/x4m_exchange/ui/market.lua")
+assert(#tabs==5 and #Menus==2)
+local function hover(i,kind,traceName)
+  local p=assert(ui.probe)
+  local before=frames
+  assert(p.graph.yTitle:find(kind,1,true) and p.top<p.bottom and p.left<p.right)
+  assert(p.left>p.x and p.right<Helper.viewWidth and p.top>0 and p.bottom<Helper.viewHeight)
+  local function read(j)
+    local rows=current.panels[3].rows
+    local c=rows[#rows+j-6][1]
+    return c.dynamic(c)
+  end
+  local prev=read(4)
+  mx=p.left+(p.right-p.left)*i/(#p.bars+1)-Helper.viewWidth/2
+  my=Helper.viewHeight/2-p.top-1
+  selection=nil;request=nil;ui.onUpdate()
+  assert(p.index==i and selection and not request and frames==before)
+  assert(read(4):find(ui.kline and "开 " or "报价 ",1,true))
+  assert(read(4):find(string.format("%02d:%02d",math.floor(p.bars[i].t/60),p.bars[i].t%60),1,true))
+  assert(read(5):find(ui.macd and "DIF " or ("第 "..i.." /"),1,true))
+  if traceName then trace(traceName) end
+  mx,my=nil,nil;ui.onUpdate()
+  assert(read(4)==prev and not selection and not p.index and frames==before and not request)
+end
+component="asteroid";parent.prepareActions();assert(entry==nil)
+component="station";parent.prepareActions();assert(entry and entry.active)
+entry.script();assert(request.cmd=="open")
+assert(frames==1 and buttons["重新读取行情"])
+show()
+assert(frames==2 and #current.panels==5 and ui.data.minute==0 and #ui.data.items[1].bars==1)
+assert(buttons["买入现货 · 开新仓"] and records==0 and has("首笔报价"))
+click("银行上市");click("信用报告")
+assert(has("历史资金规模") and has("累计实际本金") and has("累计合格本金") and has("AAA+"))
+click("星海信贷")
+assert(has("个人授信") and has("50,000 Cr") and not has("最高 100 万"))
+assert(buttons["预览借款"] and not buttons["偿还贷款"])
+change("借款金额","0");assert(not buttons["预览借款"].active)
+change("借款金额","50001");assert(not buttons["预览借款"].active)
+change("借款金额","12,789");click("8 小时 · 6.40%")
+assert(has("818.50 Cr") and has("13,607.50 Cr"))
+trace("credit")
+click("预览借款","loan");assert(request.amount==1278900 and request.term==8)
+show();click("资金划转");change("转账金额","192.39")
+click("预览入金","deposit");assert(request.amount==19239)
+show();click("申购与上市");assert(buttons["申请增发 20%"])
+click("交易台")
+click("买入现货 · 开新仓","buy")
+assert(request.qty==10 and request.symbol==1 and request.ticket==0)
+click("关闭","leave");assert(not ui.active)
+show();assert(not ui.data)
+entry=nil;component="ship";parent.prepareActions();assert(entry and entry.active)
+entry.script();assert(request.cmd=="open" and buttons["重新读取行情"])
+loadPacket("packet")
+assert(records>=2 and points>=21 and has("持仓浮盈"))
+local tickFrame=frames
+clock=1017;ui.onUpdate();assert(current.time=="下次更新  43 秒" and frames==tickFrame)
+clock=1017;ui.onUpdate();assert(current.time=="下次更新  43 秒")
+seta=true;clock=1023;ui.onUpdate();assert(current.time=="SETA · 更新 37 秒")
+hover(3,"价格")
+seta=false
+clock=1060;ui.onUpdate();assert(current.time=="正在更新行情")
+click("K 线");assert(records>=7 and points>=14 and has("开 "))
+selectOption("K 线周期",6);assert(ui.period==6 and ui.kline)
+selectOption("K 线周期",15);assert(ui.period==15)
+click("分时");assert(not ui.kline and points>=21)
+click("MA");assert(points>=21)
+click("5/公司资料");assert(has("主营") and has("总部"))
+click("5/成交");assert(buttons["5/00:00"])
+click("5/委托 1");assert(buttons["5/撤单"])
+click("5/新闻")
+click("持仓委托");assert(#current.panels==2);click("委托 1");click("成交")
+click("星海新闻");click("风险");click("全部");click("银行上市")
+assert(buttons["预览入金"] and not buttons["预览出金"])
+trace("wallet");click("出金 · 股票账户 → 游戏钱包");assert(buttons["预览出金"])
+click("信用报告");assert(has("信用流水"))
+click("星海信贷");assert(not buttons["预览借款"] and has("合计待还"))
+click("偿还贷款","repay");show()
+click("使用说明");click("红涨绿跌","colors");show()
+click("交易台");click("5/持仓 2")
+click("合约");assert(slider and slider.opts.start>=2)
+slider.handlers.onSliderCellActivated(0);slider.handlers.onSliderCellChanged(0,37)
+ui.onUpdate();assert(ui.editing=="lev" and ui.draft.lev==37)
+slider.handlers.onSliderCellDeactivated(0);ui.onUpdate()
+click("100×");click("做空");change("数量","1000")
+click("做空 · 开新仓","short")
+assert(request.lev==100 and request.qty==1000 and request.ticket==0 and request.symbol==1)
+show();click("关闭","leave")
+entry.script();loadPacket("position")
+assert(has("+440.00") and has("+40.95%") and has("107.45") and has("106.64"))
+click("4/补仓");assert(has("107.45 → 107.67") and has("1,000 → 2,000") and has("83,264 股"))
+trace("add")
+click("预览补仓  #1","increase")
+assert(request.symbol==5 and request.ticket==1 and request.qty==1000 and request.lev==100)
+loadPacket("pending-add")
+assert(buttons["确认执行"].active and not buttons["4/补仓"].active and not edits["数量"])
+assert(has("请核对") and has(ui.data.items[5].name))
+click("确认执行","confirm");assert(request.rev==ui.data.rev)
+loadPacket("added");assert(has("2,000 股") and has("107.67") and ui.draft.mode=="new")
+click("4/追加保证金");change("追加金额","1000.01")
+click("预览追加保证金  #1","fund");assert(request.amount==100001 and request.ticket==1)
+show();click("4/减仓");click("25%")
+assert(ui.draft.qty==500 and has("2,000 → 1,500"))
+click("预览减仓  #1","reduce");assert(request.qty==500 and request.ticket==1)
+show();click("4/平仓");click("预览平仓  #1","close");assert(request.qty==2000 and request.ticket==1)
+show();click("止盈损 · 关","guard");assert(request.ticket==1)
+loadPacket("two");click("›");assert(ui.draft.ticket==2)
+click("4/补仓");assert(has("48 → 96"))
+click("预览补仓  #2","increase");assert(request.lev==12 and request.ticket==2 and request.qty==48)
+show();click("开新仓");click("‹")
+assert(ui.draft.ticket==1)
+click("合约");click("做多");click("100×");click("限价");change("限价","100.25")
+change("数量","0");assert(not buttons["限价做多 · 开新仓"].active)
+change("数量","37");click("限价做多 · 开新仓","limitlong")
+assert(request.lev==100 and request.limit==10025 and request.qty==37)
+show();click("市价");click("现货");click("全部");assert(ui.draft.qty>0)
+click("关闭","leave");entry.script();loadPacket("full")
+assert(#ui.data.items==215 and #ui.data.items[1].tape==72 and #drop["交易所"].options==14)
+resize(1920,1080,1)
+click("合约");click("100×")
+if not ui.ma then click("MA") end
+assert(points>=193 and points<=199 and #ui.probe.bars==72)
+hover(1,"价格");hover(72,"价格")
+trace("desk")
+click("MACD");assert(has("MACD ") and points==194 and #ui.probe.bars==64)
+hover(32,"MACD","macd")
+click("MACD");assert(not ui.macd and #ui.probe.bars==72)
+click("MACD")
+click("K 线");selectOption("K 线周期",3)
+assert(records>=25 and points>=48 and not ui.macd and #ui.probe.bars==24)
+hover(11,"价格","candles")
+click("MACD");assert(not has("预热") and points==74)
+selectOption("K 线周期",30);assert(not ui.macd)
+click("MACD");assert(has("预热") and records==4)
+selectOption("K 线周期",3);assert(not has("预热"))
+click("下一页");assert(ui.listpage==2);click("上一页")
+selectOption("交易所",1);assert(ui.venue==1)
+for _,c in pairs(buttons) do
+  if c.row.panel==2 and c.index==2 then assert(c.opts.mouseOverText:sub(1,3)=="ARG") end
+end
+selectOption("行业",1);assert(ui.sector~="")
+click("清空");change("检索","tEl-07");assert(buttons[ui.data.items[5].name])
+click(ui.data.items[5].name,"select");assert(request.value==5)
+packet["$selected"]=5;show()
+assert(ui.query=="tEl-07" and ui.data.selected==5)
+click("☆","fav");assert(request.value==5)
+packet["$items"][5]["$fav"]=true;show()
+click("自选");assert(buttons["★"] and buttons[ui.data.items[5].name])
+click("清空");click("涨跌");assert(ui.sort==1);click("涨跌↓");assert(ui.sort==-1)
+click("现价");assert(ui.sort==2);click("持仓");assert(ui.only=="held")
+click("清空")
+for _,v in ipairs({{"指数",11},{"外汇",15},{"期货",18},{"股票",1}}) do
+  click(v[1]);click(ui.data.items[v[2]].name,"select");assert(request.value==v[2])
+  packet["$selected"]=v[2];show()
+  if ui.probe then hover(2,v[2]==15 and "汇率" or (v[2]==11 and "指数" or "价格")) end
+  if v[2]==18 then assert(not buttons["现货"].active);click("做多 · 开新仓","long");show() end
+end
+local box=edits["检索"];box.handlers.onEditBoxActivated()
+local before=frames;packet["$rev"]=packet["$rev"]+1;show();assert(frames==before)
+box.handlers.onEditBoxDeactivated(0,"船体部件",true);ui.onUpdate()
+assert(frames>before and has("账户净值") and ui.query=="船体部件")
+change("检索","no such symbol");assert(buttons["重置筛选"]);click("重置筛选")
+click("合约");click("100×")
+for _,v in ipairs({{1280,720,1},{1366,768,1},{1600,900,1.1},{1920,1080,1.25},{2560,1440,1.5},{3440,1440,1.25},{3840,2160,2}}) do
+  resize(v[1],v[2],v[3])
+  assert(#current.panels==5 and buttons["4/补仓"] and buttons["下一页"] and not ui.simple)
+  assert(current.panels[1]:getFullHeight()<=current.panels[1].opts.maxVisibleHeight)
+  hover(2,"价格")
+  if v[1]==1280 then trace("compact") end
+end
+-- A text edit and button click in the same frame must never use the old quantity.
+local staleSubmit=buttons["做多 · 开新仓"].handlers.onClick
+local input=edits["数量"];input.handlers.onEditBoxActivated(0);input.handlers.onEditBoxDeactivated(0,"5",true)
+request=nil;staleSubmit();ui.onUpdate()
+assert(not request and ui.draft.qty==5 and has("最新预览"))
+click("关闭","leave");entry.script()
+resize(1640,940,1);loadPacket("historic")
+assert(ui.data.selected==5 and #ui.data.items[5].tape>26)
+click("合约");click("100×")
+if not ui.ma then click("MA") end
+click("分时");hover(13,"价格","historic-line")
+click("K 线");hover(4,"价格","historic-k")
+click("MACD");assert(has("预热") and has("MACD "));click("K 线")
+local saved=DebugError
+local fallback=false
+DebugError=function(s) assert(s:find("mock%-unsupported%-graph"));fallback=true end
+broken=true;ui.dirty=true;ui.onUpdate();ui.onUpdate()
+assert(ui.simple and fallback and records==0 and buttons["4/补仓"] and has("开 "))
+broken=false;DebugError=saved
+click("关闭","leave");assert(not ui.active)
+print("Mock UI passed: top tab, SETA, axes, crosshairs, 5 panes, 7 viewports, 4 asset groups, line/MA/MACD and candles, filters, 100x, multi-position actions, review, fallback, "..frames.." renders.")

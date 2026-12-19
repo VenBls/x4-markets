@@ -1,0 +1,186 @@
+{
+  "version": 800,
+  "build": 577453,
+  "early": {
+    "time": 701.869,
+    "modified": true,
+    "sectorCount": 143,
+    "contested": 1,
+    "explicitRelations": 958,
+    "shipNodes": {
+      "ship_l": 822,
+      "ship_m": 3199,
+      "ship_s": 6137,
+      "ship_xl": 275
+    },
+    "stationTasks": {
+      "inprogress/buildship": 78,
+      "inprogress/recycleship": 1,
+      "inprogress/restock": 1,
+      "queue/buildship": 16,
+      "queue/recycleship": 4,
+      "queue/restock": 55
+    },
+    "byFaction": [
+      {
+        "id": "argon",
+        "sectors": 11,
+        "contested": 0,
+        "stations": 126,
+        "production": {
+          "choosingitem": 1,
+          "producing": 141,
+          "waitingforresources": 36
+        },
+        "activeTrades": 1,
+        "shipNodes": {
+          "ship_l": 71,
+          "ship_m": 279,
+          "ship_s": 570,
+          "ship_xl": 29
+        },
+        "stationTasks": {
+          "queue/restock": 11
+        }
+      },
+      {
+        "id": "teladi",
+        "sectors": 19,
+        "contested": 0,
+        "stations": 212,
+        "production": {
+          "choosingitem": 6,
+          "producing": 236,
+          "waitingforresources": 62
+        },
+        "activeTrades": 6,
+        "shipNodes": {
+          "ship_l": 98,
+          "ship_m": 324,
+          "ship_s": 531,
+          "ship_xl": 25
+        },
+        "stationTasks": {
+          "inprogress/buildship": 8,
+          "queue/recycleship": 1,
+          "queue/restock": 2
+        }
+      },
+      {
+        "id": "paranid",
+        "sectors": 11,
+        "contested": 0,
+        "stations": 127,
+        "production": {
+          "producing": 156,
+          "waitingforresources": 28
+        },
+        "activeTrades": 4,
+        "shipNodes": {
+          "ship_l": 67,
+          "ship_m": 190,
+          "ship_s": 327,
+          "ship_xl": 19
+        },
+        "stationTasks": {
+          "inprogress/buildship": 4,
+          "queue/buildship": 1,
+          "queue/restock": 5
+        }
+      }
+    ]
+  },
+  "late": {
+    "time": 3128.771,
+    "modified": true,
+    "sectorCount": 143,
+    "contested": 2,
+    "explicitRelations": 958,
+    "shipNodes": {
+      "ship_l": 869,
+      "ship_m": 3280,
+      "ship_s": 6473,
+      "ship_xl": 279
+    },
+    "stationTasks": {
+      "inprogress/buildship": 48,
+      "inprogress/recycleship": 1,
+      "inprogress/restock": 1,
+      "queue/buildship": 59,
+      "queue/recycleship": 1,
+      "queue/restock": 16
+    },
+    "byFaction": [
+      {
+        "id": "argon",
+        "sectors": 11,
+        "contested": 0,
+        "stations": 126,
+        "production": {
+          "producing": 172,
+          "waitingforresources": 6
+        },
+        "activeTrades": 3,
+        "shipNodes": {
+          "ship_l": 77,
+          "ship_m": 277,
+          "ship_s": 585,
+          "ship_xl": 29
+        },
+        "stationTasks": {
+          "inprogress/buildship": 8,
+          "queue/buildship": 8
+        }
+      },
+      {
+        "id": "teladi",
+        "sectors": 19,
+        "contested": 0,
+        "stations": 212,
+        "production": {
+          "producing": 273,
+          "waitingforresources": 31
+        },
+        "activeTrades": 8,
+        "shipNodes": {
+          "ship_l": 112,
+          "ship_m": 339,
+          "ship_s": 596,
+          "ship_xl": 25
+        },
+        "stationTasks": {
+          "inprogress/buildship": 8,
+          "inprogress/recycleship": 1,
+          "queue/buildship": 3,
+          "queue/recycleship": 1
+        }
+      },
+      {
+        "id": "paranid",
+        "sectors": 11,
+        "contested": 0,
+        "stations": 127,
+        "production": {
+          "producing": 172,
+          "waitingforresources": 12
+        },
+        "activeTrades": 2,
+        "shipNodes": {
+          "ship_l": 73,
+          "ship_m": 205,
+          "ship_s": 338,
+          "ship_xl": 19
+        },
+        "stationTasks": {
+          "inprogress/buildship": 6,
+          "queue/buildship": 8
+        }
+      }
+    ]
+  },
+  "commonSectors": 143,
+  "changedSectorOwners": 0,
+  "changedContested": 1,
+  "commonExplicitNonPlayerDirectedRelations": 930,
+  "changedExplicitNonPlayerDirectedRelations": 0
+}

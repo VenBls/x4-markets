@@ -1,0 +1,852 @@
+[
+  {
+    "id": "advancedcomposites",
+    "source": "base",
+    "line": 34,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 50,
+      "graphene": 80,
+      "refinedmetals": 80
+    }
+  },
+  {
+    "id": "advancedcomposites",
+    "source": "base",
+    "line": 44,
+    "method": "teladi",
+    "isShip": false,
+    "inputs": {
+      "energycells": 50,
+      "graphene": 80,
+      "teladianium": 58
+    }
+  },
+  {
+    "id": "advancedelectronics",
+    "source": "base",
+    "line": 58,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 60,
+      "microchips": 44,
+      "quantumtubes": 20
+    }
+  },
+  {
+    "id": "antimattercells",
+    "source": "base",
+    "line": 72,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 100,
+      "hydrogen": 320
+    }
+  },
+  {
+    "id": "antimatterconverters",
+    "source": "base",
+    "line": 85,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "advancedcomposites": 20,
+      "energycells": 80,
+      "microchips": 30
+    }
+  },
+  {
+    "id": "claytronics",
+    "source": "base",
+    "line": 129,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "antimattercells": 100,
+      "energycells": 140,
+      "microchips": 160,
+      "quantumtubes": 100
+    }
+  },
+  {
+    "id": "claytronics",
+    "source": "base",
+    "line": 140,
+    "method": "recycling",
+    "isShip": false,
+    "inputs": {
+      "energycells": 12000,
+      "scrapmetal": 300
+    }
+  },
+  {
+    "id": "dronecomponents",
+    "source": "base",
+    "line": 186,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 60,
+      "engineparts": 20,
+      "hullparts": 20,
+      "microchips": 20,
+      "scanningarrays": 40
+    }
+  },
+  {
+    "id": "energycells",
+    "source": "base",
+    "line": 202,
+    "method": "default",
+    "isShip": false,
+    "inputs": {}
+  },
+  {
+    "id": "engineparts",
+    "source": "base",
+    "line": 212,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "antimattercells": 80,
+      "energycells": 60,
+      "refinedmetals": 96
+    }
+  },
+  {
+    "id": "engineparts",
+    "source": "base",
+    "line": 222,
+    "method": "teladi",
+    "isShip": false,
+    "inputs": {
+      "antimattercells": 80,
+      "energycells": 60,
+      "teladianium": 70
+    }
+  },
+  {
+    "id": "fieldcoils",
+    "source": "base",
+    "line": 1606,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 60,
+      "plasmaconductors": 40,
+      "quantumtubes": 43
+    }
+  },
+  {
+    "id": "foodrations",
+    "source": "base",
+    "line": 1620,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 100,
+      "meat": 40,
+      "spices": 40,
+      "wheat": 40
+    }
+  },
+  {
+    "id": "graphene",
+    "source": "base",
+    "line": 1635,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 80,
+      "methane": 320
+    }
+  },
+  {
+    "id": "hullparts",
+    "source": "base",
+    "line": 1653,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 80,
+      "graphene": 40,
+      "refinedmetals": 280
+    }
+  },
+  {
+    "id": "hullparts",
+    "source": "base",
+    "line": 1663,
+    "method": "recycling",
+    "isShip": false,
+    "inputs": {
+      "energycells": 3500,
+      "scrapmetal": 75
+    }
+  },
+  {
+    "id": "hullparts",
+    "source": "base",
+    "line": 1672,
+    "method": "teladi",
+    "isShip": false,
+    "inputs": {
+      "energycells": 80,
+      "graphene": 40,
+      "teladianium": 204
+    }
+  },
+  {
+    "id": "khaakalloy",
+    "source": "base",
+    "line": 2941,
+    "method": "recycling",
+    "isShip": false,
+    "inputs": {
+      "energycells": 6000,
+      "khaakscrapmetal": 300,
+      "nividium": 200
+    }
+  },
+  {
+    "id": "khaakscrapmetal",
+    "source": "base",
+    "line": 2955,
+    "method": "processing",
+    "isShip": false,
+    "inputs": {
+      "energycells": 10,
+      "rawkhaakscrap": 1
+    }
+  },
+  {
+    "id": "majadust",
+    "source": "base",
+    "line": 2965,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 40,
+      "majasnails": 120,
+      "spices": 60
+    }
+  },
+  {
+    "id": "majasnails",
+    "source": "base",
+    "line": 2979,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 40,
+      "water": 100
+    }
+  },
+  {
+    "id": "meat",
+    "source": "base",
+    "line": 2992,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 80,
+      "water": 100
+    }
+  },
+  {
+    "id": "medicalsupplies",
+    "source": "base",
+    "line": 3005,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 100,
+      "spices": 40,
+      "water": 60,
+      "wheat": 30
+    }
+  },
+  {
+    "id": "medicalsupplies",
+    "source": "base",
+    "line": 3016,
+    "method": "paranid",
+    "isShip": false,
+    "inputs": {
+      "energycells": 100,
+      "sojabeans": 10,
+      "spices": 40,
+      "water": 60
+    }
+  },
+  {
+    "id": "medicalsupplies",
+    "source": "base",
+    "line": 3027,
+    "method": "teladi",
+    "isShip": false,
+    "inputs": {
+      "energycells": 100,
+      "spices": 40,
+      "sunriseflowers": 12,
+      "water": 60
+    }
+  },
+  {
+    "id": "microchips",
+    "source": "base",
+    "line": 3047,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 50,
+      "siliconwafers": 200
+    }
+  },
+  {
+    "id": "missilecomponents",
+    "source": "base",
+    "line": 3060,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "advancedcomposites": 2,
+      "energycells": 20,
+      "hullparts": 2
+    }
+  },
+  {
+    "id": "nostropoil",
+    "source": "base",
+    "line": 8339,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 100,
+      "spices": 40,
+      "sunriseflowers": 40,
+      "water": 60
+    }
+  },
+  {
+    "id": "plasmaconductors",
+    "source": "base",
+    "line": 9350,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 60,
+      "graphene": 96,
+      "superfluidcoolant": 140
+    }
+  },
+  {
+    "id": "quantumtubes",
+    "source": "base",
+    "line": 9364,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 40,
+      "graphene": 116,
+      "superfluidcoolant": 30
+    }
+  },
+  {
+    "id": "refinedmetals",
+    "source": "base",
+    "line": 9386,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 90,
+      "ore": 240
+    }
+  },
+  {
+    "id": "scanningarrays",
+    "source": "base",
+    "line": 9883,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 60,
+      "refinedmetals": 100,
+      "siliconwafers": 60
+    }
+  },
+  {
+    "id": "scanningarrays",
+    "source": "base",
+    "line": 9893,
+    "method": "teladi",
+    "isShip": false,
+    "inputs": {
+      "energycells": 60,
+      "siliconwafers": 60,
+      "teladianium": 73
+    }
+  },
+  {
+    "id": "scrapmetal",
+    "source": "base",
+    "line": 9907,
+    "method": "processing",
+    "isShip": false,
+    "inputs": {
+      "energycells": 10,
+      "rawscrap": 1
+    }
+  },
+  {
+    "id": "shieldcomponents",
+    "source": "base",
+    "line": 9917,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 70,
+      "plasmaconductors": 20,
+      "quantumtubes": 20
+    }
+  },
+  {
+    "id": "ship_arg_l_destroyer_02_a",
+    "source": "base",
+    "line": 10782,
+    "method": "default",
+    "isShip": true,
+    "owners": [
+      "antigone",
+      "argon",
+      "buccaneers",
+      "hatikvah",
+      "scaleplate"
+    ],
+    "inputs": {
+      "energycells": 7227,
+      "hullparts": 10512
+    }
+  },
+  {
+    "id": "ship_par_l_destroyer_02_a",
+    "source": "base",
+    "line": 11759,
+    "method": "default",
+    "isShip": true,
+    "owners": [
+      "alliance",
+      "buccaneers",
+      "holyorder",
+      "paranid",
+      "trinity"
+    ],
+    "inputs": {
+      "energycells": 7649,
+      "hullparts": 11126
+    }
+  },
+  {
+    "id": "ship_tel_l_destroyer_02_a",
+    "source": "base",
+    "line": 12425,
+    "method": "default",
+    "isShip": true,
+    "owners": [
+      "ministry",
+      "teladi"
+    ],
+    "inputs": {
+      "energycells": 4714,
+      "hullparts": 6857
+    }
+  },
+  {
+    "id": "ship_xen_xl_destroyer_01_a",
+    "source": "base",
+    "line": 13160,
+    "method": "default",
+    "isShip": true,
+    "owners": [
+      "xenon"
+    ],
+    "inputs": {
+      "energycells": 4560,
+      "ore": 2189,
+      "silicon": 1403
+    }
+  },
+  {
+    "id": "siliconwafers",
+    "source": "base",
+    "line": 13178,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 90,
+      "silicon": 240
+    }
+  },
+  {
+    "id": "smartchips",
+    "source": "base",
+    "line": 13191,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 50,
+      "siliconwafers": 20
+    }
+  },
+  {
+    "id": "sojabeans",
+    "source": "base",
+    "line": 13316,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 30,
+      "water": 80
+    }
+  },
+  {
+    "id": "sojahusk",
+    "source": "base",
+    "line": 13329,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 80,
+      "majasnails": 50,
+      "sojabeans": 40,
+      "spices": 20
+    }
+  },
+  {
+    "id": "spacefuel",
+    "source": "base",
+    "line": 13344,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 40,
+      "water": 100,
+      "wheat": 80
+    }
+  },
+  {
+    "id": "spaceweed",
+    "source": "base",
+    "line": 13359,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 140,
+      "spices": 40,
+      "swampplant": 120
+    }
+  },
+  {
+    "id": "spices",
+    "source": "base",
+    "line": 13373,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 40,
+      "water": 80
+    }
+  },
+  {
+    "id": "sunriseflowers",
+    "source": "base",
+    "line": 13386,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 30,
+      "water": 80
+    }
+  },
+  {
+    "id": "superfluidcoolant",
+    "source": "base",
+    "line": 13399,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 60,
+      "helium": 320
+    }
+  },
+  {
+    "id": "swampplant",
+    "source": "base",
+    "line": 13412,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 40,
+      "water": 100
+    }
+  },
+  {
+    "id": "teladianium",
+    "source": "base",
+    "line": 13425,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 45,
+      "ore": 280
+    }
+  },
+  {
+    "id": "turretcomponents",
+    "source": "base",
+    "line": 13780,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 60,
+      "microchips": 20,
+      "quantumtubes": 20,
+      "scanningarrays": 10
+    }
+  },
+  {
+    "id": "water",
+    "source": "base",
+    "line": 15082,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 60,
+      "ice": 320
+    }
+  },
+  {
+    "id": "weaponcomponents",
+    "source": "base",
+    "line": 15113,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 60,
+      "hullparts": 20,
+      "plasmaconductors": 30
+    }
+  },
+  {
+    "id": "wheat",
+    "source": "base",
+    "line": 16490,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 60,
+      "water": 80
+    }
+  },
+  {
+    "id": "bofu",
+    "source": "ego_dlc_boron",
+    "line": 12,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "bogas": 40,
+      "energycells": 40,
+      "plankton": 120
+    }
+  },
+  {
+    "id": "bogas",
+    "source": "ego_dlc_boron",
+    "line": 26,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 40,
+      "water": 100
+    }
+  },
+  {
+    "id": "plankton",
+    "source": "ego_dlc_boron",
+    "line": 870,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 20,
+      "water": 50
+    }
+  },
+  {
+    "id": "ship_bor_l_destroyer_01_a",
+    "source": "ego_dlc_boron",
+    "line": 1094,
+    "method": "default",
+    "isShip": true,
+    "owners": [
+      "boron"
+    ],
+    "inputs": {
+      "energycells": 6444,
+      "hullparts": 8387,
+      "water": 3891
+    }
+  },
+  {
+    "id": "cheltmeat",
+    "source": "ego_dlc_split",
+    "line": 12,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 50,
+      "water": 120
+    }
+  },
+  {
+    "id": "scruffinfruits",
+    "source": "ego_dlc_split",
+    "line": 980,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 30,
+      "water": 80
+    }
+  },
+  {
+    "id": "ship_spl_l_destroyer_01_a",
+    "source": "ego_dlc_split",
+    "line": 1153,
+    "method": "default",
+    "isShip": true,
+    "owners": [
+      "court",
+      "freesplit",
+      "split"
+    ],
+    "inputs": {
+      "energycells": 11945,
+      "hullparts": 17375
+    }
+  },
+  {
+    "id": "computronicsubstrate",
+    "source": "ego_dlc_terran",
+    "line": 12,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 4000,
+      "hydrogen": 2000,
+      "ore": 3000,
+      "silicon": 3000
+    }
+  },
+  {
+    "id": "computronicsubstrate",
+    "source": "ego_dlc_terran",
+    "line": 23,
+    "method": "recycling",
+    "isShip": false,
+    "inputs": {
+      "energycells": 12500,
+      "scrapmetal": 1000
+    }
+  },
+  {
+    "id": "metallicmicrolattice",
+    "source": "ego_dlc_terran",
+    "line": 411,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 50,
+      "helium": 130,
+      "ore": 50
+    }
+  },
+  {
+    "id": "proteinpaste",
+    "source": "ego_dlc_terran",
+    "line": 1225,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 80,
+      "ice": 80,
+      "methane": 200
+    }
+  },
+  {
+    "id": "ship_ter_l_destroyer_01_a",
+    "source": "ego_dlc_terran",
+    "line": 1508,
+    "method": "default",
+    "isShip": true,
+    "owners": [
+      "pioneers",
+      "terran"
+    ],
+    "inputs": {
+      "computronicsubstrate": 295,
+      "energycells": 8491,
+      "metallicmicrolattice": 2717
+    }
+  },
+  {
+    "id": "siliconcarbide",
+    "source": "ego_dlc_terran",
+    "line": 1847,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 200,
+      "metallicmicrolattice": 2,
+      "methane": 400,
+      "silicon": 300
+    }
+  },
+  {
+    "id": "siliconcarbide",
+    "source": "ego_dlc_terran",
+    "line": 1858,
+    "method": "recycling",
+    "isShip": false,
+    "inputs": {
+      "energycells": 4000,
+      "scrapmetal": 250
+    }
+  },
+  {
+    "id": "stimulants",
+    "source": "ego_dlc_terran",
+    "line": 1871,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 80,
+      "helium": 400,
+      "silicon": 20
+    }
+  },
+  {
+    "id": "terranmre",
+    "source": "ego_dlc_terran",
+    "line": 1886,
+    "method": "default",
+    "isShip": false,
+    "inputs": {
+      "energycells": 60,
+      "proteinpaste": 60
+    }
+  }
+]

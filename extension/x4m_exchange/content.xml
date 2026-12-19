@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<content id="x4m_exchange" name="X4 Markets - Exchange Lab" author="X4 Markets" version="111" date="2026-12-19" save="false" description="A player exchange linked to the X4 economy. Open from the top bar or right-click a ship or station on the map. Only confirmed deposits and withdrawals change your game credits. Experimental. Use a separate save slot.">
+  <dependency version="900"/>
+  <text language="86" name="星海交易所" description="从顶部交易所图标或地图右键舰船、空间站进入。行情跟随本局产业、战损和领土变化，支持股票、指数、外汇、期货、杠杆、信贷与上市。确认出入金会改变玩家钱包，起始赠金不可取。测试版请另存。"/>
+</content>

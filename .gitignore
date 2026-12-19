@@ -1,0 +1,24 @@
+# Local research inputs, per-user configuration and reproduction logs
+/local/
+/dist/
+*.cat
+*.dat
+*.xml.gz
+*.sav
+*.dmp
+*.log
+.env
+.env.*
+!.env.example
+*.user
+*.suo
+# Local dependency and build trees
+node_modules/
+**/bin/
+**/obj/
+.vs/
+.vscode/
+.idea/
+__pycache__/
+Thumbs.db
+.DS_Store

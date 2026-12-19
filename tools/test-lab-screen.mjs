@@ -1,0 +1,104 @@
+// Real headless Chrome, isolated profile and local file URLs only.
+import assert from 'node:assert/strict';
+import {resolve} from 'node:path';
+import {createRequire} from 'node:module';
+import {mkdirSync} from 'node:fs';
+const {chromium}=createRequire(resolve(process.argv[2]||'local/desk-browser','package.json'))('playwright-core');
+const browser=await chromium.launch({channel:'chrome',headless:true});
+const errors=[];
+try{
+  const page=await browser.newPage({viewport:{width:1560,height:940},locale:'zh-CN'});
+  page.setDefaultTimeout(12000);
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',e=>{if(e.type()==='error')errors.push(e.text())});
+  page.on('request',r=>{if(!/^(file:|blob:)/.test(r.url()))errors.push('External request '+r.url())});
+  const click=sel=>page.locator(sel).first().click(),val=sel=>page.locator(sel).first().innerText();
+  const choose=(id,v)=>page.locator(id).selectOption(v);
+  const wait=async txt=>page.waitForFunction(s=>document.getElementById('time').textContent===s,txt);
+  const seek=async t=>{
+    await page.locator('#scrub').evaluate((el,t)=>{el.value=t;el.dispatchEvent(new Event('input',{bubbles:true}))},t);
+    await wait('T'+(t<0?'−':'+')+String(Math.abs(t)).padStart(2,'0'));
+  };
+  const tick=()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  const ready=async()=>{await page.waitForFunction(()=>completed||!document.getElementById('failure').hidden);await tick();assert.equal(await val('#failure'),'')};
+  const capture=async (name,fullPage=false)=>{
+    if(process.argv.includes('--capture')){
+      await page.evaluate(()=>{window.scrollTo(0,0);document.getElementById('status').textContent='' });await tick();
+      mkdirSync('local/lab',{recursive:true});await page.screenshot({path:'local/lab/'+name+'.png',fullPage});
+    }
+  };
+  await page.goto(new URL('../lab/index.html',import.meta.url).href);
+  await ready();await wait('T+14');
+  assert.match(await val('#identity'),/TER-ARG-11/);assert.match(await val('#numbers'),/-10\.00%/);
+  assert.match(await val('#dispatch'),/转板/);assert.match(await val('#battle'),/3 \/ 11/);
+  await capture('desktop',true);
+  await click('#trialTab');await seek(0);
+  const order=async(op,ticket=0)=>{await click('[data-order="'+op+'"][data-ticket="'+ticket+'"]');await page.waitForFunction(()=>!waiting);await tick()};
+  await order('short');assert.match(await val('#riskStrip'),/空 5×/);
+  await seek(1);await order('increase',1);assert.match(await val('.trialleg'),/200 股/);
+  await seek(2);await page.locator('#tradeLev').fill('100');await order('long');
+  assert.equal(await page.locator('.trialleg').count(),2);
+  assert.match(await val('#chart'),/强平/);
+  await seek(3);assert.match(await val('.triallog'),/保证金强平/);
+  await seek(7);assert.ok(await page.locator('[data-order=close]').isDisabled());
+  await seek(14);assert.match(await val('.trialleg'),/TER-ARG-11/);assert.match(await val('#riskStrip'),/3,168.00/);
+  assert.ok(await page.locator('[data-order=short]').isDisabled());await capture('positions',true);
+  await order('close',1);assert.match(await val('.triallog'),/平仓/);
+  assert.match(await val('#sheet'),/102,933.60/);await order('undo');assert.equal(await page.locator('.trialleg').count(),1);
+  await seek(-1);assert.equal(await page.locator('.trialleg').count(),0);
+  await seek(14);await order('reset');assert.match(await val('#sheet'),/100,000.00/);await click('[data-view=board]');
+  await click('#trialTab');await seek(0);await choose('#tradeWhen','-1');
+  await page.locator('#tradeAt').fill('156');await page.locator('#tradeLev').fill('5');await page.locator('#tradeCap').fill('1500');
+  await order('limitshort');assert.match(await val('#sheet'),/3,135.60/);assert.match(await val('#riskStrip'),/1 笔委托/);
+  await seek(3);assert.match(await val('.trialleg'),/153.62/);assert.match(await val('.trialleg'),/1,500.00/);
+  await seek(4);await click('details.riskform summary');await choose('#exitDir-1','-1');await page.locator('#exitPrice-1').fill('144');
+  await order('atexit',1);await seek(7);assert.match(await val('#riskStrip'),/1 笔持仓/);
+  await seek(10);assert.match(await val('.triallog'),/到价平仓/);assert.match(await val('#sheet'),/101,079.37/);
+  await order('reset');await seek(0);await page.locator('#tradeLev').fill('20');
+  await page.locator('#tradeCap').fill('1000');await order('long');await seek(10);
+  assert.match(await val('.trialleg'),/已追 1,000.00/);
+  await click('details.riskform summary');await order('stopfund',1);assert.match(await val('.trialleg'),/不自动追保/);
+  await click('details.riskform summary');await page.locator('#extra-1').fill('1300');await order('autofund',1);
+  assert.match(await val('.trialleg'),/1,300.00/);await order('reset');await seek(14);await click('[data-view=board]');
+  await click('#summary button:nth-child(2)');await tick();assert.match(await val('#numbers'),/\d\.\d{4}/);await click('tr[data-id="1"]');await tick();
+  await page.locator('#chart svg').hover();assert.match(await val('#hoverbox'),/经营估值/);
+  await click('[data-mode=candle]');await click('#average');await tick();assert.ok(await page.locator('#chart rect').count()>18);
+  await click('[data-mode=line]');await click('#lineBase');await click('#lineFair');await tick();
+  await click('#lineBase');await click('#lineFair');await click('#average');
+  await click('#back');await wait('T−07');await click('#step');await wait('T−06');
+  await click('#jump');await wait('T−01');await click('#step');await wait('T+00');
+  assert.match(await val('#dispatch'),/前线侦察/);assert.match(await val('#numbers'),/0\.00%/);
+  await click('.switch');assert.doesNotMatch(await val('#dispatch'),/前线侦察/);
+  await seek(3);await click('[data-topic=war]');assert.match(await val('#dispatch'),/单方说法/);
+  await seek(6);assert.match(await val('#dispatch'),/双方战损初步核实/);
+  await capture('wire');await click('[data-topic=all]');assert.match(await val('#dispatch'),/熔断/);
+  await seek(12);await click('[data-view=factory]');assert.match(await val('#sheet'),/在岗/);
+  await click('[data-station="ARG-Y"]');assert.match(await val('#sheet'),/挂买量/);assert.match(await val('#sheet'),/实发/);
+  await capture('yard',true);await click('[data-view=chain]');assert.match(await val('#sheet'),/石墨烯/);
+  await click('[data-view=macro]');assert.match(await val('#sheet'),/主力舰/);await click('[data-view=cause]');
+  assert.match(await val('#sheet'),/预期价格/);await click('[data-view=board]');
+  await click('[data-filter="1"]');await choose('#venue','ARG');assert.match(await val('#sheet'),/ARG-11/);
+  await click('[data-page="1"]');assert.match(await val('#pages'),/2 \/ 2/);
+  await page.locator('#search').fill('船体');assert.match(await val('#sheet'),/ARG-11/);
+  await page.locator('#search').fill('');await choose('#venue','');await click('[data-filter="3"]');
+  assert.match(await val('#pages'),/16 项/);await click('#sheet tbody tr');await tick();assert.match(await val('#identity'),/外汇/);
+  await click('[data-filter="2"]');assert.match(await val('#pages'),/22 项/);await click('[data-filter="4"]');
+  assert.match(await val('#pages'),/41 项/);await click('[data-sort=impact]');
+  await click('#colors');assert.match(await val('#colors'),/绿涨/);await click('#colors');
+  await click('#guide');assert.ok(await page.locator('#about').isVisible());await click('#dismiss');
+  await click('[data-case=border]');await ready();assert.match(await val('#scene'),/HOP/);
+  await choose('#d','TER');await choose('#zone','TER-1');await choose('#result','contest');
+  await page.locator('#af').fill('9');await page.locator('#al').fill('1');await click('#simulate');await ready();
+  assert.match(await val('#scene'),/月球/);await choose('#preset','power');await ready();
+  assert.match(await val('#scene'),/能量电池/);await click('#back');await wait('T−07');await choose('#speed','155');await click('#play');await page.waitForTimeout(460);await click('#play');
+  assert.notEqual(await val('#time'),'T−07');
+  await choose('#preset','quiet');await ready();await seek(28);assert.match(await val('#summary'),/0\.00%/);
+  for(const [width,height] of [[1920,1080],[1440,900],[1280,720],[1024,768],[820,960],[390,844],[320,660]]){
+    await page.setViewportSize({width,height});await tick();
+    const out=await page.evaluate(()=>({width:document.documentElement.scrollWidth,chart:document.querySelector('#chart svg').getBoundingClientRect().width}));
+    assert.ok(out.width<=width+1&&out.chart>=240,JSON.stringify(out)+' at '+width);
+  }
+  await click('#controls .bar');assert.equal(await page.locator('#config').isVisible(),true);
+  assert.equal(await val('#failure'),'');assert.deepEqual(errors,[]);
+  console.log('Chrome lab OK · conditional entry, exit and collateral ceiling, short, add, liquidation, halt, transfer, close, time travel, FX quote, local file, clock, hidden report, claims, confirmation, halt, transfer, station, network, FX, filters, custom war, energy, 7 viewports');
+}finally{await browser.close()}

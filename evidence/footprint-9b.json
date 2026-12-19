@@ -1,0 +1,177 @@
+{
+  "version": 900,
+  "time": 752.825,
+  "modified": true,
+  "byFaction": [
+    {
+      "id": "antigone",
+      "savedAvarice": "high",
+      "sectors": 5,
+      "contested": 0,
+      "stationNodes": 108,
+      "tradeLogRows": 152,
+      "activeTrades": 4,
+      "building": 0,
+      "queued": 0
+    },
+    {
+      "id": "argon",
+      "savedAvarice": "high",
+      "sectors": 11,
+      "contested": 0,
+      "stationNodes": 131,
+      "tradeLogRows": 256,
+      "activeTrades": 6,
+      "building": 0,
+      "queued": 0
+    },
+    {
+      "id": "boron",
+      "savedAggression": "low",
+      "savedAvarice": "low",
+      "sectors": 9,
+      "contested": 0,
+      "stationNodes": 75,
+      "tradeLogRows": 173,
+      "activeTrades": 4,
+      "building": 0,
+      "queued": 0
+    },
+    {
+      "id": "freesplit",
+      "savedAvarice": "low",
+      "sectors": 8,
+      "contested": 1,
+      "stationNodes": 111,
+      "tradeLogRows": 357,
+      "activeTrades": 5,
+      "building": 0,
+      "queued": 0
+    },
+    {
+      "id": "hatikvah",
+      "savedAggression": "low",
+      "sectors": 1,
+      "contested": 0,
+      "stationNodes": 11,
+      "tradeLogRows": 27,
+      "activeTrades": 1,
+      "building": 0,
+      "queued": 0
+    },
+    {
+      "id": "holyorder",
+      "savedAggression": "high",
+      "sectors": 5,
+      "contested": 0,
+      "stationNodes": 111,
+      "tradeLogRows": 281,
+      "activeTrades": 7,
+      "building": 6,
+      "queued": 3
+    },
+    {
+      "id": "loanshark",
+      "savedAggression": "high",
+      "savedAvarice": "low",
+      "sectors": 3,
+      "contested": 0,
+      "stationNodes": 28,
+      "tradeLogRows": 76,
+      "activeTrades": 0,
+      "building": 1,
+      "queued": 0
+    },
+    {
+      "id": "paranid",
+      "savedAggression": "high",
+      "sectors": 11,
+      "contested": 0,
+      "stationNodes": 125,
+      "tradeLogRows": 335,
+      "activeTrades": 3,
+      "building": 4,
+      "queued": 3
+    },
+    {
+      "id": "pioneers",
+      "savedAvarice": "low",
+      "sectors": 3,
+      "contested": 0,
+      "stationNodes": 59,
+      "tradeLogRows": 312,
+      "activeTrades": 11,
+      "building": 6,
+      "queued": 0
+    },
+    {
+      "id": "scaleplate",
+      "savedAvarice": "veryhigh",
+      "sectors": 0,
+      "contested": 0,
+      "stationNodes": 20,
+      "tradeLogRows": 8,
+      "activeTrades": 0,
+      "building": 0,
+      "queued": 0
+    },
+    {
+      "id": "scavenger",
+      "savedAggression": "low",
+      "sectors": 3,
+      "contested": 0,
+      "stationNodes": 14,
+      "tradeLogRows": 11,
+      "activeTrades": 0,
+      "building": 0,
+      "queued": 0
+    },
+    {
+      "id": "split",
+      "savedAggression": "high",
+      "savedAvarice": "low",
+      "sectors": 8,
+      "contested": 0,
+      "stationNodes": 121,
+      "tradeLogRows": 373,
+      "activeTrades": 4,
+      "building": 1,
+      "queued": 13
+    },
+    {
+      "id": "teladi",
+      "savedAggression": "low",
+      "savedAvarice": "veryhigh",
+      "sectors": 19,
+      "contested": 0,
+      "stationNodes": 224,
+      "tradeLogRows": 247,
+      "activeTrades": 5,
+      "building": 6,
+      "queued": 0
+    },
+    {
+      "id": "terran",
+      "savedAvarice": "high",
+      "sectors": 14,
+      "contested": 0,
+      "stationNodes": 68,
+      "tradeLogRows": 232,
+      "activeTrades": 17,
+      "building": 4,
+      "queued": 0
+    },
+    {
+      "id": "xenon",
+      "savedAggression": "veryhigh",
+      "savedAvarice": "low",
+      "sectors": 18,
+      "contested": 0,
+      "stationNodes": 133,
+      "tradeLogRows": 120,
+      "activeTrades": 0,
+      "building": 45,
+      "queued": 2
+    }
+  ]
+}

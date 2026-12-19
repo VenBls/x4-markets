@@ -1,0 +1,501 @@
+{
+  "version": 900,
+  "build": 611726,
+  "time": 701.584,
+  "modified": true,
+  "active": 72,
+  "sides": {
+    "buy": 47,
+    "sell": 25
+  },
+  "virtualMoney": 61,
+  "missingTransferred": 40,
+  "partlyTransferred": 23,
+  "zeroRemaining": 9,
+  "comparable": 32,
+  "desiredReconciled": 32,
+  "examples": [
+    {
+      "primary": {
+        "code": "PAO-517",
+        "id": "[0x3ca08]",
+        "owner": "pioneers",
+        "sector": "cluster_113_sector001_macro",
+        "product": "energycells",
+        "modules": 10,
+        "productionStates": [
+          "producing",
+          "producing",
+          "producing",
+          "producing",
+          "producing",
+          "producing",
+          "producing",
+          "producing",
+          "producing",
+          "producing"
+        ],
+        "stored": 554339,
+        "ask": {
+          "ware": "energycells",
+          "side": "sell",
+          "priceRaw": 1000,
+          "amount": 466059,
+          "flags": "invertfactionrestriction"
+        },
+        "cargoHistory": [
+          {
+            "kind": "init",
+            "time": 0,
+            "v": 641889,
+            "endTime": 0,
+            "endValue": 641889
+          },
+          {
+            "kind": "produce",
+            "time": 117.295,
+            "v": 642819,
+            "t2": 172.639,
+            "v2": 643749,
+            "endTime": 172.639,
+            "endValue": 643749
+          },
+          {
+            "kind": "trade",
+            "time": 212.113,
+            "v": 633049,
+            "endTime": 212.113,
+            "endValue": 633049
+          },
+          {
+            "kind": "trade",
+            "time": 221.711,
+            "v": 622349,
+            "endTime": 221.711,
+            "endValue": 622349
+          },
+          {
+            "kind": "produce",
+            "time": 232.755,
+            "v": 623279,
+            "t2": 352.183,
+            "v2": 625139,
+            "endTime": 352.183,
+            "endValue": 625139
+          },
+          {
+            "kind": "trade",
+            "time": 380.898,
+            "v": 614439,
+            "endTime": 380.898,
+            "endValue": 614439
+          },
+          {
+            "kind": "trade",
+            "time": 407.321,
+            "v": 610319,
+            "endTime": 407.321,
+            "endValue": 610319
+          },
+          {
+            "kind": "produce",
+            "time": 413.334,
+            "v": 611249,
+            "endTime": 413.334,
+            "endValue": 611249
+          },
+          {
+            "kind": "trade",
+            "time": 432.8,
+            "v": 603049,
+            "endTime": 432.8,
+            "endValue": 603049
+          },
+          {
+            "kind": "produce",
+            "time": 475.373,
+            "v": 603979,
+            "endTime": 475.373,
+            "endValue": 603979
+          },
+          {
+            "kind": "trade",
+            "time": 518.54,
+            "v": 593279,
+            "endTime": 518.54,
+            "endValue": 593279
+          },
+          {
+            "kind": "produce",
+            "time": 532.642,
+            "v": 594209,
+            "endTime": 532.642,
+            "endValue": 594209
+          },
+          {
+            "kind": "trade",
+            "time": 555.664,
+            "v": 552209,
+            "endTime": 555.664,
+            "endValue": 552209
+          },
+          {
+            "kind": "produce",
+            "time": 598.776,
+            "v": 553139,
+            "t2": 651.673,
+            "v2": 554339,
+            "endTime": 651.673,
+            "endValue": 554339
+          }
+        ],
+        "askHistory": [
+          {
+            "kind": "selloffer",
+            "time": 0,
+            "v": 641889,
+            "priceRaw": 1000,
+            "endTime": 0,
+            "endValue": 641889,
+            "endPriceRaw": 1000
+          },
+          {
+            "kind": "selloffer",
+            "time": 98.376,
+            "v": 631189,
+            "priceRaw": 1000,
+            "endTime": 98.376,
+            "endValue": 631189,
+            "endPriceRaw": 1000
+          },
+          {
+            "kind": "selloffer",
+            "time": 108.251,
+            "v": 620489,
+            "t2": 117.295,
+            "v2": 621419,
+            "priceRaw": 1000,
+            "endTime": 117.295,
+            "endValue": 621419
+          },
+          {
+            "kind": "selloffer",
+            "time": 118.194,
+            "v": 613219,
+            "priceRaw": 1000,
+            "endTime": 118.194,
+            "endValue": 613219,
+            "endPriceRaw": 1000
+          },
+          {
+            "kind": "selloffer",
+            "time": 131.179,
+            "v": 609099,
+            "priceRaw": 1000,
+            "endTime": 131.179,
+            "endValue": 609099,
+            "endPriceRaw": 1000
+          },
+          {
+            "kind": "selloffer",
+            "time": 134.357,
+            "v": 598399,
+            "priceRaw": 1000,
+            "endTime": 134.357,
+            "endValue": 598399,
+            "endPriceRaw": 1000
+          },
+          {
+            "kind": "selloffer",
+            "time": 152.141,
+            "v": 587699,
+            "t2": 172.639,
+            "v2": 588629,
+            "priceRaw": 1000,
+            "endTime": 172.639,
+            "endValue": 588629
+          },
+          {
+            "kind": "selloffer",
+            "time": 195.829,
+            "v": 546629,
+            "priceRaw": 1000,
+            "endTime": 195.829,
+            "endValue": 546629,
+            "endPriceRaw": 1000
+          },
+          {
+            "kind": "selloffer",
+            "time": 232.774,
+            "v": 547559,
+            "priceRaw": 1000,
+            "endTime": 232.774,
+            "endValue": 547559,
+            "endPriceRaw": 1000
+          },
+          {
+            "kind": "selloffer",
+            "time": 263.425,
+            "v": 504359,
+            "t2": 352.193,
+            "v2": 506219,
+            "priceRaw": 1000,
+            "endTime": 352.193,
+            "endValue": 506219
+          },
+          {
+            "kind": "selloffer",
+            "time": 413.348,
+            "v": 507149,
+            "priceRaw": 1000,
+            "endTime": 413.348,
+            "endValue": 507149,
+            "endPriceRaw": 1000
+          },
+          {
+            "kind": "selloffer",
+            "time": 436.216,
+            "v": 481649,
+            "priceRaw": 1000,
+            "endTime": 436.216,
+            "endValue": 481649,
+            "endPriceRaw": 1000
+          },
+          {
+            "kind": "selloffer",
+            "time": 475.395,
+            "v": 482579,
+            "priceRaw": 1000,
+            "endTime": 475.395,
+            "endValue": 482579,
+            "endPriceRaw": 1000
+          },
+          {
+            "kind": "selloffer",
+            "time": 532.642,
+            "v": 483509,
+            "priceRaw": 1000,
+            "endTime": 532.642,
+            "endValue": 483509,
+            "endPriceRaw": 1000
+          },
+          {
+            "kind": "selloffer",
+            "time": 555.664,
+            "v": 483509,
+            "priceRaw": 1000,
+            "endTime": 555.664,
+            "endValue": 483509,
+            "endPriceRaw": 1000
+          },
+          {
+            "kind": "selloffer",
+            "time": 584.837,
+            "v": 474629,
+            "t2": 598.812,
+            "v2": 475559,
+            "priceRaw": 1000,
+            "endTime": 598.812,
+            "endValue": 475559
+          },
+          {
+            "kind": "selloffer",
+            "time": 645.689,
+            "v": 464859,
+            "t2": 651.689,
+            "v2": 466059,
+            "priceRaw": 1000,
+            "endTime": 651.689,
+            "endValue": 466059
+          }
+        ]
+      },
+      "active": [
+        {
+          "ware": "energycells",
+          "side": "sell",
+          "priceRaw": 1000,
+          "amount": 20000,
+          "transferred": 22000,
+          "desired": 42000,
+          "flags": "sellermoneyvirtual|buyermoneyvirtual|invertfactionrestriction|fixedprice|sellerwaresremoved",
+          "virtualMoney": true
+        }
+      ]
+    },
+    {
+      "primary": {
+        "code": "YLX-313",
+        "id": "[0x41354]",
+        "owner": "pioneers",
+        "sector": "cluster_114_sector001_macro",
+        "product": "computronicsubstrate",
+        "modules": 1,
+        "productionStates": [
+          "producing"
+        ],
+        "stored": 312,
+        "ask": {
+          "ware": "computronicsubstrate",
+          "side": "sell",
+          "priceRaw": 896926,
+          "amount": 98,
+          "flags": "invertfactionrestriction"
+        },
+        "cargoHistory": [
+          {
+            "kind": "init",
+            "time": 0,
+            "v": 2836,
+            "endTime": 0,
+            "endValue": 2836
+          },
+          {
+            "kind": "trade",
+            "time": 242.857,
+            "v": 2622,
+            "endTime": 242.857,
+            "endValue": 2622
+          },
+          {
+            "kind": "trade",
+            "time": 370.173,
+            "v": 1782,
+            "endTime": 370.173,
+            "endValue": 1782
+          },
+          {
+            "kind": "trade",
+            "time": 403.689,
+            "v": 942,
+            "endTime": 403.689,
+            "endValue": 942
+          },
+          {
+            "kind": "trade",
+            "time": 461.262,
+            "v": 728,
+            "endTime": 461.262,
+            "endValue": 728
+          },
+          {
+            "kind": "trade",
+            "time": 473.397,
+            "v": 514,
+            "endTime": 473.397,
+            "endValue": 514
+          },
+          {
+            "kind": "produce",
+            "time": 643.071,
+            "v": 612,
+            "endTime": 643.071,
+            "endValue": 612
+          },
+          {
+            "kind": "trade",
+            "time": 673.915,
+            "v": 312,
+            "endTime": 673.915,
+            "endValue": 312
+          }
+        ],
+        "askHistory": [
+          {
+            "kind": "selloffer",
+            "time": 0,
+            "v": 2836,
+            "priceRaw": 745200,
+            "endTime": 0,
+            "endValue": 2836,
+            "endPriceRaw": 745200
+          },
+          {
+            "kind": "selloffer",
+            "time": 138.307,
+            "v": 2622,
+            "priceRaw": 745200,
+            "endTime": 138.307,
+            "endValue": 2622,
+            "endPriceRaw": 745200
+          },
+          {
+            "kind": "selloffer",
+            "time": 147.614,
+            "v": 2408,
+            "priceRaw": 745200,
+            "endTime": 147.614,
+            "endValue": 2408,
+            "endPriceRaw": 745200
+          },
+          {
+            "kind": "selloffer",
+            "time": 158.398,
+            "v": 1568,
+            "priceRaw": 745200,
+            "endTime": 158.398,
+            "endValue": 1568,
+            "endPriceRaw": 745200
+          },
+          {
+            "kind": "selloffer",
+            "time": 174.425,
+            "v": 1354,
+            "priceRaw": 745200,
+            "endTime": 174.425,
+            "endValue": 1354,
+            "endPriceRaw": 745200
+          },
+          {
+            "kind": "selloffer",
+            "time": 178.222,
+            "v": 1140,
+            "priceRaw": 745200,
+            "endTime": 178.222,
+            "endValue": 1140,
+            "endPriceRaw": 745200
+          },
+          {
+            "kind": "selloffer",
+            "time": 181.112,
+            "v": 300,
+            "priceRaw": 828588,
+            "endTime": 181.112,
+            "endValue": 300,
+            "endPriceRaw": 828588
+          },
+          {
+            "kind": "selloffer",
+            "time": 203.504,
+            "priceRaw": 910800,
+            "endTime": 203.504,
+            "endPriceRaw": 910800
+          },
+          {
+            "kind": "selloffer",
+            "time": 558.027,
+            "t2": 643.087,
+            "v2": 98,
+            "priceRaw": 910800,
+            "price2Raw": 896926,
+            "endTime": 643.087,
+            "endValue": 98,
+            "endPriceRaw": 896926
+          }
+        ]
+      },
+      "active": [
+        {
+          "ware": "computronicsubstrate",
+          "side": "sell",
+          "priceRaw": 828588,
+          "amount": 140,
+          "transferred": 160,
+          "desired": 300,
+          "flags": "sellermoneyvirtual|buyermoneyvirtual|invertfactionrestriction|fixedprice|sellerwaresremoved",
+          "virtualMoney": true
+        }
+      ]
+    }
+  ]
+}

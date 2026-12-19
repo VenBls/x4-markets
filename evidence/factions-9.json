@@ -1,0 +1,175 @@
+[
+  {
+    "id": "argon",
+    "source": "base",
+    "line": 71,
+    "aggression": "normal",
+    "avarice": "high",
+    "firstHQ": "shipbuilding"
+  },
+  {
+    "id": "antigone",
+    "source": "base",
+    "line": 89,
+    "aggression": "normal",
+    "avarice": "high",
+    "firstHQ": "equipmentdock"
+  },
+  {
+    "id": "hatikvah",
+    "source": "base",
+    "line": 107,
+    "aggression": "low",
+    "avarice": "normal",
+    "firstHQ": "tradestation"
+  },
+  {
+    "id": "teladi",
+    "source": "base",
+    "line": 124,
+    "aggression": "low",
+    "avarice": "veryhigh",
+    "firstHQ": "tradestation"
+  },
+  {
+    "id": "ministry",
+    "source": "base",
+    "line": 142,
+    "aggression": "low",
+    "avarice": "veryhigh",
+    "firstHQ": "equipmentdock"
+  },
+  {
+    "id": "scaleplate",
+    "source": "base",
+    "line": 160,
+    "aggression": "normal",
+    "avarice": "veryhigh",
+    "firstHQ": "equipmentdock"
+  },
+  {
+    "id": "paranid",
+    "source": "base",
+    "line": 177,
+    "aggression": "high",
+    "avarice": "normal",
+    "firstHQ": "shipbuilding"
+  },
+  {
+    "id": "holyorder",
+    "source": "base",
+    "line": 195,
+    "aggression": "high",
+    "avarice": "normal",
+    "firstHQ": "shipbuilding"
+  },
+  {
+    "id": "alliance",
+    "source": "base",
+    "line": 213,
+    "aggression": "normal",
+    "avarice": "normal",
+    "firstHQ": "shipbuilding"
+  },
+  {
+    "id": "xenon",
+    "source": "base",
+    "line": 230,
+    "aggression": "veryhigh",
+    "avarice": "low"
+  },
+  {
+    "id": "buccaneers",
+    "source": "base",
+    "line": 251,
+    "aggression": "high",
+    "avarice": "low"
+  },
+  {
+    "id": "trinity",
+    "source": "base",
+    "line": 276,
+    "aggression": "high",
+    "avarice": "normal",
+    "firstHQ": "defencestation"
+  },
+  {
+    "id": "boron",
+    "source": "ego_dlc_boron",
+    "line": 19,
+    "aggression": "low",
+    "avarice": "low",
+    "firstHQ": "shipbuilding"
+  },
+  {
+    "id": "loanshark",
+    "source": "ego_dlc_pirate",
+    "line": 14,
+    "aggression": "high",
+    "avarice": "low",
+    "firstHQ": "equipmentdock"
+  },
+  {
+    "id": "scavenger",
+    "source": "ego_dlc_pirate",
+    "line": 33,
+    "aggression": "low",
+    "avarice": "normal",
+    "firstHQ": "tradestation"
+  },
+  {
+    "id": "split",
+    "source": "ego_dlc_split",
+    "line": 26,
+    "aggression": "high",
+    "avarice": "low",
+    "firstHQ": "equipmentdock"
+  },
+  {
+    "id": "freesplit",
+    "source": "ego_dlc_split",
+    "line": 45,
+    "aggression": "normal",
+    "avarice": "low",
+    "firstHQ": "equipmentdock"
+  },
+  {
+    "id": "court",
+    "source": "ego_dlc_split",
+    "line": 67,
+    "aggression": "normal",
+    "avarice": "low",
+    "firstHQ": "defencestation"
+  },
+  {
+    "id": "fallensplit",
+    "source": "ego_dlc_split",
+    "line": 86,
+    "aggression": "high",
+    "avarice": "normal"
+  },
+  {
+    "id": "terran",
+    "source": "ego_dlc_terran",
+    "line": 19,
+    "aggression": "normal",
+    "avarice": "high",
+    "firstHQ": "equipmentdock"
+  },
+  {
+    "id": "pioneers",
+    "source": "ego_dlc_terran",
+    "line": 40,
+    "aggression": "normal",
+    "avarice": "low",
+    "firstHQ": "tradestation"
+  },
+  {
+    "id": "yaki",
+    "source": "ego_dlc_terran",
+    "line": 58,
+    "aggression": "normal",
+    "avarice": "normal",
+    "firstHQ": "piratebase"
+  }
+]

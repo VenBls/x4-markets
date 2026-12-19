@@ -1,0 +1,220 @@
+// Optional offline contract test against the user's own X4 9.00 UI helper.
+// The helper stays in memory. Native widgets are replaced at their descriptor boundary.
+import {readFileSync,openSync,readSync,closeSync} from 'node:fs';
+import {join,resolve} from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import assert from 'node:assert/strict';
+const game=resolve(process.argv[2]);
+const lua=join(resolve(process.argv[3]),'node_modules/fengari-node-cli/src/lua-cli.js');
+const cat=readFileSync(join(game,'08.cat'),'utf8').trim().split(/\r?\n/);
+function script(filename){
+let offset=0,source='';
+for(const line of cat){
+  const fields=line.split(' '),size=Number(fields.at(-3));
+  if(fields.slice(0,-3).join(' ')===filename){
+    const dat=openSync(join(game,'08.dat'),'r');
+    try{
+      const chunk=Buffer.alloc(size);assert.equal(readSync(dat,chunk,0,size,offset),size);
+      source=chunk.toString('utf8').replaceAll('\r','');
+    }finally{closeSync(dat)}
+    break;
+  }
+  offset+=size;
+}
+return source;
+}
+const source=script('ui/addons/ego_detailmonitorhelper/helper.lua');
+const widget=script('ui/widget/lua/widget_fullscreen.lua');
+assert.equal(createHash('sha256').update(widget).digest('hex'),
+  '20043d4ca481dcb2a80575fb79bc2b3e77de40c77e593e0dce103719aaf7b86d','Check graph tick adapter against this widget version.');
+const top=source.split('\n').slice(9771,10072).join('\n');
+const makeAxis=widget.split('\n').slice(13749,13848).join('\n');
+assert.equal(createHash('sha256').update(source).digest('hex'),
+  '83e47be64b031a44f6e2a25023b2efa5b4b0bccec5dea7e25471e7d4507916a4',
+  'The local X4 UI helper changed. Re-check the descriptor adapter against this build before running it.');
+const widgets=source.split('\n').slice(3079,6599).join('\n');
+const prelude=`
+local ui,signal,quote,request,clicks
+local parent={name="InteractMenu",prepareActions=function() return true end,insertInteractionContent=function() end}
+local zoom=1
+local frames,descriptors,graphs,panes=0,0,0,0
+Menus={parent}
+Helper={
+  standardButtons_CloseBack={close=true,back=true},standardFrameBorderLineWidth=1,standardHalignment="left",
+  standardFont="standard",standardFontBold="bold",standardFontSize=9,standardTextOffsetx=5,standardTextOffsety=0,
+  numDropDownTexts=4,standardTextHeight=16,standardButtonHeight=25,standardEditBoxMaxTextLength=1024,standardFlowchartNodeHeight=20,
+  standardFlowchartConnectorSize=10,slidercellMinHeight=16,editboxMinHeight=23,buttonMinHeight=16,
+  frameBorder=3,scrollbarWidth=14,borderSize=2,standardContainerOffset=2,viewWidth=1920,viewHeight=1080
+}
+Color=setmetatable({},{__index=function() return {r=223,g=224,b=230,a=100,glow=0} end})
+function Helper.scaleX(n,enabled) return math.floor((enabled==false and n or n*zoom)+0.5) end
+Helper.scaleY=Helper.scaleX
+function Helper.scaleFont(font,n,enabled) return Helper.scaleY(n,enabled) end
+function Helper.getMenu(name) if name==parent.name then return parent end end
+function Helper.registerMenu(m) ui=m end
+function Helper.clearDataForRefresh() clicks={} end
+function Helper.closeMenu() end
+function Helper.addTableDescRowDataMap() end
+function Helper.tableCopy(orig,levels)
+  local out={}
+  for key,value in pairs(orig) do
+    out[key]=(levels>0 and type(value)=="table") and Helper.tableCopy(value,levels-1) or value
+  end
+  return out
+end
+function DebugError(s) error(s) end
+function TraceBack() return debug.traceback() end
+function GetCurTime() return 2500 end
+function RegisterEvent(name,fn) signal=fn end
+function AddUITriggeredEvent(name,control,payload) request=payload end
+function GetNPCBlackboard() return quote end
+function TruncateText(s) return s end
+function ReleaseDescriptor() end
+local docked,seta,opened,cleaned,graphCount=true,false,nil,false,0
+function GetPlayerActivity() return seta and "seta" or "" end
+function ReadText(a,b) return tostring(b) end
+function ConvertStringTo64Bit(x) return tonumber(x) end
+function GetComponentData(_,key) if key=="isdocked" then return docked end end
+function ConvertIntegerString(n) return string.format("%.0f",n) end
+function getElement() end
+function setAttribute() end
+function SetDiffuseColor() end
+function Helper.ffiVLA() end
+function Helper.closeMenuAndOpenNewMenu(menu,name,params)
+  assert(name==ui.name and params[1]==0 and params[2]==0)
+  opened=name
+end
+Helper.sidebarWidth=40
+Helper.standardFontOutlined="outline"
+local function no() return false end
+local function yes() return true end
+ffi={string=function(v) assert(type(v)=="string");return v end,new=function() return {} end}
+widgetSystem={};L={["."]="."};math.pow=math.pow or function(x,y) return x^y end
+C={GetTextHeight=function() return 16 end,GetTextWidth=function(s) return #s*7 end,GetMappedInputName=function(s) assert(type(s)=="string");return "" end,
+  IsGameOver=no,IsDemoVersion=no,GetPlayerOccupiedShipID=function() return 42 end,CanResearch=yes,IsStoryFeatureUnlocked=yes,AreVenturesCompatible=no}
+local function ticks(g,key)
+  local a={}
+  widgetSystem.setUpGraphAxis(g,nil,function(obj,axis)
+    for k,v in pairs(obj[key]) do axis[k]=v end
+    local caption=obj[key.."Label"]
+    axis.label={text=caption.text,color=caption.color,font={name=caption.fontname,size=caption.fontsize}}
+    return true
+  end,a)
+  assert(a.hasLabel and a.grid and #a.label.tickTexts>=2,key.." missing tick labels")
+  for i,value in ipairs(a.label.tickTexts) do
+    local actual=assert(tonumber(value))
+    local expected=a.startvalue+a.offset+(i-1)*a.granularity
+    assert(math.abs(actual-expected)<0.00001,"incorrect native tick: "..value.." vs "..expected)
+  end
+  return #a.label.tickTexts
+end
+local function descriptor(t)
+  descriptors=descriptors+1
+  assert(type(t)=="table")
+  return t
+end
+CreateFontString=descriptor;CreateButton=descriptor;CreateEditBox=descriptor
+CreateSliderCell=descriptor;CreateDropDown=descriptor
+function CreateGraph(g)
+  graphs=graphs+1
+  graphCount=graphCount+1
+  assert(graphCount==1 and ticks(g,"xAxis")+ticks(g,"yAxis")<=40)
+  local data=0
+  for _,record in ipairs(g.datarecords) do
+    assert(record.mouseovertext~="" and record.marker.size>=2)
+    data=data+#record.data
+  end
+  assert(data<=200)
+  assert(#g.datarecords>0 and g.size.height>0)
+  for _,record in ipairs(g.datarecords) do assert(#record.data>=2 and record.line.width>0) end
+  return descriptor(g)
+end
+function CreateTable(header,content,widths)
+  assert(#content>0 and #widths==12)
+  for _,w in ipairs(widths) do assert(w>0) end
+  panes=panes+1
+  return panes
+end
+`;
+const tests=`
+function widgetPrototypes.frame:display()
+  graphCount=0
+  local bounds={}
+  for j,t in ipairs(self.content) do
+    local a=t.properties
+    local height=t:getVisibleHeight()
+    assert(a.x+a.width<=self.properties.width and a.y+height<=self.properties.height,"pane outside frame")
+    for _,r in ipairs(bounds) do
+      assert(a.x+a.width<=r.x or r.x+r.w<=a.x or a.y+height<=r.y or r.y+r.h<=a.y,"overlap")
+    end
+    bounds[j]={x=a.x,y=a.y,w=a.width,h=height}
+    for _,r in ipairs(t.rows) do
+      for _,c in ipairs(r) do
+        if c.type=="button" and c.properties.active then
+          local label=c.properties.text.text
+          clicks[label]=c.handlers.onClick;clicks[j.."/"..label]=c.handlers.onClick
+        end
+      end
+    end
+    assert(widgetHelpers.table.createDescriptor(t))
+  end
+  if ui.data then assert(#self.functionCells>0,"countdown not registered") end
+  frames=frames+1
+end
+function widgetPrototypes.frame:update() end
+dofile("extension/x4m_exchange/ui/market.lua")
+Helper.createTopLevelConfig()
+local function topTest(id,lock,accelerated)
+  local host={name="Host",cleanup=function() cleaned=true end}
+  local frame=Helper.createFrameHandle(host,{layer=5,width=Helper.viewWidth,height=200,x=0,y=0})
+  docked=id=="docked";seta=accelerated;opened=nil;cleaned=false
+  local height,width=Helper.createTopLevelTab(host,id,frame,"",lock,false,true)
+  assert(height>0 and width<Helper.viewWidth)
+  local row=frame.content[1].rows[2]
+  local found=0
+  for i,c in ipairs(row) do
+    if c.properties.mouseOverText=="星海交易所" then
+      assert(c.properties.icon.icon=="pi_statistics" and row[i-1].properties.icon.icon=="tlt_map")
+      assert(c.properties.active==not lock)
+      found=found+1
+      if not lock then
+        c.handlers.onClick()
+        assert(opened==ui.name and cleaned and seta==accelerated)
+      end
+    end
+  end
+  assert(found==1,"expected a single exchange tab after Map")
+end
+topTest("docked",false,true);topTest("cockpit",false,true);topTest("",false,true)
+topTest("map",false,false);topTest("docked",true,false)
+ui.onShowMenu()
+local function receive(name)
+  quote=dofile("local/lua/"..name..".lua")
+  if ui.data then quote["$rev"]=math.max(quote["$rev"],ui.data.rev+1) end
+  signal("X4M_Snapshot",404);ui.onUpdate()
+end
+local function click(name)
+  local fn=assert(clicks[name],"missing "..name)
+  fn();ui.onUpdate()
+end
+receive("first-quote")
+receive("position")
+click("4/补仓");receive("pending-add");click("确认执行");receive("added")
+click("4/追加保证金");click("开新仓");click("合约");click("限价")
+receive("full")
+click("合约");click("100×");click("MACD")
+for _,m in ipairs({{1280,720,1},{1920,1080,1.25},{2560,1440,1.5},{3840,2160,2}}) do
+  Helper.viewWidth=m[1];Helper.viewHeight=m[2];zoom=m[3]
+  click("分时");click("K 线");click("5/公司资料");click("5/持仓 2")
+end
+click("持仓委托");click("委托 1");click("成交");click("星海新闻")
+click("银行上市");click("星海信贷");click("信用报告");click("申购与上市");click("使用说明");click("交易台")
+assert(graphs>10 and panes>100 and descriptors>800)
+print(string.format("X4 9.00 offline Helper passed: top tabs with SETA and lock, actual axis labels, %d frames, %d panes, %d widget descriptors, %d graphs. No game runtime.",frames,panes,descriptors,graphs))
+`;
+const result=spawnSync(process.execPath,[lua,'-'],{input:[prelude,widgets,top,makeAxis,tests].join('\n'),encoding:'utf8',maxBuffer:256*1024});
+if(result.error)throw result.error;
+if(result.stderr)process.stderr.write(result.stderr);
+if(result.status!==0||!result.stdout.includes('X4 9.00 offline Helper passed:'))process.exitCode=1;
+process.stdout.write(result.stdout);

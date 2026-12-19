@@ -1,0 +1,1025 @@
+// A narrow, fail-closed interpreter for this project's MD subset. It exercises the shipped
+// action trees on fixture objects. It cannot establish Egosoft's runtime types or callbacks.
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import assert from 'node:assert/strict';
+const target=new URL('../extension/x4m_exchange/md/x4m_exchange.xml',import.meta.url);
+import {createSandbox} from './md-sandbox.mjs';
+const {makeWorld,cache}=createSandbox(readFileSync(target,'utf8'),assert);
+// Rebuild a minimal world from the bundled, anonymous station groups. The aggregate
+// offer and inventory totals come from the replay. Module flags below are fixtures.
+const replay=JSON.parse(readFileSync(new URL('../evidence/desk-replay.json',import.meta.url),'utf8')).tapes;
+// Fix only the reference prices for the existing exact-cent accounting and factor
+// comparisons. Catalogue, history replay and new-game cases run unmodified prices.
+function benchmark(){
+  const w=makeWorld(null,false,111,ctx=>{ctx.Exchange.$NewsLag=0});
+  for(const s of w.book()){
+    if(s.$kind===4)continue;
+    s.$price=10000;
+    if(s.$ref)s.$ref=10000;
+    if(s.$kind===1){
+      s.$ceiling=11000;s.$bottom=9000;
+      if(s.$valuation)s.$valuation.$fair=s.$valuation.$normal=s.$valuation.$target=s.$valuation.$base=10000;
+      delete s.$sum20;delete s.$sum5;
+    }
+    for(const p of s.$tape)p.$c=10000;
+    for(const b of [...s.$bars,...(s.$periods||[]).flatMap(k=>k.$history)]){
+      b.$o=b.$l=b.$h=b.$c=10000;
+    }
+  }
+  for(const r of w.x.$Regions)r.$strength=1;
+  w.cmd('open');
+  return w;
+}
+let count=0;
+const test=(name,fn)=>{fn();count++;console.log('OK',name)};
+test('fresh listings vary once, keep true futures, IPO and internally consistent cross rates',()=>{
+  const a=makeWorld(replay[0]), b=makeWorld(replay[0],false,42),c=makeWorld(replay[0]);
+  const prices=w=>w.book().map(s=>s.$price);
+  const groups=k=>a.book().filter(s=>s.$kind===k);
+  const stocks=groups(1).filter(s=>s.$id!==10);
+  const num=new Set(stocks.map(s=>s.$price)).size;
+  assert.ok(num>stocks.length*0.9);
+  assert.deepEqual(prices(a),prices(c));
+  assert.notDeepEqual(prices(a),prices(b));
+  assert.equal(a.book()[9].$price,10000);
+  assert.ok(groups(4).every(s=>s.$price===b.book()[s.$id-1].$price));
+  assert.ok(groups(2).every(s=>s.$price>50000));
+  assert.ok(groups(3).every(s=>s.$price!==10000));
+  assert.ok(a.book().every(s=>s.$delta===0 && s.$tape.length<=1));
+  const rates=a.x.$Regions.map(r=>r.$strength);
+  for(const [i,[f,q]] of [[0,1],[2,1],[0,2]].entries()){
+    assert.equal(a.book()[14+i].$price,Math.trunc(10000*rates[f]/rates[q]));
+  }
+  const start=prices(a);
+  a.cmd('leave');a.cmd('open');a.step(31);
+  assert.deepEqual(prices(a),start);
+  console.log('Opening quotes:',stocks.length,'non-IPO shares,',num,'distinct, first nine',stocks.slice(0,9).map(s=>s.$price/100).join(', '));
+});
+test('v1.10 migration does not rebase saved shares, indices, currencies or open positions',()=>{
+  const w=benchmark(),x=w.x;
+  w.trade('long',{$qty:47,$lev:100});w.trade('bid',{$qty:50,$limit:8123});
+  const before=JSON.stringify(x.$Positions);
+  delete x.$PricedThrough;
+  w.runCue('Targets');w.step(16);
+  assert.ok(w.book().every(s=>s.$kind===4||s.$price===10000));
+  assert.equal(JSON.stringify(x.$Positions),before);
+  assert.equal(w.book()[0].$limit,8123);
+});
+function fastForward(w,minutes){
+  w.player.age+=60*minutes;
+  w.runCue('Clock');
+  assert.ok(w.x.$Cash>=0&&w.x.$Debt>=0&&Number.isSafeInteger(w.x.$Debt));
+}
+function moveMoney(w,op,amount){
+  w.request(op,{$amount:amount});assert.equal(w.x.$Pending,op);
+  w.request('confirm',{$confirmop:op,$confirmamount:amount});
+  assert.equal(w.x.$Pending,'');
+  return w.packet();
+}
+function vessel(ctx,owner,id,role='fight',size='l',value=500000000,sector){
+  const ship={trueowner:ctx.faction[owner],id,primarypurpose:role,fight:role==='fight',class:size,
+    isclass:{ship_l:size==='l',ship_m:size==='m',ship_xl:size==='xl'},sector:sector||ctx.world.sectors.find(a=>a.owner===ctx.faction[owner]),
+    value,isoperational:true,docked:false};
+  ctx.world.ships.push(ship);return ship;
+}
+test('watched capital and freighter kills, removal, completed hulls, missing denominator and trailing-hour rolloff',()=>{
+  const w=makeWorld(null,false,111,c=>{c.Exchange.$NewsLag=0;vessel(c,'argon','ship1');vessel(c,'argon','ship2','mine','m',90000000);vessel(c,'argon','ship3','trade');vessel(c,'teladi','ship4')});
+  const x=w.x,r=x.$Regions[0],[a,b,c]=w.world.ships;
+  assert.equal(x.$HullWatch.size,4);assert.equal(x.$YardWatch.size,3);assert.ok(x.$HullWatch.has(b));
+  assert.equal(r.$warCount,1);assert.equal(r.$tradeCount,2);assert.equal(r.$replacement,-1);
+  a.docked=true;a.dock={};w.step();assert.equal(r.$shipCount,0);assert.equal(r.$strengthFleet,1);assert.equal(r.$warLost,0);
+  w.runCue('HullLoss',{object:c,param2:'removed'});assert.equal(r.$tradeLost,0);
+  w.runCue('HullLoss',{object:a,param2:'hitbybullet'});w.runCue('HullLoss',{object:b,param2:'lowattentionattack'});
+  w.runCue('HullLoss',{object:b,param2:'lowattentionattack'});
+  a.isoperational=b.isoperational=false;w.step();
+  assert.equal(r.$warLost,1);assert.equal(r.$tradeLost,1);assert.equal(r.$replacement,-1);assert.equal(r.$killedValue,590000000);
+  const ship=vessel(w,'argon','ship5','fight','xl',1000000000);
+  const made=cancel=>w.runCue('Commission',{object:w.world.yards[0],param3:{buildobject:ship,isshipbuild:true,iscancelled:cancel}});
+  made(true);assert.equal(r.$deliveries,0);made(false);w.step();
+  assert.ok(x.$HullWatch.has(ship));assert.equal(r.$deliveries,1);assert.equal(r.$replacement,.59);
+  fastForward(w,58);assert.equal(r.$killedValue,0);assert.equal(r.$builtValue,1000000000);
+  w.step();assert.equal(r.$replacement,-1);assert.equal(r.$losses.length,0);
+});
+test('the same hit reaches the public at +3, only live sensors see the early note, no double pricing',()=>{
+  const near=makeWorld(),far=makeWorld(),a=near.book()[0],q=far.book()[0],ref=a.$price;
+  a.$hq.isinliveview=true;q.$hq.isinliveview=false;
+  a.$hq.hullpercentage=q.$hq.hullpercentage=25;
+  for(let i=1;i<=3;i++){
+    near.step();far.step();assert.equal(a.$price,ref);assert.equal(q.$price,ref);
+    assert.equal(a.$stress,0);assert.equal(q.$stress,0);assert.match(a.$hqline,/100\/100/);
+    assert.equal(a.$valuation.$fair,q.$valuation.$fair);
+  }
+  const early=near.x.$History.filter(z=>z.$source==='雷达直报');
+  assert.equal(early.length,1);assert.equal(early[0].$minute,1);
+  assert.ok(!far.x.$History.some(z=>z.$source==='雷达直报'));
+  near.step();far.step();
+  assert.ok(a.$price<ref);assert.equal(q.$price,a.$price);
+  assert.equal(a.$stress,2);assert.match(a.$hqline,/25\/100/);
+  const late=far.x.$History.find(z=>z.$source==='上市核验');
+  assert.equal(late.$minute,4);assert.equal(late.$asof,1);assert.equal(late.$key,early[0].$key);
+  near.step(5);assert.equal(near.x.$History.filter(z=>z.$key===late.$key).length,2);
+});
+test('a hostile capital is reported once per front. A passing neutral never counts as a blockade',()=>{
+  const w=makeWorld(null,false,111,c=>{c.faction.argon.ishostileto.teladi=true;vessel(c,'teladi','tel-1')});
+  const ship=w.world.ships[0],s=w.book()[0],p=s.$price;
+  vessel(w,'paranid','par-1','fight','l',500000,s.$hq.sector);
+  w.step();assert.equal(s.$exposure,0);
+  ship.sector=s.$hq.sector;ship.isinliveview=true;
+  w.step(3);assert.equal(s.$exposure,0);assert.equal(s.$price,p);
+  assert.equal(w.x.$History.filter(n=>n.$source==='雷达直报').length,1);
+  w.step();assert.equal(s.$exposure,3);assert.ok(s.$price<p);
+  assert.equal(w.x.$History.filter(n=>n.$source==='星区通讯').length,1);
+  ship.sector=w.world.sectors[1];w.step(4);assert.equal(s.$exposure,0);
+});
+test('navies do not lose value just for docking. Both single-sided claims precede the audited tally',()=>{
+  const w=makeWorld(null,false,111,c=>{vessel(c,'argon','ship-a');vessel(c,'teladi','ship-b')});
+  const [a,b]=w.world.ships, x=w.x,fx=w.book()[14].$price;
+  a.dock={};w.step(4);assert.equal(w.book()[14].$price,fx);a.dock=null;
+  const drop=(object,param)=>{w.runCue('HullLoss',{object,param,param2:'hitbybullet'});object.isoperational=false};
+  drop(a,b);drop(b,a);w.step();
+  assert.equal(x.$History.filter(m=>m.$source.includes('单方战报')).length,2);
+  assert.ok(x.$Regions.slice(0,2).every(r=>r.$warLost===0));
+  w.step(2);assert.equal(x.$History.filter(m=>m.$source==='战损核验').length,2);
+  assert.ok(x.$Regions.slice(0,2).every(r=>r.$warLost===1&&r.$burn>0));
+  w.step(5);assert.equal(x.$History.filter(m=>m.$source==='战损核验').length,2);
+});
+test('station inspector distinguishes physical flows, purchase offers, target stocks and habitation',()=>{
+  const w=benchmark(),x=w.x,h=w.book()[0],a=h.$hq,y=w.world.yards[0],q=w.ware.hullparts;
+  a.workforce={amount:380,capacity:600,optimal:500,bonus:.17,races:[{id:'argon',name:'Argon'}],argon:{amount:380,capacity:600}};
+  const req=(amount,unitprice)=>({ware:q,amount,unitprice});
+  y.resources.list=[q];y.cargo[q.id]={count:286,target:1250};
+  y.buyOffers=[req(500,21000),req(150,21500)];
+  a.sellOffers=[req(45,20100),req(34,21100)];
+  const delivery=(buyer,seller,n)=>w.runCue('Delivery',{param:{buyer,seller,ware:q,transferredamount:n+5,unitprice:21000},param2:{transferredamount:n,unitprice:21000}});
+  const carrier={id:'cargo-ship',trueowner:w.faction.teladi};
+  delivery(carrier,a,23);delivery(carrier,a,36);delivery(y,carrier,12);
+  w.step();
+  assert.equal(h.$sold,59);assert.equal(h.$bought,0);
+  assert.equal(h.$staff,380);assert.equal(h.$ideal,500);
+  assert.equal(x.$Regions[0].$flow,(59-12)*21000);
+  assert.equal(h.$yardInput.$stored,286);assert.equal(h.$yardInput.$target,1250);
+  assert.equal(h.$yardInput.$requested,650);assert.equal(h.$yardInput.$received,12);
+  w.cmd('scope',1);let u=w.packet().$survey;
+  assert.equal(u.$span,1);assert.equal(u.$code,a.idcode);assert.equal(u.$workers,380);
+  assert.equal(u.$crew[0].$n,380);assert.equal(u.$rows[0].$quote.$ask,79);assert.equal(u.$rows[0].$quote.$ap,20100);
+  assert.equal(u.$rows[0].$trade.$sold,59);assert.equal(w.player.entity.$X4M_Area,a.sector);
+  w.cmd('scope',2);u=w.packet().$survey;const row=u.$rows[0];
+  assert.equal(row.$trade.$bought,12);assert.equal(row.$count,286);assert.equal(row.$quote.$bid,650);assert.equal(row.$quote.$bp,21500);
+  assert.ok(!JSON.stringify(u).includes('trueowner'));
+  w.step();assert.equal(h.$sold,0);assert.equal(h.$yardInput.$received,0);
+  assert.equal(w.packet().$survey.$rows[0].$trade,null);
+  a.isknown=false;w.cmd('scope',3);w.cmd('place',200);u=w.packet().$survey;
+  assert.ok(u.$count>3&&u.$number===u.$count);assert.notEqual(u.$code,a.idcode);
+  w.cmd('scope',0);assert.equal(w.packet().$survey,undefined);assert.equal(w.player.entity.$X4M_Area,undefined);
+});
+test('queue and stock reports require evidence, suppress repetitions and allow a more severe grade',()=>{
+  const w=benchmark(),s=w.book()[0],yard=w.world.yards[0];
+  const messages=source=>w.x.$History.filter(h=>h.$source===source);
+  const queue=n=>yard.builds.queued=Array.from({length:n},()=>({isshipbuild:true,iscancelled:false}));
+  for(const a of s.$sites)a.cargo.hullparts.target=5000;
+  queue(14);w.step();assert.equal(messages('船厂采购').length,0);
+  queue(15);w.step();assert.equal(messages('船厂采购').length,1);
+  queue(0);w.step();queue(16);w.step();assert.equal(messages('船厂采购').length,1);
+  queue(25);w.step(5);assert.equal(messages('船厂采购').length,2);
+  assert.equal(messages('产业监测').length,0);
+  w.step();let stories=messages('产业监测');
+  assert.equal(stories.length,1);assert.equal(stories[0].$asof,1);
+  for(const a of s.$sites)a.cargo.hullparts.count=210;
+  w.step(3);assert.equal(messages('产业监测').length,2);
+  for(const a of s.$sites)delete a.cargo.hullparts.target;
+  w.step(25);assert.equal(s.$ratio,-1);
+  assert.equal(messages('产业监测').length,2);assert.equal(messages('船厂采购').length,2);
+});
+test('cease and reopen cycles are discounted while a real loss remains on the books',()=>{
+  const w=makeWorld(null,false,111,c=>{c.Exchange.$NewsLag=0;vessel(c,'argon','ship1')});
+  const r=w.x.$Regions[0],a=w.faction.argon,t=w.faction.teladi;
+  const conflict=hostile=>{
+    a.ishostileto.teladi=t.ishostileto.argon=hostile;
+    a.relationto.teladi=t.relationto.argon=hostile?-1:0;w.step();
+  };
+  conflict(true);const first=r.$surprise;assert.ok(first>0);
+  w.step(2);assert.equal(r.$surprise,0);conflict(false);conflict(true);
+  assert.ok(r.$surprise>=0&&r.$surprise<first*.25);
+  const object=w.world.ships[0];object.isoperational=false;
+  w.runCue('HullLoss',{object,param:{trueowner:t},param2:'hitbybullet'});w.step();
+  assert.equal(r.$warLost,1);assert.equal(r.$killedValue,500000000);
+  conflict(false);assert.equal(r.$warLost,1);
+});
+test('venue transfer keeps stable IDs, basis, price limits, order locks and physical site identity',()=>{
+  const w=benchmark(),x=w.x,h=w.book()[0],site=h.$hq;
+  const area=site.sector,owner=site.trueowner;
+  w.trade('long',{$qty:30,$lev:2});w.trade('bid',{$qty:20,$limit:7123});
+  const initial=[h.$id,h.$shares,h.$ref,h.$bottom,h.$ceiling,h.$limit,x.$Positions[0].$basis,x.$Positions[0].$ticket,x.$Frozen];
+  area.iscontested=true;area.owner=w.faction.teladi;w.step(4);
+  assert.equal(h.$venue,1);assert.equal(h.$stable,0);
+  area.iscontested=false;w.step(2);assert.equal(h.$stable,2);assert.equal(h.$venue,1);
+  w.step();assert.equal(h.$venue,2);assert.equal(h.$code,'TEL-ARG-11');
+  assert.equal(site.trueowner,owner);
+  assert.deepEqual([h.$id,h.$shares,h.$ref,h.$bottom,h.$ceiling,h.$limit,x.$Positions[0].$basis,x.$Positions[0].$ticket,x.$Frozen],initial);
+  site.trueowner=w.faction.teladi;w.runCue('Targets');w.step();
+  assert.equal(w.book().filter(q=>q.$sites?.includes(site)).length,1);
+  assert.ok(h.$sites.includes(site));assert.equal(h.$ownerName,'teladi');
+  area.owner=w.faction.xenon;w.step(4);assert.equal(h.$venue,2);
+  area.owner=owner;site.trueowner=owner;w.step(3);assert.equal(h.$venue,1);assert.equal(h.$code,'ARG-11');
+  assert.equal(x.$Positions.length,1);assert.equal(h.$limit,7123);
+  w.trade('cancel');w.trade('close',{$ticket:x.$Positions[0].$ticket});assert.equal(x.$Positions.length,0);
+});
+test('a locked direction rejects fresh orders and additions; closing an existing position still works',()=>{
+  for(const [op,dir] of [['long',1],['short',-1]]){
+    const w=benchmark(),s=w.book()[0];w.trade(op,{$qty:40,$lev:3});
+    s.$band=dir;
+    const p=w.x.$Positions[0],cash=w.x.$Cash;
+    w.trade(op,{$qty:30,$lev:5});assert.equal(w.x.$Positions.length,1);assert.match(w.x.$Message,/封板/);
+    w.trade('increase',{$qty:10,$ticket:p.$ticket});assert.equal(w.x.$Cash,cash);assert.equal(p.$qty,40);
+    w.trade('close',{$ticket:p.$ticket});assert.equal(w.x.$Positions.length,0);
+  }
+});
+test('same balance, different history: mature capital survives withdrawal, flash deposits and repeated UI refreshes do not count',()=>{
+  const old=benchmark(),fresh=benchmark(),b=old.x.$Bank;
+  assert.equal(b.$limit,5000000);
+  moveMoney(old,'deposit',300000000);
+  old.step(14);
+  for(let k=0;k<5;k++)old.cmd('open');
+  assert.equal(b.$limit,5000000);assert.equal(b.$profile.$high,10000000);
+  old.step();assert.equal(b.$profile.$high,310000000);
+  assert.equal(b.$limit,155000000);
+  moveMoney(old,'withdraw',300000000);
+  assert.equal(old.x.$Cash,fresh.x.$Cash);
+  assert.equal(b.$profile.$base,190000000);assert.equal(b.$limit,95000000);
+  assert.equal(fresh.x.$Bank.$limit,5000000);
+  for(let j=0;j<3;j++){moveMoney(fresh,'deposit',300000000);fresh.step();moveMoney(fresh,'withdraw',300000000);fresh.step()}
+  assert.equal(fresh.x.$Bank.$limit,5000000);
+  assert.equal(fresh.x.$Bank.$profile.$turnover,0);
+  const after=JSON.stringify(old.x.$CreditFile);
+  old.cmd('leave');old.cmd('open');old.runCue('SampleCredit');
+  assert.equal(JSON.stringify(old.x.$CreditFile),after);
+  old.step(16);assert.equal(b.$limit,95000000);
+  assert.equal(old.x.$CreditFile.$window.length,15);
+});
+test('100x contracts only contribute own paid principal once, never notional, extra collateral, borrowed money or short-lived churn',()=>{
+  const w=benchmark(),b=w.x.$Bank;
+  w.trade('long',{$qty:1000,$lev:100});
+  w.step(4);assert.equal(b.$profile.$turnover,0);
+  w.trade('fund',{$ticket:1,$amount:1800000});w.step();
+  assert.equal(b.$profile.$turnover,100000);assert.equal(b.$profile.$tickets,1);
+  assert.equal(b.$profile.$tradePlus,6000);
+  w.step(5);assert.equal(b.$profile.$turnover,100000);
+  w.trade('increase',{$qty:500,$ticket:1});w.step(5);
+  assert.equal(b.$profile.$turnover,150000);assert.equal(b.$profile.$tickets,1);
+  w.trade('reduce',{$qty:500,$ticket:1});w.step(5);
+  w.trade('increase',{$qty:500,$ticket:1});w.step(5);
+  assert.equal(b.$profile.$turnover,150000);
+  w.trade('close',{$ticket:1});w.step();assert.equal(Object.keys(w.x.$CreditFile.$lots).length,0);
+  w.trade('buy',{$qty:100});w.trade('close',{$ticket:2});w.step(6);assert.equal(b.$profile.$turnover,150000);
+  w.trade('loan',{$amount:1000000,$term:2});w.trade('buy',{$qty:200});w.step(7);
+  assert.equal(b.$profile.$turnover,150000);assert.equal(b.$available,0);
+});
+test('real trading history improves the personal grade without counting the same ticket twice',()=>{
+  const w=benchmark(),b=w.x.$Bank;w.step(15);
+  for(let i=1;i<=3;i++){
+    w.trade('buy',{$qty:500});w.step(5);w.trade('close',{$ticket:i});
+  }
+  assert.equal(b.$profile.$turnover,15000000);assert.equal(b.$profile.$tickets,3);
+  assert.equal(b.$grade,'AAA+');assert.ok(b.$limit>5700000);
+  const cap=b.$limit;w.x.$Fills.length=0;w.cmd('leave');w.cmd('open');
+  assert.equal(b.$limit,cap);assert.equal(b.$profile.$turnover,15000000);
+});
+test('good payments raise credit, overdue balances disqualify a loan, instant recycling and tiny debts do not earn it',()=>{
+  const w=benchmark(),b=w.x.$Bank;w.step(15);
+  w.trade('loan',{$amount:2000000,$term:2});assert.equal(b.$available,0);
+  w.step(30);w.trade('repay');
+  assert.equal(b.$profile.$repaid,2000000);assert.equal(b.$profile.$good,1);
+  assert.equal(b.$grade,'AAA+');assert.equal(b.$limit,5711200);
+  w.trade('loan',{$amount:2000000,$term:2});w.x.$Cash=0;fastForward(w,120);
+  assert.equal(b.$score,75);assert.equal(b.$available,0);assert.equal(b.$misses,1);
+  assert.ok(b.$limit<5711200);
+  w.x.$Cash=w.x.$Debt+10000000;w.step();
+  assert.equal(b.$cured,1);assert.equal(b.$profile.$good,1);
+  w.trade('loan',{$amount:2000000,$term:2});w.trade('repay');
+  assert.equal(b.$profile.$good,1);assert.equal(b.$score,75);
+  w.trade('loan',{$amount:100,$term:2});fastForward(w,30);w.trade('repay');
+  assert.equal(b.$profile.$good,1);assert.equal(b.$score,75);
+  w.trade('loan',{$amount:1000000,$term:2});fastForward(w,120);
+  assert.equal(b.$profile.$good,2);assert.equal(b.$score,79);assert.equal(b.$profile.$repaid,3000000);
+  assert.equal(w.world.transfers.length,0);
+});
+test('large history-backed loans clear the former caps and check the personal ceiling and cents on confirmation',()=>{
+  const w=benchmark(),x=w.x,b=x.$Bank;w.player.money=9000000000;
+  for(let i=0;i<6;i++)moveMoney(w,'deposit',1000000000);
+  w.step(15);assert.equal(b.$limit,3005000000);
+  const initial=x.$Cash;
+  w.trade('loan',{$term:2,$amount:b.$limit+100});assert.equal(x.$Debt,0);
+  w.request('loan',{$term:2,$amount:214748364800});assert.equal(x.$Pending,'');
+  w.request('deposit',{$amount:1000000100});assert.equal(x.$Pending,'');
+  w.trade('loan',{$term:2,$amount:3005000000});
+  assert.equal(x.$Debt,3065100000);assert.equal(x.$Cash,initial+3005000000);
+  fastForward(w,120);assert.equal(x.$Debt,0);assert.equal(x.$Cash,initial-60100000);
+  assert.equal(b.$profile.$repaid,3005000000);assert.equal(w.world.transfers.length,6);
+});
+test('skipped clocks, public issue proceeds and uncrystallised P&L cannot manufacture a credit history',()=>{
+  const w=benchmark(),x=w.x,b=x.$Bank;
+  moveMoney(w,'deposit',500000000);fastForward(w,120);
+  assert.equal(b.$profile.$observed,1);assert.equal(b.$profile.$high,0);
+  assert.equal(b.$limit,5000000);
+  moveMoney(w,'withdraw',500000000);w.step(15);
+  assert.equal(b.$profile.$high,10000000);
+  x.$Wallet.$public=30000000;x.$Cash+=30000000;w.step(15);
+  assert.equal(b.$profile.$high,10000000);
+  x.$NAV+=76000000;x.$Float=76000000;w.runCue('CreditTerms');
+  assert.equal(b.$profile.$now,10000000);
+  assert.equal(b.$limit,5000000);assert.equal(x.$CreditFile.$window.length,15);
+});
+test('loan calculator, exact-cent rounding, terms and automatic settlement without player money',()=>{
+  for(const [term,rate] of [[2,200],[4,360],[8,640],[10,750]]){
+    const w=makeWorld(),x=w.x,bank=x.$Bank,amount=1278900;
+    const fee=Math.ceil(amount*rate/10000);
+    w.trade('loan',{$amount:amount,$term:term});
+    assert.equal(bank.$bp,rate);assert.equal(bank.$interest,fee);
+    assert.equal(x.$Due,60*term);assert.equal(x.$Cash,10000000+amount);
+    assert.equal(x.$Debt,amount+fee);
+    w.trade('loan',{$amount:100,$term:2});assert.equal(x.$Debt,amount+fee);
+    fastForward(w,60*term-15);assert.ok(bank.$warned&&x.$Debt>0);
+    fastForward(w,15);assert.equal(x.$Debt,0);assert.equal(x.$Cash,10000000-fee);
+    assert.equal(bank.$settled,1);assert.equal(bank.$misses,0);
+    assert.equal(bank.$score,100);assert.equal(w.world.transfers.length,0);
+  }
+});
+test('invalid or over-limit borrowing rejected, partial early payment preserves total interest',()=>{
+  const w=makeWorld(),x=w.x;
+  for(const q of [{},{$term:2},{$amount:1000},{$amount:10,$term:2},{$amount:12345,$term:2},{$amount:1000,$term:'2'},{$amount:1e9+1,$term:2},{$amount:10,$term:9}]){
+    w.request('loan',q);assert.equal(x.$Pending,'');assert.equal(x.$Debt,0);
+  }
+  w.trade('loan',{$amount:5000100,$term:4});assert.equal(x.$Debt,0);
+  w.trade('loan',{$amount:5000000,$term:2});
+  x.$Cash=174201;w.trade('repay');assert.equal(x.$Cash,0);assert.equal(x.$Debt,5100000-174201);
+  assert.equal(x.$Bank.$score,100);assert.equal(x.$Bank.$misses,0);
+  x.$Cash=x.$Debt;w.trade('repay');assert.equal(x.$Debt,0);assert.equal(x.$Bank.$settled,1);
+});
+test('short automatic debit, retries, non-compounding fee, downgrade, credit and IPO recovery',()=>{
+  const w=makeWorld(),x=w.x,b=x.$Bank,wallet=w.player.money;
+  w.trade('loan',{$amount:2000000,$term:2});
+  x.$Cash=40000;fastForward(w,120);
+  assert.equal(x.$Cash,0);assert.equal(x.$Debt,2020000);assert.equal(b.$score,75);
+  assert.equal(b.$grade,'AA');assert.equal(b.$extra,75);assert.equal(b.$misses,1);
+  assert.equal(b.$fees,20000);assert.equal(b.$lateDue,20000);assert.equal(b.$failures,1);
+  assert.equal(w.packet().$wallet.$available,0);
+  w.trade('buy',{$qty:1});assert.equal(x.$Positions.length,0);
+  fastForward(w,59);assert.equal(b.$failures,2);assert.equal(b.$fees,20000);assert.equal(b.$score,75);
+  fastForward(w,1);assert.equal(b.$fees,30000);assert.equal(b.$score,73);
+  assert.equal(x.$Debt,2030000);assert.equal(b.$grade,'A');assert.equal(b.$misses,1);
+  x.$Cash=17000;w.step();assert.equal(b.$lateDue,13000);assert.equal(x.$Debt,2013000);
+  x.$Cash=x.$Debt+10000000;w.step();assert.equal(x.$Debt,0);assert.equal(b.$cured,1);
+  assert.equal(b.$limit,2500000);assert.equal(x.$Cash,10000000);
+  x.$Streak=100;w.trade('issue');assert.equal(x.$Apply,-1);
+  w.trade('loan',{$amount:2600000,$term:2});assert.equal(x.$Debt,0);
+  w.trade('loan',{$amount:1000000,$term:2});assert.equal(x.$Debt,1040000);
+  w.trade('repay');fastForward(w,59);assert.equal(b.$score,73);
+  fastForward(w,1);assert.equal(b.$score,75);assert.equal(b.$grade,'AA');
+  fastForward(w,8*60);assert.equal(b.$score,91);assert.equal(b.$grade,'AAA');
+  x.$Streak=100;w.trade('issue');assert.ok(x.$Apply>=0);
+  fastForward(w,10*60);assert.equal(b.$score,100);assert.equal(b.$recoverAt,-1);
+  assert.equal(w.player.money,wallet);assert.equal(w.world.transfers.length,0);
+});
+test('frozen funds count as a failed debit, long arrears cap, history and deposit recovery',()=>{
+  const w=benchmark(),x=w.x,b=x.$Bank;
+  w.trade('loan',{$amount:2000000,$term:2});
+  w.trade('bid',{$qty:1200,$limit:9900});assert.ok(x.$Cash<x.$Debt&&x.$Frozen>x.$Debt);
+  fastForward(w,120);const due=x.$Debt-b.$lateDue;
+  assert.ok(b.$misses===1&&x.$Cash===0&&b.$fees>0);
+  fastForward(w,100*60);
+  assert.equal(b.$score,0);assert.equal(b.$grade,'C');assert.equal(b.$limit,0);
+  assert.equal(b.$fees,Math.ceil(due/5));assert.equal(x.$Debt,due+b.$fees);
+  assert.equal(w.world.transfers.length,0);
+  const required=x.$Debt;
+  moveMoney(w,'deposit',required);
+  assert.equal(x.$Cash,required);assert.equal(x.$Debt,required);
+  w.step();assert.equal(x.$Cash,0);assert.equal(x.$Debt,0);assert.equal(b.$misses,1);
+  assert.deepEqual(w.world.transfers,[-required]);
+  w.trade('cancel');fastForward(w,50*60);assert.equal(b.$score,100);
+});
+test('legacy debt retains its due date and amount without charging retroactive fees',()=>{
+  const w=makeWorld(),x=w.x;delete x.$Bank;delete x.$Wallet;
+  x.$Debt=44444;x.$Due=73;x.$Cash=0;
+  w.cmd('open');assert.ok(x.$Bank.$legacy);assert.equal(x.$Debt,44444);assert.equal(x.$Due,73);
+  fastForward(w,1000);assert.equal(x.$Bank.$fees,445);assert.equal(x.$Bank.$misses,1);
+  w.cmd('open');w.cmd('open');assert.equal(x.$Bank.$fees,445);
+});
+test('wallet boundary: start-up grant locked, screenshot earnings, deposits and exact balances',()=>{
+  const w=makeWorld(),x=w.x,b=w.player.money;
+  assert.equal(w.packet().$wallet.$available,0);
+  moveMoney(w,'withdraw',100);assert.equal(w.world.transfers.length,0);
+  x.$Cash=13779897;w.cmd('open');assert.equal(w.packet().$wallet.$available,3779897);
+  moveMoney(w,'withdraw',3779897);assert.equal(w.player.money,b+3779897);
+  assert.equal(x.$Cash,10000000);assert.equal(w.packet().$wallet.$available,0);
+  moveMoney(w,'deposit',7654321);assert.equal(x.$Cash,17654321);
+  assert.equal(w.packet().$wallet.$available,7654321);
+  moveMoney(w,'withdraw',7654321);assert.equal(w.player.money,b+3779897);
+  assert.equal(x.$Wallet.$history.length,3);
+  x.$Cash=7000000;w.cmd('open');moveMoney(w,'deposit',100000);
+  assert.equal(w.packet().$wallet.$available,100000);
+  moveMoney(w,'withdraw',100000);assert.equal(x.$Cash,7000000);
+});
+test('wallet boundary: no paper gains, frozen cash, loan proceeds or newly raised capital',()=>{
+  const w=benchmark(),x=w.x;
+  w.trade('long',{$lev:10,$qty:200});w.book()[0].$price=12000;w.cmd('open');
+  assert.equal(x.$Float,400000);assert.equal(w.packet().$wallet.$available,0);
+  w.trade('close',{$ticket:1});assert.equal(w.packet().$wallet.$available,395600);
+  w.trade('loan',{$amount:1200000,$term:2});assert.equal(w.packet().$wallet.$available,371600);
+  w.trade('repay');moveMoney(w,'withdraw',371600);
+  w.step(59);w.trade('issue');w.step();
+  assert.ok(x.$Wallet.$public>0);assert.equal(x.$Founder,80);assert.equal(w.packet().$wallet.$available,0);
+  moveMoney(w,'deposit',120079);assert.equal(w.packet().$wallet.$available,120079);
+  const frozen=benchmark();moveMoney(frozen,'deposit',10000000);
+  frozen.trade('bid',{$qty:2018,$limit:9900});
+  assert.ok(frozen.x.$Frozen>10000000);assert.equal(frozen.packet().$wallet.$available,frozen.x.$Cash);
+});
+test('withdrawal confirmation is purpose-bound, revision-bound, single-use and settles actual native amount',()=>{
+  const w=makeWorld(),x=w.x;const b=w.player.money;
+  for(const p of [{},{$amount:0},{$amount:1.1},{$amount:-1},{$amount:1000000001},{$amount:'200'}]){
+    w.request('deposit',p);assert.equal(x.$Pending,'');
+  }
+  const request={$amount:100000},confirm={$confirmop:'deposit',$confirmamount:100000};
+  w.request('deposit',request);w.request('confirm');
+  w.request('deposit',request);w.request('confirm',{...confirm,$confirmop:'withdraw'});
+  w.request('deposit',request);w.request('confirm',{...confirm,$confirmamount:99999});
+  w.request('deposit',request);w.step();w.request('confirm',confirm);
+  w.request('deposit',request);w.cmd('leave');w.cmd('open');w.request('confirm',confirm);
+  w.request('deposit',request);w.player.money=4400;w.request('confirm',confirm);
+  assert.equal(w.world.transfers.length,0);assert.equal(x.$Cash,10000000);
+  w.player.money=b;w.world.transferCap=2500;
+  moveMoney(w,'deposit',100000);w.request('confirm',confirm);assert.deepEqual(w.world.transfers,[-2500]);
+  assert.equal(x.$Cash,10002500);assert.equal(w.player.money,b-2500);
+  w.world.transferCap=500;moveMoney(w,'withdraw',2500);assert.equal(x.$Cash,10002000);
+  assert.equal(w.player.money,b-2000);
+  w.world.transferCap=0;moveMoney(w,'withdraw',2000);assert.equal(x.$Cash,10002000);
+  assert.equal(w.player.money,b-2000);
+});
+test('startup, packet, exact fee roundtrip, stale requests, close and re-open',()=>{
+  const {x,packet,book,cmd,execute,step,runCue}=benchmark();
+  assert.equal(book().length,24);
+  assert.equal(packet().$items.length,24);
+  assert.equal(x.$Cash,10000000);
+  execute('buy');assert.equal(x.$Cash,9899900);assert.equal(book()[0].$qty,10);
+  const rev=x.$Revision;cmd('buy');cmd('confirm',0,rev);assert.equal(book()[0].$qty,10);
+  cmd('buy');step();cmd('confirm');assert.equal(book()[0].$qty,10);
+  execute('sell');assert.equal(x.$Cash,9999800);
+  cmd('colors');assert.equal(packet().$red,false);
+  cmd('qty',-4);assert.equal(x.$Qty,10);
+  cmd('leave');assert.equal(packet(),undefined);step(2);
+  const minute=x.$Minute;runCue('Clock');assert.equal(x.$Minute,minute);
+  cmd('open');assert.equal(packet().$minute,3);assert.equal(packet().$items[0].$bars.length,2);
+});
+test('same Xenon shock and order for a safe supplier, a hit, a ruined HQ and a front-line group',()=>{
+  const safe=benchmark(),hit=benchmark(),hurt=benchmark(),front=benchmark();
+  const cases=[safe,hit,hurt,front];
+  for(const w of cases){
+    w.world.sectors[4].owner=w.faction.xenon;
+    w.world.yards[0].builds.inprogress=[{isshipbuild:true,iscancelled:false,faction:w.faction.argon}];
+  }
+  hit.book()[0].$hq.hullpercentage=67;
+  hurt.book()[0].$hq.hullpercentage=24;
+  front.world.sectors[0].iscontested=true;
+  for(const w of cases)w.step();
+  // At equal news, thinner front-line depth absorbs less of the initial gap.
+  const depths=cases.map(w=>w.book()[0].$valuation.$depth);
+  assert.ok(depths[0]>depths[2]&&depths[0]>depths[3]);
+  for(const w of cases){
+    const v=w.book()[0].$valuation;
+    const cushion=Math.min(.145,.045+v.$depth*.0000045);
+    assert.ok(Math.abs(v.$maker+Math.min(60,Math.max(-60,cushion*(v.$target-10000))))<.00001);
+  }
+  assert.deepEqual(cases.map(w=>w.book()[0].$price),[10130,9991,9838,9708]);
+  assert.equal(safe.x.$Xpower,104);
+  assert.ok(safe.book()[0].$price>safe.book()[2].$price);
+  assert.ok(hurt.book()[0].$price<10000);
+  assert.ok(front.book()[0].$price<safe.book()[0].$price);
+  assert.ok(hurt.x.$History.some(v=>v.$category===3));
+  const equity=safe.book()[0], premium=equity.$valuation.$premium;
+  safe.step();assert.equal(equity.$valuation.$pulse,0);
+  assert.ok(equity.$valuation.$premium<premium);
+});
+test('mood, queued orders, cancelled work, refits and resupply alone never increase a ship supplier quote',()=>{
+  const w=benchmark(),r=w.world.yards[0],h=w.book()[0];
+  const job={isshipbuild:true,iscancelled:false,faction:w.faction.player};
+  w.faction.argon.mood.aggression='veryhigh';
+  r.builds.queued.push(job);r.builds.inprogress.push({...job,iscancelled:true},{isshipbuild:false,iscancelled:false});
+  w.step();assert.equal(h.$price,10000);
+  const view=w.packet();assert.match(view.$regions[0].$report,/进攻倾向极高.*排队 1/);
+  assert.match(view.$items[0].$hint,/舰体/);
+  r.builds.queued=[];r.builds.inprogress.push(job);w.step();
+  assert.match(w.packet().$regions[0].$report,/造舰 1（玩家 1）.*排队 0/);
+  assert.equal(h.$price,10128);
+  const npc=benchmark();npc.world.yards[0].builds.inprogress.push({...job,faction:npc.faction.argon});npc.step();
+  assert.equal(h.$price,npc.book()[0].$price);
+  w.step(12);assert.ok(h.$price<10128&&h.$price>=10000);assert.equal(h.$valuation.$pulse,0);
+});
+test('expansion exposure and port disruptions have distinct effects on different industries',()=>{
+  const w=benchmark(),h=w.book()[0],m=w.book()[2];
+  w.world.yards[0].buildstorage={builds:{inprogress:[{isexpansion:true,iscancelled:false},{isexpansion:true,iscancelled:true}]}};
+  w.step(14);assert.equal(h.$price,10000);w.step();
+  assert.equal(w.x.$Regions[0].$projects,1);
+  assert.ok(h.$price>m.$price&&m.$price>10000);
+  const expansion=h.$price;w.step(15);assert.ok(h.$price<expansion);const a=h.$price,b=m.$price;
+  w.x.$Regions[0].$ports[0].sector.iscontested=true;w.step();
+  assert.ok(h.$price<a&&m.$price<b);assert.match(w.packet().$regions[0].$report,/风险商站 1\/1/);
+  const closed=h.$price;w.step();assert.equal(h.$valuation.$pulse,0);
+  w.x.$Regions[0].$ports[0].sector.iscontested=false;w.step();assert.ok(h.$price>closed);
+});
+test('refresh preserves genuine moves and does not hide destruction on the refresh minute',()=>{
+  const w=benchmark(),s=w.book()[0];
+  w.step(14);w.world.sites.reverse();
+  s.$sites[0].cargo.hullparts.count=300;
+  w.step();assert.ok(s.$price>10000);assert.equal(s.$rumour,20);
+  const u=benchmark(),h=u.book()[0];
+  u.step(14);
+  const old=h.$hq;
+  u.world.sites.push({...old,idcode:'ARG-NEW',cargo:{hullparts:{count:20}}});
+  old.isoperational=false;u.step();
+  assert.equal(h.$stress,3);assert.ok(h.$price<10000);
+  const hurt=h.$price;u.step(15);
+  assert.notEqual(h.$hq,old);assert.equal(h.$stress,0);assert.equal(h.$drivers.$hq,0);assert.ok(h.$price>=hurt&&h.$price<10000);
+});
+test('changing the identity of one of three sellers does not create a fake return or confirm a rumour',()=>{
+  const w=benchmark(),s=w.book()[0],off=s.$sites[2];
+  w.step(12);s.$sites[0].cargo.hullparts.count=300;w.step();
+  assert.equal(s.$rumour,18);
+  const prior=s.$price;w.step();
+  off.isoperational=false;
+  w.world.sites.push({...off,isoperational:true,idcode:'NEW',cargo:{hullparts:{count:2}}});
+  w.step(4);assert.equal(s.$lastN,3);assert.equal(s.$valuation.$pulse,0);assert.ok(s.$price<=prior);
+  assert.ok(w.x.$History.some(z=>z.$category===5&&z.$text.includes('未获证实')));
+});
+test('same-product player entry and input prices move different channels',()=>{
+  const w=benchmark(),h=w.book()[0],p=w.x.$PlayerSites;
+  for(const site of p)site.productions[0].isproducing=false;
+  w.step();assert.ok(h.$price>10000);
+  const prior=h.$price;
+  for(const site of p)site.productions[0].isproducing=true;
+  w.step();assert.ok(h.$price<prior);
+  for(const site of h.$sites)site.buyprice.energycells=2160;
+  const then=h.$price;w.step();assert.ok(h.$price<then);
+  const before=w.book()[14].$price;
+  w.faction.argon.relationto.teladi=-.3;w.step();
+  assert.ok(w.book()[14].$price<before);
+});
+test('verified and unverified news resolve without duplicate impulses',()=>{
+  const w=benchmark(),h=w.book()[0];
+  h.$sites[0].cargo.hullparts.count=300;w.step();
+  assert.equal(w.x.$History.filter(n=>n.$category===2).length,1);
+  const px=h.$price;w.step(5);
+  assert.equal(w.x.$History.filter(n=>n.$category===5).length,1);assert.ok(h.$price<px&&h.$price>=10000);assert.equal(h.$valuation.$pulse,0);
+});
+test('three independent exchange hours, foreign exchange while closed',()=>{
+  const w=benchmark();w.step(5);
+  assert.deepEqual(w.x.$Regions.slice(0,3).map(r=>r.$open),[true,false,true]);
+  w.cmd('select',4);w.execute('buy');assert.equal(w.book()[3].$qty,0);
+  w.cmd('select',15);w.execute('buy');assert.equal(w.book()[14].$qty,10);
+  w.step(20);assert.deepEqual(w.x.$Regions.slice(0,3).map(r=>r.$open),[true,true,false]);
+  w.step(20);assert.deepEqual(w.x.$Regions.slice(0,3).map(r=>r.$open),[false,true,true]);
+});
+test('price-triggered buys check balances on execution and stop loss closes only the contract',()=>{
+  const w=benchmark(),h=w.book()[0];w.execute('bid');assert.equal(h.$limit,9900);
+  h.$sites[0].cargo.hullparts.count=800;w.step();assert.equal(h.$qty,10);assert.equal(h.$order,0);
+  w.cmd('lev',5);w.execute('long');w.execute('guard');assert.equal(h.$lots,10);
+  h.$sites[0].cargo.hullparts.count=1100;w.step();h.$sites[0].cargo.hullparts.count=1500;w.step();
+  assert.equal(h.$lots,0);assert.equal(h.$qty,10);
+  assert.ok(w.x.$History.some(e=>e.$text.includes('触发止损')));
+});
+test('margin, top-up, forced liquidation and duplicate close',()=>{
+  const w=benchmark(),h=w.book()[0];w.cmd('lev',20);w.execute('short');
+  h.$sites[0].cargo.hullparts.count=300;w.step();
+  h.$sites[0].cargo.hullparts.count=100;w.step();
+  assert.equal(h.$lots,0);assert.ok(w.x.$History.some(n=>n.$text.includes('保证金强平')));
+  const after=w.x.$Cash;w.execute('close');assert.equal(after,w.x.$Cash);
+  w.execute('long');const old=h.$floor;w.execute('add');assert.equal(h.$floor,old);assert.equal(w.x.$Cash+h.$margin+Math.ceil(10*h.$price/1000),after);
+});
+test('loan, OTC maturity, spot blocked on futures, IPO and rolling chart bound',()=>{
+  const w=benchmark();w.execute('loan20');w.execute('subscribe');assert.equal(w.x.$Reserved,100000);
+  w.cmd('select',18);w.execute('buy');assert.equal(w.book()[17].$qty,0);
+  w.execute('short');const f=w.book()[17];assert.equal(f.$entry,20000);
+  w.step(60);assert.equal(w.book()[9].$qty,10);assert.equal(w.x.$Reserved,0);
+  w.step(60);assert.equal(f.$lots,0);assert.equal(f.$expiry,240);assert.equal(f.$bars.length,32);
+  assert.equal(w.x.$Debt,0);assert.equal(w.x.$Cash,9859600);
+  assert.ok(w.x.$History.some(n=>n.$text.includes('期货到期')));
+});
+test('founder issue requires player industry and preserves personal equity',()=>{
+  const w=benchmark();w.execute('issue');assert.equal(w.x.$Apply,-1);
+  w.step(59);w.execute('issue');assert.equal(w.x.$Apply,60);w.step();
+  assert.equal(w.x.$Founder,80);assert.equal(w.x.$NAV,12500000);assert.equal(w.x.$Personal,10000000);
+  w.execute('issue');assert.equal(w.x.$Apply,-1);
+});
+test('missing plants halt first, then delist and liquidate, recover only after reselection',()=>{
+  const w=benchmark(),h=w.book()[0];w.execute('buy');w.execute('short');w.execute('bid');
+  const lost=[...h.$sites];for(const site of lost)site.isoperational=false;w.step();
+  assert.equal(h.$active,false);assert.equal(h.$qty,10);assert.equal(h.$retired,false);
+  w.step(59);assert.equal(h.$retired,false);w.step();assert.equal(h.$retired,true);
+  assert.deepEqual([h.$lots,h.$qty,h.$order],[0,0,0]);
+  assert.equal(w.x.$Cash,9999600);
+  for(const site of lost)site.isoperational=true;w.step(14);assert.equal(h.$retired,true);
+  w.step(2);assert.equal(h.$retired,false);assert.equal(h.$active,true);
+});
+test('no credit when stock, margin, loan or permissions are invalid',()=>{
+  const w=benchmark(),h=w.book()[0];w.cmd('qty',1000);w.execute('buy');assert.equal(h.$qty,0);
+  w.execute('sell');w.execute('close');assert.equal(w.x.$Cash,10000000);
+  w.execute('loan50');w.execute('loan20');assert.equal(w.x.$Cash,15000000);
+  w.execute('repay');assert.equal(w.x.$Cash,9900000);
+  w.cmd('select',10);w.execute('long');assert.equal(w.book()[9].$lots,0);
+});
+// For pure accounting and candle tests, pin V and P to the same specified
+// observation. The production pricing action still runs. No such adjustment
+// is used for observed tapes or for shock, risk and convergence tests.
+function externalPrint(s,price){
+  s.$price=price;
+  if(s.$valuation)Object.assign(s.$valuation,{$base:price,$fair:price,$normal:price,$premium:0});
+  s.$ma20=0;
+}
+test('price conditions choose side independently for spot buy, FIFO sell, long breakout and short breakdown',()=>{
+  const w=benchmark(),s=w.book()[0],x=w.x;
+  const print=px=>{externalPrint(s,px);w.step()};
+  w.trade('bid',{$trigger:1,$limit:10100,$qty:10});
+  assert.equal(s.$order,1);assert.equal(s.$trigger,1);assert.equal(s.$locked,101101);
+  assert.equal(w.packet().$items[0].$trigger,1);
+  print(10099);assert.equal(x.$Positions.length,0);
+  print(10130);assert.equal(x.$Positions.length,1);assert.equal(s.$qty,10);assert.equal(s.$locked,0);
+  assert.equal(x.$Positions[0].$basis,101300);assert.equal(s.$order,0);
+  w.trade('ask',{$trigger:-1,$limit:9950,$qty:6});
+  assert.equal(s.$order,-1);print(10000);assert.equal(s.$qty,10);
+  print(9950);assert.equal(s.$qty,4);assert.equal(x.$Positions.length,1);
+  w.trade('limitlong',{$trigger:1,$limit:10000,$qty:40,$lev:20,$autocap:123400});
+  print(9999);assert.equal(s.$order,2);
+  print(10001);const p=x.$Positions[1];
+  assert.equal(p.$autoCap,123400);assert.equal(p.$lev,20);assert.equal(p.$side,1);
+  w.trade('limitshort',{$trigger:-1,$limit:9990,$qty:9,$lev:7,$autocap:25000});
+  print(10001);assert.equal(s.$order,-2);
+  print(9980);const q=x.$Positions[2];
+  assert.equal(q.$side,-1);assert.equal(q.$lev,7);assert.equal(q.$qty,9);
+  assert.equal(q.$autoCap,25000);assert.equal(q.$entry,9980);
+  assert.equal(s.$trigger,0);assert.equal(s.$ordercap,0);assert.equal(s.$locked,0);
+  print(9980);assert.equal(x.$Positions.length,3);assert.equal(x.$Orders,0);
+});
+test('a conditional order never fills at placement and waits through closure and a locked direction; cancellation returns the full reserve',()=>{
+  const w=benchmark(),x=w.x,s=w.book()[0],before=x.$Cash;
+  w.trade('limitlong',{$trigger:1,$qty:20,$lev:12,$limit:9500,$autocap:50000});
+  assert.equal(x.$Positions.length,0);assert.ok(x.$Cash<before);
+  w.trade('cancel');assert.equal(x.$Cash,before);assert.equal(s.$trigger,0);assert.equal(s.$ordercap,0);
+  w.trade('limitlong',{$trigger:1,$qty:20,$lev:12,$limit:9500});
+  x.$Regions[0].$halt=3;w.step(2);assert.equal(x.$Positions.length,0);
+  externalPrint(s,11000);w.step();assert.equal(s.$band,1);assert.equal(s.$order,2);
+  externalPrint(s,10999);w.step();assert.equal(s.$order,0);assert.equal(x.$Positions.length,1);
+  assert.equal(x.$Positions[0].$autoCap,0);
+});
+test('automatic collateral is isolated, restores initial margin, respects the cumulative cap through edits, manual funding and partial exits',()=>{
+  const w=benchmark(),x=w.x,s=w.book()[0];
+  w.trade('long',{$qty:100,$lev:100,$autocap:8000});
+  w.trade('short',{$qty:50,$lev:100});
+  const [p,other]=x.$Positions,initial=x.$Cash;
+  const print=px=>{externalPrint(s,px);w.step()};
+  print(9951);assert.equal(p.$autoUsed,0);
+  print(9950);assert.equal(p.$autoUsed,5000);assert.equal(p.$extra,5000);
+  assert.equal(x.$Cash,initial-5000);assert.equal(p.$margin+p.$pnl,10000);assert.equal(other.$extra,0);
+  print(9950);assert.equal(x.$Cash,initial-5000);
+  w.trade('stopfund',{$ticket:1});assert.equal(p.$autoCap,0);
+  w.trade('autofund',{$ticket:1,$autocap:2000});assert.equal(p.$autoCap,0);
+  w.trade('autofund',{$ticket:1,$autocap:8000});assert.equal(p.$autoCap,8000);
+  w.trade('fund',{$ticket:1,$amount:2000});assert.equal(p.$autoUsed,5000);assert.equal(p.$extra,7000);
+  print(9880);assert.equal(p.$extra,10000);assert.equal(p.$autoUsed,8000);
+  w.trade('reduce',{$ticket:1,$qty:50});assert.equal(p.$extra,5000);
+  assert.equal(p.$autoUsed,8000);assert.equal(p.$autoCap,8000);
+  print(9825);assert.equal(x.$Positions.length,1);assert.equal(x.$Positions[0],other);
+  assert.equal(x.$Fills.filter(f=>f.$op==='autofund').length,2);
+  assert.equal(w.world.transfers.length,0);
+});
+test('a futile rescue, a triggered exit, guarded stop, reserved debt and a quote gap never waste collateral',()=>{
+  for(const mode of ['gap','debt','stop','exit','halt']){
+    const w=benchmark(),x=w.x,s=w.book()[0];
+    w.trade('long',{$qty:100,$lev:mode==='stop'?10:100,$autocap:mode==='gap'?1000:70000});
+    const p=x.$Positions[0],t={$ticket:p.$ticket};
+    if(mode==='exit')w.trade('atexit',{...t,$trigger:-1,$limit:9940});
+    if(mode==='stop')w.trade('guard',t);
+    if(mode==='debt'){x.$Cash=15000;x.$Debt=14000;x.$Due=87}
+    if(mode==='halt')x.$Regions[0].$halt=5;
+    const initial=x.$Cash;
+    externalPrint(s,({gap:9880,debt:9910,stop:9450,exit:9940,halt:9940})[mode]);w.step();
+    assert.equal(p.$autoUsed,0);assert.equal(p.$extra,0);assert.equal(w.world.transfers.length,0);
+    assert.equal(x.$Positions.length,mode==='halt'?1:0);
+    if(mode==='halt')assert.equal(x.$Cash,initial);
+    else assert.match(x.$Fills.at(-1).$text,mode==='stop'?/止损/:mode==='exit'?/到价平仓/:/保证金强平/);
+  }
+});
+test('contract exit thresholds are ticket-specific; editing and cancelling a level cannot arm another leg',()=>{
+  const w=benchmark(),s=w.book()[0],x=w.x;
+  w.trade('short',{$qty:8,$lev:5});w.trade('long',{$qty:8,$lev:5});
+  w.trade('atexit',{$ticket:1,$trigger:-1,$limit:9990});
+  w.trade('atexit',{$ticket:2,$trigger:1,$limit:10100});w.trade('noexit',{$ticket:1});
+  externalPrint(s,9950);w.step();assert.equal(x.$Positions.length,2);
+  externalPrint(s,10100);w.step();assert.equal(x.$Positions.length,1);
+  assert.equal(x.$Positions[0].$ticket,1);
+  w.trade('autofund',{$ticket:2,$autocap:4000});assert.equal(x.$Positions[0].$autoCap,0);
+  w.trade('atexit',{$ticket:1,$trigger:1,$limit:10000});assert.equal(x.$Positions.length,1);
+  w.step();assert.equal(x.$Positions.length,0);
+});
+test('invalid automation parameters, stale reviews, IPO shares and spot tickets cannot enable automated spending',()=>{
+  const w=benchmark(),x=w.x;
+  for(const [cmd,values] of [['autofund',{}],['autofund',{$ticket:1,$autocap:0}],['short',{$autocap:1000000001}],['buy',{$autocap:500}],
+     ['long',{$autocap:-1}],['long',{$autocap:'900'}],['atexit',{$ticket:1,$trigger:1}],['atexit',{$ticket:1,$limit:4000}],
+     ['ask',{$trigger:2,$limit:4500}],['ask',{$trigger:-1,$limit:0}],['short',{$trigger:1,$limit:1}]]){
+    w.request(cmd,values);assert.equal(x.$Pending,'',cmd);
+  }
+  w.trade('buy',{$qty:10});const p=x.$Positions[0];
+  w.trade('autofund',{$ticket:1,$autocap:10000});assert.equal(p.$autoCap,0);
+  w.trade('long',{$qty:10,$lev:30});const q=x.$Positions[1];
+  w.request('autofund',{$ticket:2,$autocap:10000});w.step();w.request('confirm');
+  assert.equal(q.$autoCap,0);assert.equal(w.world.transfers.length,0);
+});
+function picture(){
+  const w=benchmark();w.cmd('select',5);
+  const s=w.book()[4];externalPrint(s,10745);w.step();
+  w.trade('long',{$qty:1000,$lev:100});
+  externalPrint(s,10789);w.step();s.$delta=44;
+  w.runCue('Snapshot');
+  return w;
+}
+test('TEL-07, 100x, 107.45 to 107.89, addition, collateral, partial release and final cash',()=>{
+  const w=picture(),x=w.x,p=x.$Positions[0],$ticket=p.$ticket;
+  assert.equal(w.book()[4].$code,'TEL-07');assert.equal(w.packet().$float,44000);
+  assert.equal(p.$pnl,44000);assert.equal(p.$margin,107450);assert.equal(p.$liq,10664);
+  assert.equal((p.$pnl/p.$margin*100).toFixed(2),'40.95');
+  w.trade('increase',{$ticket,$qty:1000,$lev:2});
+  assert.equal(x.$Positions.length,1);assert.equal(p.$entry,10767);assert.equal(p.$qty,2000);
+  assert.equal(p.$lev,100);assert.equal(p.$margin,215340);assert.equal(p.$pnl,44000);
+  const nav=x.$NAV,liq=p.$liq;
+  w.trade('fund',{$ticket,$amount:100000});
+  assert.equal(x.$NAV,nav);assert.equal(p.$margin,315340);assert.equal(p.$liq,liq-50);
+  assert.equal(p.$qty,2000);assert.equal(p.$entry,10767);
+  w.trade('reduce',{$ticket,$qty:500});
+  assert.equal(p.$qty,1500);assert.equal(p.$extra,75000);assert.equal(p.$pnl,33000);
+  w.trade('close',{$ticket});
+  assert.equal(x.$Positions.length,0);assert.equal(x.$Invested,0);
+  assert.equal(x.$Cash,10000000+44000-10745-10789-Math.ceil(10789*500/1000)-Math.ceil(10789*1500/1000));
+});
+test('independent spot / long / short tickets, guard isolation and 100x auto-close',()=>{
+  const w=benchmark(),x=w.x,s=w.book()[0];
+  w.trade('long',{$qty:13,$lev:100});w.trade('short',{$qty:7,$lev:27});w.trade('buy',{$qty:11});
+  w.trade('long',{$qty:3,$lev:100});
+  const [a,b,c,d]=x.$Positions;
+  w.trade('guard',{$ticket:b.$ticket});assert.equal(a.$guard,0);assert.equal(b.$guard,1);
+  w.trade('increase',{$ticket:b.$ticket,$qty:22});assert.equal(b.$qty,29);assert.equal(b.$side,-1);
+  w.trade('increase',{$ticket:c.$ticket,$qty:6});assert.equal(c.$qty,17);assert.equal(s.$qty,17);
+  externalPrint(s,a.$liq);w.step();
+  assert.deepEqual(x.$Positions.map(p=>p.$ticket),[b.$ticket,c.$ticket]);
+  assert.equal(x.$Fills.filter(f=>f.$text.includes('保证金强平')).length,2);
+  const cash=x.$Cash;
+  w.trade('increase',{$ticket:d.$ticket});assert.equal(x.$Cash,cash);
+  w.cmd('select',2);w.trade('close',{$ticket:b.$ticket});assert.equal(x.$Cash,cash);
+});
+test('cash, quantity and fractional entry basis conserve cents across staggered cuts',()=>{
+  for(const side of ['buy','long','short']){
+    const w=benchmark(),s=w.book()[0],x=w.x;
+    let fees=0,basis=0,realized=0,qty=0;
+    for(const [units,price] of [[19,8937],[11,9654],[43,9214],[36,9579]]){
+      s.$price=price;
+      w.trade(qty?'increase':side,{$qty:units,$ticket:qty?1:0,$lev:5});
+      fees+=Math.ceil(units*price/1000);basis+=units*price;qty+=units;
+      assert.equal(x.$Positions[0].$basis,basis);
+    }
+    if(side!=='buy')w.trade('fund',{$amount:50889,$ticket:1});
+    for(const [cut,price] of [[7,9512],[29,9714],[17,9950],[55,9290],[1,9413]]){
+      s.$price=price;w.trade('reduce',{$ticket:1,$qty:cut});
+      realized+=cut*price;fees+=Math.ceil(cut*price/1000);
+    }
+    assert.equal(x.$Positions.length,0);assert.equal(x.$Cash,10000000+(side==='short'?-1:1)*(realized-basis)-fees);
+  }
+});
+test('parked stock and leveraged limits reserve funds, fill once and release on cancel',()=>{
+  const w=benchmark(),s=w.book()[0],x=w.x;
+  w.trade('limitlong',{$qty:100,$lev:50,$limit:9500});
+  assert.equal(s.$order,2);assert.equal(x.$Frozen,19950);assert.equal(x.$NAV,10000000);
+  w.trade('bid',{$qty:2,$limit:9000});assert.equal(x.$Frozen,19950);
+  w.trade('cancel');assert.equal(x.$Cash,10000000);assert.equal(x.$Frozen,0);
+  w.trade('limitshort',{$qty:100,$lev:50,$limit:10400});externalPrint(s,10500);w.step(2);
+  assert.equal(x.$Positions.length,1);assert.equal(x.$Positions[0].$entry,10500);
+  assert.equal(x.$Positions[0].$lev,50);assert.equal(x.$Positions[0].$side,-1);assert.equal(x.$Frozen,0);
+  w.trade('bid',{$qty:10,$limit:10600});assert.equal(s.$qty,10);assert.equal(s.$order,0);
+  w.trade('buy',{$qty:15});w.trade('ask',{$qty:8,$limit:10800});
+  w.trade('sell',{$qty:18});assert.equal(s.$qty,25);
+  w.trade('sell',{$qty:13});assert.equal(s.$qty,12);assert.equal(x.$Positions[1].$qty,12);
+  externalPrint(s,10800);w.step();assert.equal(s.$qty,4);assert.equal(s.$order,0);
+});
+test('invalid quantity, ticket, symbol, amount, leverage, revision and stale confirmations',()=>{
+  const w=benchmark(),x=w.x;
+  for(const arg of [{$qty:0},{$qty:2.8},{$qty:1000001},{$qty:'1'},{$lev:101},{$lev:1},{$amount:0},{$limit:-1},{$ticket:-1},{$symbol:2}]){
+    w.request('long',arg);assert.equal(x.$Pending,'');w.request('confirm');
+  }
+  w.request('increase');assert.equal(x.$Pending,'');
+  w.cmd('select',0);w.cmd('select',999);w.cmd('select',1.2);assert.equal(x.$Pick,1);
+  w.request('long',{$qty:57,$lev:88});w.step();w.request('confirm');
+  assert.equal(x.$Positions.length,0);assert.equal(x.$Cash,10000000);
+  w.request('long',{$qty:20,$lev:12});w.request('confirm',{$lev:100,$qty:200});
+  assert.equal(x.$Positions[0].$qty,20);assert.equal(x.$Positions[0].$lev,12);
+  w.cmd('fav',22);assert.equal(w.packet().$items[21].$fav,true);
+  w.cmd('leave');w.step();w.cmd('open');assert.equal(w.packet().$items[21].$fav,true);
+});
+test('old book upgrades on open and on clock, preserves outstanding tickets and cash exactly once',()=>{
+  for(const first of ['open','clock']){
+    const w=makeWorld(undefined,true),x=w.x,s=w.book()[0];
+    x.$Cash=7200211;x.$Debt=50000;x.$Due=50;x.$Reserved=500000;
+    for(const a of w.book())Object.assign(a,{$active:true,$ok:true});
+    for(const r of x.$Regions)r.$report='legacy';
+    Object.assign(s,{$qty:20,$cost:200200,$lots:40,$side:-1,$entry:10000,$margin:130000,$leverage:5,$paid:400,$stop:1,
+      $order:1,$size:12,$limit:7500,$bars:[{$o:10000,$c:10000,$l:10000,$h:10000,$t:0}]});
+    if(first==='clock')w.step();w.cmd('open');w.cmd('leave');w.cmd('open');
+    assert.equal(x.$DeskVersion,110);assert.equal(x.$Positions.length,2);
+    assert.equal(x.$Positions[0].$basis,200200);assert.equal(x.$Positions[1].$extra,50000);
+    assert.equal(x.$Positions[1].$guard,1);assert.equal(s.$size,12);assert.equal(x.$Orders,1);
+    assert.equal(x.$Cash,7200211);assert.equal(x.$Debt,50000);assert.equal(x.$Reserved,500000);
+    assert.equal(x.$NAV,7200211-50000+500000+200000+130000);
+    w.trade('cancel');assert.equal(x.$Cash,7200211);
+    w.trade('increase',{$ticket:2,$qty:5});assert.equal(x.$Positions[1].$qty,45);
+  }
+});
+for(const [i,tape] of replay.entries())test('catalogue built from '+tape.id+' real station groups, no duplicate re-indexing',()=>{
+  const w=makeWorld(tape),x=w.x,items=w.packet().$items;
+  assert.equal(w.world.sites.length,[627,586,553][i]);
+  const branches=[2,3,3][i];
+  assert.equal(x.$Stocks.length,tape.firms.length+branches);
+  assert.ok(x.$Regions.every(r=>r.$listingCount>=3));
+  const stations=Array.from(x.$Stocks,id=>x.$Book[id-1].$sites).flat();
+  assert.equal(new Set(stations).size,w.world.sites.length);
+  assert.equal(stations.length,w.world.sites.length);
+  assert.deepEqual([1,2,3,4].map(k=>items.filter(s=>s.$kind===k).length),[tape.firms.length+branches,14+x.$Industries.filter(group=>group.$members>=4).length,16,[41,36,35][i]]);
+  assert.equal(new Set(items.map(s=>s.$code)).size,items.length);
+  assert.ok(items.filter(s=>s.$code.startsWith("XSE-S")).length>=7);
+  assert.ok(x.$Stocks.every(k=>x.$Book[k-1].$shares===10000*x.$Book[k-1].$sites.length));
+  for(const f of tape.firms){
+    const item=items.find(s=>s.$code===f.code);assert.ok(item,f.code);
+    assert.equal(item.$good,f.good);assert.equal(items.filter(z=>z.$kind===1&&z.$code.startsWith(f.code)).reduce((n,z)=>n+z.$samples,0),f.sites.length);
+  }
+  const foreign=items.find(s=>s.$code.startsWith('TER-')&&s.$kind===1);
+  w.cmd('select',foreign.$id);assert.equal(w.packet().$selected,foreign.$id);
+  assert.equal(items.filter(s=>s.$bars).length,1);assert.equal(x.$Regions.length,13);
+  const s=w.book()[foreign.$id-1];
+  w.step(17);assert.ok(s.$active);
+  w.trade('buy',{$qty:4});assert.equal(s.$qty,4);
+  const before=s.$price;
+  s.$sites[0].sellprice[s.$ware.id]*=2;w.step();assert.ok(s.$price>before);
+  assert.equal(x.$Book.length,items.length);assert.ok(w.packet().$float>0);
+  assert.doesNotThrow(()=>JSON.stringify(w.packet()));
+});
+// Feed only the recorded aggregate offers and cargo to the production expressions.
+// These are reconstructed tick fixtures, never live reads of a game or player save.
+function observeTape(tape){
+  const w=makeWorld(tape),x=w.x;
+  const companies=tape.firms.flatMap(f=>w.book().filter(s=>s.$kind===1&&s.$code.startsWith(f.code)).map(s=>({f,s,i:0})));
+  const steps=Math.floor(tape.end*tape.step/60);
+  let moves=0,up=0,down=0,printed=new Set();
+  for(let minute=1;minute<=steps;minute++){
+    for(const item of companies){
+      const {s,f}=item;
+      while(f.tape[item.i+1]&&f.tape[item.i+1][0]*tape.step<=minute*60)item.i++;
+      const [_,ask,total]=f.tape[item.i];
+      s.$sites.forEach((site,j)=>{
+        site.sellprice[f.product]=ask;
+        site.cargo[f.product].count=Math.floor(total/f.sites.length)+(f.sites.indexOf(site.idcode)<total%f.sites.length?1:0);
+      });
+    }
+    const old=w.book().map(s=>s.$price);
+    w.step();
+    for(const {s} of companies){
+      const change=s.$price-old[s.$id-1];
+      if(change){
+        assert.ok(s.$active);assert.ok(Math.abs(change)<=old[s.$id-1]*0.03+1);
+        printed.add(s.$code);moves++;
+        if(change>0)up++;else down++;
+      }
+    }
+  }
+  return {w,moves,up,down,printed,steps};
+}
+const historicalRuns=replay.map(observeTape);
+for(const [i,sample] of historicalRuns.entries()){
+  const {w,moves,up,down,printed,steps}=sample;
+  test('observed '+replay[i].id+' offers + cargo, '+steps+' minutes, '+printed.size+' issuers changed, '+up+' up / '+down+' down',()=>{
+    assert.ok(up>0&&down>0&&moves===up+down);
+    assert.equal(w.x.$Stocks.length,replay[i].firms.length+[2,3,3][i]);
+    assert.ok(w.book().some(s=>s.$kind===2&&s.$tape.some(p=>p.$c!==s.$price)));
+    assert.ok(w.book().some(s=>s.$kind===3&&s.$tape.some(p=>p.$c!==s.$price)));
+    assert.ok(w.book().some(s=>s.$kind===4&&s.$tape.some(p=>p.$c!==s.$price)));
+    const snapshot=JSON.stringify(w.packet());
+    assert.ok(!snapshot.includes('originalproduct')&&!snapshot.includes('trueowner')&&!snapshot.includes('buildprocessors'));
+  });
+}
+test('frozen orders, insufficient extra cash at a short fill and a missed offer on re-open',()=>{
+  const w=benchmark(),s=w.book()[0];
+  w.trade('limitshort',{$qty:83000,$lev:100,$limit:10900});
+  assert.equal(w.x.$Frozen,9951700);
+  externalPrint(s,11000);w.step();
+  assert.equal(w.x.$Orders,0);assert.equal(w.x.$Holding,0);assert.equal(w.x.$Cash,10000000);
+  w.step(44);assert.equal(s.$active,false);
+  w.trade('bid',{$qty:51,$limit:s.$price});
+  assert.equal(s.$order,1);assert.ok(w.x.$Frozen>0);
+  w.trade('buy');assert.equal(s.$qty,0);w.step(14);assert.equal(s.$qty,0);
+  w.step();assert.equal(s.$qty,51);assert.equal(w.x.$Frozen,0);
+});
+test('expiry cancels a remaining limit and waits for a valid future fixing',()=>{
+  const w=benchmark(),f=w.book()[17];w.cmd('select',18);
+  w.trade('long',{$qty:9,$lev:10});w.trade('short',{$qty:4,$lev:40});
+  w.trade('limitlong',{$qty:2,$lev:2,$limit:1000});
+  const reserve=w.x.$Frozen;assert.ok(reserve>0);
+  f.$expiry=2;
+  const suppliers=w.world.sites.filter(s=>s.originalproduct===w.ware.hullparts);
+  for(const p of suppliers)p.sellprice.hullparts=0;
+  w.step(2);assert.equal(f.$valid,false);assert.equal(w.x.$Holding,2);assert.equal(w.x.$Frozen,reserve);
+  for(const p of suppliers)p.sellprice.hullparts=20000;
+  w.step(1);assert.equal(f.$valid,true);
+  assert.equal(w.x.$Holding,0);assert.equal(w.x.$Frozen,0);assert.equal(w.x.$Orders,0);
+  assert.equal(w.x.$Cash,10000000-2*13*20);
+});
+test('new issuer crosses threshold, obtains stable id, no artificial price move at pool change',()=>{
+  const w=benchmark(),s=w.book()[0],n=w.book().length;
+  const f=w.faction.holyorder;
+  const sites=s.$sites.map((p,i)=>({...p,trueowner:f,idcode:'ADD-'+i,sector:w.world.sectors.find(v=>v.owner===f)}));
+  for(const p of sites.slice(0,2))w.world.sites.push(p);
+  w.step(15);assert.equal(w.book().length,n);
+  w.world.sites.push(sites[2]);w.step(15);
+  assert.equal(w.book().length,n+6);
+  const issuer=w.book().find(s=>s.$code==='HOP-11');
+  assert.equal(issuer.$lastN,1);assert.equal(issuer.$branches.length,2);assert.notEqual(issuer.$price,10000);assert.equal(issuer.$delta,0);
+  const debut=issuer.$price;
+  w.cmd('fav',issuer.$id);w.step(15);
+  assert.equal(issuer.$price,debut);assert.ok(issuer.$fav);assert.equal(w.book()[issuer.$id-1],issuer);assert.equal(w.book().length,n+6);
+});
+test('partial closes allocate both fees, and an already settled ticket cannot be sold twice',()=>{
+  const w=benchmark();w.trade('buy',{$qty:7});
+  w.trade('reduce',{$ticket:1,$qty:3});assert.match(w.x.$Message,/-0\.60/);
+  assert.equal(w.x.$Positions[0].$paid,40);
+  w.trade('close',{$ticket:1});assert.match(w.x.$Message,/-0\.80/);
+  const cash=w.x.$Cash;w.trade('close',{$ticket:1});
+  assert.equal(w.x.$Cash,cash);assert.equal(cash,10000000-140);
+});
+test('crossing 32-bit amounts, one million units and strict fee ceiling',()=>{
+  const w=benchmark(),s=w.book()[0];w.x.$Cash=62000000000;s.$price=49993;
+  w.trade('long',{$qty:1000000,$lev:79});const p=w.x.$Positions[0];
+  assert.equal(p.$basis,49993000000);assert.equal(p.$margin,Math.ceil(p.$basis/79));
+  assert.equal(p.$paid,49993000);
+  w.trade('increase',{$ticket:p.$ticket,$qty:1});assert.equal(p.$qty,1000000);
+  s.$price=49997;w.trade('reduce',{$qty:678903,$ticket:p.$ticket});
+  w.trade('close',{$ticket:p.$ticket});
+  assert.equal(w.x.$Cash,62000000000+4000000-49993000-Math.ceil(678903*49997/1000)-Math.ceil(321097*49997/1000));
+});
+test('OHLC extrema and independent 3/6/15/30 minute histories exceed MACD warm-up and remain bounded',()=>{
+  const w=benchmark(),x=w.x,s=w.book()[0];
+  for(const [m,price] of [[1,10901],[2,9901],[3,10201],[4,10015],[5,10099]]){
+    x.$Minute=m;externalPrint(s,price);w.runCue('PriceBook');
+  }
+  assert.deepEqual(s.$periods[0].$history[0],{$t:0,$o:10000,$h:10901,$l:9901,$c:10099});
+  assert.equal(s.$bars.length,2);
+  for(let k=1;k<=39;k++){
+    x.$Minute=k*30;externalPrint(s,10000+k);w.runCue('PriceBook');
+  }
+  w.runCue('Snapshot');
+  for(const source of [s.$bars,...s.$periods.map(p=>p.$history)]){
+    assert.equal(source.length,32);assert.equal(source.at(-1).$c,10039);
+    assert.ok(source.every((v,j)=>!j||v.$t>source[j-1].$t));
+  }
+  assert.equal(w.packet().$items.filter(item=>item.$periods).length,1);
+});
+console.log(count+' MD fixture scenarios passed, '+cache.size+' expression forms parsed. No X4 runtime involved.');
+if(process.argv.includes('--fixture')){
+  const w=makeWorld();
+  w.execute('buy');w.execute('short');w.execute('bid');w.execute('loan20');
+  for(let j=0;j<20;j++){
+    w.book()[0].$sites[0].cargo.hullparts.count=400+j*3;
+    w.world.yards[0].builds.inprogress=j%2===0?[{isshipbuild:true,iscancelled:false,faction:w.faction.argon}]:[];
+    w.step();
+  }
+  const out=new URL('../local/lua/',import.meta.url);
+  mkdirSync(out,{recursive:true});
+  const lua=v=>Array.isArray(v)?'{'+v.map(lua).join(',')+'}':typeof v==='object'&&v!=null?'{'+Object.entries(v).map(([k,x])=>'['+JSON.stringify(k)+']='+lua(x)).join(',')+'}':JSON.stringify(v);
+  writeFileSync(new URL('first-quote.lua',out),'return '+lua(makeWorld().packet())+'\n');
+  writeFileSync(new URL('packet.lua',out),'return '+lua(w.packet())+'\n');
+  const emit=(file,w)=>writeFileSync(new URL(file+'.lua',out),'return '+lua(w.packet())+'\n');
+  const position=picture();
+  emit('position',position);
+  position.request('increase',{$ticket:1,$qty:1000,$lev:100});
+  emit('pending-add',position);
+  position.request('confirm');
+  emit('added',position);
+  position.trade('short',{$qty:48,$lev:12});
+  emit('two',position);
+  const full=makeWorld(replay[0]);
+  const b=full.book()[0];
+  // Only the UI stress test perturbs stock to cover 72 samples on both axes.
+  for(let j=0;j<92;j++){
+    b.$sites[0].cargo.hullparts.count=Math.round(3800+400*Math.sin(j*0.24)+75*Math.cos(j*1.5));
+    full.step();
+  }
+  full.trade('long',{$qty:311,$lev:20});full.trade('buy',{$qty:9});full.trade('limitshort',{$qty:33,$lev:75,$limit:b.$price+100});
+  emit('full',full);
+  const historic=historicalRuns[2].w;
+  historic.cmd('select',5);historic.trade('long',{$lev:100,$qty:1000});
+  emit('historic',historic);
+}
+if(process.argv.includes('--flow')){
+  const {runFlow}=await import('./test-flow.mjs');
+  runFlow(makeWorld(),process.argv[process.argv.indexOf('--flow')+1]);
+}
