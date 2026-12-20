@@ -95,6 +95,7 @@ local function cell()
   end
   function c:setText(label,opts)
     checkColors(opts);assert(type(label)=="string")
+    if brokenNews and label=="00:23  风险" then error("mock-unsupported-story") end
     self.label=label;self.style=opts
     if self.kind=="button" then
       buttons[label]=self;buttons[self.row.panel.."/"..label]=self
@@ -346,6 +347,34 @@ click("5/公司资料");assert(has("主营") and has("总部"))
 click("5/成交");assert(buttons["5/00:00"])
 click("5/委托 1");assert(buttons["5/撤单"])
 click("5/新闻")
+local oldnews=packet["$news"]
+packet["$news"]={
+  {["$category"]=4,["$minute"]=2,["$text"]="仅账户"},
+  {["$category"]=3,["$minute"]="23",["$id"]="2",["$asof"]="16",["$text"]="延迟报道"},
+  [5]={["$minute"]=30,["$category"]=2,["$id"]=1},
+  [6]={["$minute"]=31,["$category"]=1,["$text"]="无标的快讯"},
+  [7]={["$source"]={},["$id"]=9999999,["$minute"]="old",["$text"]="历史公告"},
+  [8]="removed"
+}
+show()
+assert(#current.panels==5 and #ui.data.news==5 and has("历史公告") and has("无标的快讯") and has("正文不可用") and has("发生 00:16") and not has("仅账户"))
+brokenNews=true
+local firstTry,newsError=pcall(click,"5/新闻")
+assert(not firstTry and newsError:find("mock%-unsupported%-story") and ui.dirty)
+ui.onUpdate()
+assert(ui.plainNews and not ui.simple and #current.panels==5 and has("延迟报道") and has("纯文本"))
+brokenNews=false
+click("5/新闻");assert(not ui.plainNews and buttons["5/00:23  风险"])
+click("星海新闻");click("账户");assert(has("仅账户"))
+click("风险");assert(has("延迟报道") and not has("仅账户"))
+click("00:23  风险","select");assert(request.value==2 and ui.page==1)
+ui.wanted=nil
+packet["$news"]={}
+show();assert(has("暂无市场快讯"))
+for k=1,90 do packet["$news"][k]={["$minute"]=k,["$text"]="新闻 "..k,["$category"]=1,["$id"]=0} end
+show();assert(has("新闻 90"));click("5/下一页");assert(not has("新闻 90"))
+click("5/成交");click("5/新闻");assert(has("新闻 90"))
+packet["$news"]=oldnews;show()
 click("持仓委托");assert(#current.panels==2);click("委托 1");click("成交")
 click("星海新闻");click("风险");click("全部");click("银行上市")
 assert(buttons["预览入金"] and not buttons["预览出金"])

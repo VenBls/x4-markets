@@ -29,6 +29,8 @@ const widget=script('ui/widget/lua/widget_fullscreen.lua');
 assert.equal(createHash('sha256').update(widget).digest('hex'),
   '20043d4ca481dcb2a80575fb79bc2b3e77de40c77e593e0dce103719aaf7b86d','Check graph tick adapter against this widget version.');
 const top=source.split('\n').slice(9771,10072).join('\n');
+const dockTop=script('ui/addons/ego_detailmonitor/menu_docked.lua').split('\n').slice(1424,1427).join('\n');
+assert.match(dockTop,/function menu\.createTopLevel\(frame\)[\s\S]+Helper\.createTopLevelTab[\s\S]+end/);
 const makeAxis=widget.split('\n').slice(13749,13848).join('\n');
 assert.equal(createHash('sha256').update(source).digest('hex'),
   '83e47be64b031a44f6e2a25023b2efa5b4b0bccec5dea7e25471e7d4507916a4',
@@ -51,7 +53,12 @@ Color=setmetatable({},{__index=function() return {r=223,g=224,b=230,a=100,glow=0
 function Helper.scaleX(n,enabled) return math.floor((enabled==false and n or n*zoom)+0.5) end
 Helper.scaleY=Helper.scaleX
 function Helper.scaleFont(font,n,enabled) return Helper.scaleY(n,enabled) end
-function Helper.getMenu(name) if name==parent.name then return parent end end
+local menu={name="DockedMenu",currentplayership=42}
+function Helper.getMenu(name)
+  if name==parent.name then return parent end
+  if name==menu.name then return menu end
+  if ui and ui.name==name then return ui end
+end
 function Helper.registerMenu(m) ui=m end
 function Helper.clearDataForRefresh() clicks={} end
 function Helper.closeMenu() end
@@ -73,6 +80,8 @@ function TruncateText(s) return s end
 function ReleaseDescriptor() end
 local docked,seta,opened,cleaned,graphCount=true,false,nil,false,0
 function GetPlayerActivity() return seta and "seta" or "" end
+function GetControllerInfo() return "mouseCursor" end
+function menu.cleanup() cleaned=true end
 function ReadText(a,b) return tostring(b) end
 function ConvertStringTo64Bit(x) return tonumber(x) end
 function GetComponentData(_,key) if key=="isdocked" then return docked end end
@@ -188,6 +197,20 @@ local function topTest(id,lock,accelerated)
 end
 topTest("docked",false,true);topTest("cockpit",false,true);topTest("",false,true)
 topTest("map",false,false);topTest("docked",true,false)
+for _,mode in ipairs({"docked","cockpit"}) do
+  for i,entry in ipairs(Helper.topLevelMenus) do
+    if entry.id=="x4m_exchange" then table.remove(Helper.topLevelMenus,i);break end
+  end
+  menu.mode=mode;docked=mode=="docked";seta=true;cleaned=false;opened=nil
+  local f=Helper.createFrameHandle(menu,{layer=5,width=Helper.viewWidth,height=600,x=0,y=0})
+  menu.createTopLevel(f)
+  local tab=f.content[1]
+  assert(#f.content==1 and #tab.rows==4 and menu.topLevelOffsetY==tab:getFullHeight()+tab.properties.y)
+  local entry=tab.rows[4][2]
+  assert(entry.properties.text.text=="星海交易所" and entry.properties.active)
+  entry.handlers.onClick();assert(opened==ui.name and cleaned and seta)
+  topTest(mode,false,true)
+end
 ui.onShowMenu()
 local function receive(name)
   quote=dofile("local/lua/"..name..".lua")
@@ -209,11 +232,14 @@ for _,m in ipairs({{1280,720,1},{1920,1080,1.25},{2560,1440,1.5},{3840,2160,2}})
   click("分时");click("K 线");click("5/公司资料");click("5/持仓 2")
 end
 click("持仓委托");click("委托 1");click("成交");click("星海新闻")
+quote["$news"]={{["$minute"]="3",["$category"]=1,["$text"]="公告"},{["$id"]="1",["$category"]=3,["$text"]="测试",["$asof"]="0"}}
+signal("X4M_Snapshot",404);ui.onUpdate()
+click("交易台");click("5/新闻");click("5/持仓 2");click("星海新闻")
 click("银行上市");click("星海信贷");click("信用报告");click("申购与上市");click("使用说明");click("交易台")
 assert(graphs>10 and panes>100 and descriptors>800)
 print(string.format("X4 9.00 offline Helper passed: top tabs with SETA and lock, actual axis labels, %d frames, %d panes, %d widget descriptors, %d graphs. No game runtime.",frames,panes,descriptors,graphs))
 `;
-const result=spawnSync(process.execPath,[lua,'-'],{input:[prelude,widgets,top,makeAxis,tests].join('\n'),encoding:'utf8',maxBuffer:256*1024});
+const result=spawnSync(process.execPath,[lua,'-'],{input:[prelude,widgets,top,dockTop,makeAxis,tests].join('\n'),encoding:'utf8',maxBuffer:256*1024});
 if(result.error)throw result.error;
 if(result.stderr)process.stderr.write(result.stderr);
 if(result.status!==0||!result.stdout.includes('X4 9.00 offline Helper passed:'))process.exitCode=1;

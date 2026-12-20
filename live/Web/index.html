@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <title>星海交易所 · X4 联机交易台</title>
+  <link rel="stylesheet" href="/live.css">
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path fill="#47dbff" d="M1 9 12 4 24 18 19 25Z"/><path fill="#88efff" d="M38 4 27 6 3 35 15 33Z"/><path fill="#258cff" d="M23 27 28 20 39 32 26 36Z"/><path fill="#3faaff" d="M17 27 20 22 25 30 20 34Z"/></svg>
+    <div><h1>星海交易所</h1><small>X4 · MARKETS</small></div>
+  </div>
+  <div class="metrics" id="metrics" hidden>
+    <div><label>账户净值 <em>Cr</em></label><strong id="nav">—</strong></div>
+    <div><label>可用资金 <em>Cr</em></label><strong id="cash">—</strong></div>
+    <div><label>持仓浮盈 <em>Cr</em></label><strong id="profit">—</strong></div>
+  </div>
+  <div class="connection">
+    <button id="status" data-act="help"><i></i><b id="state">检查连接</b></button>
+    <div class="timer" id="timer" hidden>
+      <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15"/><circle id="ring" cx="18" cy="18" r="15" pathLength="60"/></svg>
+      <div><span>下次行情</span><b id="count">—</b></div>
+    </div>
+    <button class="icon" data-act="api" title="AI 分析接口" aria-label="AI 分析接口"><svg viewBox="0 0 24 24"><path d="M7 7 2 12 7 17M17 7 22 12 17 17M14 3 10 21"/></svg></button>
+    <button class="icon" data-act="colors" aria-label="切换涨跌配色" title="切换红涨绿跌与绿涨红跌" id="palette"><svg viewBox="0 0 24 24"><path class="positive" d="m3 8 4-5 4 5M7 3v15"/><path class="negative" d="m13 16 4 5 4-5M17 21V6"/></svg></button>
+  </div>
+</header>
+<section id="lobby">
+  <article>
+    <div class="signal"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28"/><circle cx="32" cy="32" r="19"/><circle cx="32" cy="32" r="10"/><path d="M32 32 53 13"/><circle class="beacon" cx="46" cy="19" r="3"/></svg></div>
+    <div class="eyebrow">X4 · 本机连接</div>
+    <h2 id="lobbyTitle">正在检查游戏状态</h2>
+    <p id="reason" role="status">等待当前游戏授权。</p>
+    <ol>
+      <li>保持电脑上的「星海交易助手」运行，进入 X4 存档。</li>
+      <li>展开顶部菜单，在飞船或停靠交互页点「星海交易所」。</li>
+      <li>点「网页交易」，在自动打开的新标签页中查看本局行情。</li>
+    </ol>
+    <div class="actions"><button class="primary" data-act="refresh">检查连接</button><button data-act="help">连接说明</button><button data-act="api">AI 分析接口</button></div>
+    <small>仅在本机共享当前游戏。资金划转、借贷与上市请在游戏内办理。</small>
+  </article>
+</section>
+<nav id="narrow" hidden aria-label="交易视图">
+  <button data-screen="list">行情</button><button data-screen="chart" class="on">图表</button><button data-screen="trade">交易</button><button data-screen="ledger">持仓与新闻</button>
+</nav>
+<main id="desk" data-view="chart" hidden>
+  <aside class="market">
+    <div class="title"><h2>市场行情 <span id="total"></span></h2><button id="fav" data-act="fav">☆ 自选</button></div>
+    <div class="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="search" aria-label="搜索标的" placeholder="名称、代码、派系或产品"><kbd>/</kbd></div>
+    <div class="switch" id="types"><button data-type="1" class="on">股票</button><button data-type="2">指数</button><button data-type="3">外汇</button><button data-type="4">期货</button></div>
+    <div class="filters"><select id="region" aria-label="交易所"></select><select id="sector" aria-label="行业"></select></div>
+    <div class="ticker sort"><button data-sort="name">标的</button><button data-sort="price">最新价</button><button data-sort="rate">涨跌幅</button></div>
+    <div id="list"></div>
+    <div class="pager"><span id="subtotal"></span><button aria-label="上一页" id="prev" data-act="prev">‹</button><span id="pages"></span><button aria-label="下一页" id="next" data-act="next">›</button></div>
+    <div id="breadth"></div>
+  </aside>
+  <section class="chart">
+    <div id="instrument"></div>
+    <div class="controls">
+      <div class="switch" id="modes"><button data-period="1" class="on">分时</button><button data-period="3">K 线</button></div>
+      <div class="periods" id="periods" hidden><button data-period="3">3 分</button><button data-period="6">6 分</button><button data-period="15">15 分</button><button data-period="30">30 分</button></div>
+      <span class="space"></span>
+      <button class="minor on" id="ma" data-act="ma" title="显示 MA5 和 MA20">均线</button>
+      <button class="minor on" id="marks" data-act="marks">持仓线</button>
+    </div>
+    <div id="ohlc"></div>
+    <div id="canvasBox"><canvas id="plot" aria-label="价格图，悬停或按左右方向键查看实际点位" tabindex="0"></canvas><div id="emptyChart" hidden></div></div>
+    <div class="facts" id="facts"></div>
+  </section>
+  <section class="ledger">
+    <div class="tabbar"><div id="tabs"></div><label class="check"><input id="currentOnly" type="checkbox">只看本标的</label></div>
+    <div id="history"></div>
+  </section>
+  <aside class="order">
+    <div class="title"><h2>委托交易</h2><b id="orderCode"></b></div>
+    <div id="onlineNotice" hidden></div>
+    <div class="switch" id="product"><button data-contract="0" class="on">现货</button><button data-contract="1">合约</button></div>
+    <div class="switch" id="side"><button data-side="1" id="buySide" class="on">买入</button><button data-side="-1" id="sellSide">卖出</button></div>
+    <div class="inputRow"><label for="method">委托方式</label><select id="method"><option value="market">市价</option><option value="limit">限价</option><option value="up">条件 · 涨至 ≥</option><option value="down">条件 · 跌至 ≤</option></select></div>
+    <div id="leverageBox" hidden>
+      <div class="inputRow"><label for="leverage">合约杠杆</label><input id="leverage" type="range" min="2" max="100" value="5" step="1"><strong id="multiplier">5×</strong></div>
+      <div class="presets" id="leverageSteps"></div>
+    </div>
+    <div class="number"><label id="priceLabel" for="price">市价</label><input id="price" inputmode="decimal" readonly><span id="priceUnit">Cr</span></div>
+    <div class="number"><label for="quantity">数量</label><button data-step="-1" aria-label="减少数量">−</button><input id="quantity" inputmode="numeric" value="10"><span id="unit">股</span><button data-step="1" aria-label="增加数量">+</button></div>
+    <div class="presets" id="portions"></div>
+    <div id="autoBox" hidden>
+      <label class="check"><input id="auto" type="checkbox">开仓后自动追保</label>
+      <div class="number" id="autoValue" hidden><label for="cap">累计上限</label><input id="cap" inputmode="decimal" value="1000"><span>Cr</span></div>
+    </div>
+    <div id="estimate"></div>
+    <p id="risk"></p>
+    <button id="submit" data-act="order" disabled>预览委托</button>
+    <div id="current"></div>
+    <div class="cashNote">出入金请回游戏打开「银行上市 → 资金划转」</div>
+  </aside>
+</main>
+<footer id="footer" hidden>
+  <span id="footStatus"></span><span id="clock"></span><button data-act="help" id="latency"></button>
+</footer>
+<div id="toast" hidden role="status"><span></span><button aria-label="关闭通知" data-act="hide">×</button></div>
+<dialog id="modal"><div id="modalBody"></div></dialog>
+</body>
+</html>

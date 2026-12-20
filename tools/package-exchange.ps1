@@ -5,7 +5,7 @@ param()
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Path $PSScriptRoot -Parent
 $extension = Join-Path $root 'extension/x4m_exchange'
-$files = @('content.xml','ui.xml','md/x4m_exchange.xml','ui/market.lua')
+$files = @('content.xml','ui.xml','md/x4m_exchange.xml','ui/market.lua','ui/live.lua')
 $folder = Join-Path $root 'dist'
 if (!(Test-Path -LiteralPath $folder)) {
     [void](New-Item -Path $folder -ItemType Directory)
@@ -19,7 +19,7 @@ try {
     foreach ($part in $files) {
         $bytes = [IO.File]::ReadAllBytes((Join-Path $extension $part))
         $entry = $zip.CreateEntry("x4m_exchange/$part",[IO.Compression.CompressionLevel]::Optimal)
-        $entry.LastWriteTime = [DateTimeOffset]::new(2026,12,19,0,0,0,[TimeSpan]::Zero)
+        $entry.LastWriteTime = [DateTimeOffset]::new(2026,12,20,0,0,0,[TimeSpan]::Zero)
         $writer = $entry.Open()
         try { $writer.Write($bytes,0,$bytes.Length) } finally { $writer.Dispose() }
     }
@@ -27,7 +27,7 @@ try {
 try { [IO.File]::WriteAllBytes($archive,$memory.ToArray()) } finally { $memory.Dispose() }
 $check = [IO.Compression.ZipFile]::OpenRead($archive)
 try {
-    if ($check.Entries.Count -ne 4) { throw '包中出现了额外文件' }
+    if ($check.Entries.Count -ne $files.Count) { throw '包中出现了额外文件' }
     foreach ($part in $files) {
         $source = [IO.File]::ReadAllBytes((Join-Path $extension $part))
         $entry = $check.GetEntry("x4m_exchange/$part")

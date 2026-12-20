@@ -1,0 +1,338 @@
+// End-to-end test. A separate .NET fixture connects both ends of a private test
+// pipe and shares the production server implementation. The production listener
+// rejects this fixture as it only accepts the X4 process. No game is launched.
+import {spawn} from 'node:child_process';
+import {createInterface} from 'node:readline';
+import {createRequire} from 'node:module';
+import {resolve} from 'node:path';
+import {mkdirSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import {setTimeout as wait} from 'node:timers/promises';
+import {fixture,engine} from './live-fixture.mjs';
+
+const executable=resolve('tools/LiveTests/bin/Release/net8.0-windows/X4Markets.LiveTests.exe');
+const w=fixture(),wallet=w.player.money,dir='local/live-tests/';
+mkdirSync(dir,{recursive:true});
+const run=(args=[])=>spawn(executable,args,{windowsHide:true,stdio:['pipe','pipe','inherit']});
+const host=run();
+const exited=new Promise(resolve=>host.on('exit',resolve));
+const script=engine(process.argv[2]||'local/lua',w,buf=>{
+  host.stdin.write(buf.toString('base64')+'\n');
+},process.argv[4]);
+const write=line=>host.stdin.write(line+'\n');
+const tokens=[];
+let origin,readKey,port,ready=false,err=null,stalled=false,pulse,web,mcp,auth;
+const issues=[];
+const assertOK=()=>{if(err)throw err;if(host.exitCode!==null)throw Error('Host has exited');if(issues.length)throw Error(issues.join('\n'))};
+const until=async(fn,label,timeout=12000)=>{
+  const end=Date.now()+timeout;
+  while(Date.now()<end){
+    assertOK();const result=await fn();
+    if(result)return result;
+    await wait(40);
+  }
+  throw Error('Timed out: '+label);
+};
+createInterface({input:host.stdout}).on('line',line=>{
+  const [kind,value,key]=line.split(' ');
+  if(kind==='SERVER'){port=value;origin='http://127.0.0.1:'+port;readKey=key}
+  else if(kind==='READY')ready=true;
+  else if(kind==='WINDOW')tokens.push(value);
+  else if(kind==='PIPE')script.lines.push(value);
+});
+async function req(path,token=readKey,body,expected=200,source=origin){
+  const headers={};
+  if(token)headers.Authorization='Bearer '+token;
+  if(body){headers['Content-Type']='application/json';headers.Origin=source}
+  const result=await fetch(origin+path,{headers,method:body?'POST':'GET',body:body&&JSON.stringify(body)});
+  const data=await result.json();
+  assert.equal(result.status,expected,path+' HTTP '+result.status+' '+String(data.error||''));
+  return data;
+}
+const state=async()=>(await req('/api/v1/status','')).status;
+const at=value=>until(async()=>(await state()).state===value,'state '+value);
+const snapshot=()=>req('/api/v1/snapshot');
+const key=()=>w.x.$Pick;
+const appWindow=()=>until(()=>tokens.shift(),'browser authorisation');
+async function realtime(){
+  await until(()=>ready,'test host started');
+  await at('offline');
+  await req('/api/v1/snapshot',readKey,undefined,503);
+  write('RUNNING');await at('waiting');
+  assert.equal(tokens.length,0);
+  const start=performance.now();
+  script.pulse(1000);
+  pulse=setInterval(()=>{
+    if(!stalled&&!err){
+      try{script.pulse(1000+(performance.now()-start)/1000)}
+      catch(e){err=e}
+    }
+  },25);
+  script.open();
+  const code=await appWindow();
+  await at('running');
+  const b=await snapshot();
+  assert.equal(Math.fround(script.requests[0].$channel),script.requests[0].$channel);
+  assert.equal(b.session,(await state()).session);
+  assert.equal(b.rev,w.x.$Revision);assert.equal(b.account.nav,w.x.$NAV);
+  assert.equal(b.items.length,w.book().length);assert.equal(b.items.length,193);
+  assert.equal(b.selected,key());assert.equal(b.positions[0].ticket,1);
+  assert.ok(!JSON.stringify(b).includes('PRIVATE-TRANSFER-MESSAGE'));
+  assert.ok(!b.wallet&&!b.bank&&!b.channel);
+  assert.ok(b.news.some(n=>n.id===0&&n.text.includes('历史')));
+  await req('/api/v1/portfolio','',undefined,403);
+  await req('/session',code,{},403,'http://another.invalid');
+  auth=(await req('/session',code,{})).token;
+  await req('/session',code,{},401);
+  await req('/trade/review',readKey,{op:'buy'},403);
+  await req('/trade/confirm',readKey,{id:'a'},403);
+  for(const op of ['deposit','withdraw','confirm','loan','issue','repay','subscribe','open','fav','guard;withdraw']){
+    await req('/trade/review',auth,{op,symbol:key(),price:w.book()[key()-1].$price,rev:b.rev},403);
+  }
+  const order={op:'buy',symbol:key(),rev:b.rev,price:w.book()[key()-1].$price,qty:1};
+  await req('/trade/review',auth,{...order,confirmop:'withdraw'},400);
+  await req('/trade/review',auth,{...order,qty:-1},400);
+  await req('/trade/review',auth,{...order,qty:1.25},400);
+  await req('/trade/review',auth,{...order,lev:101},400);
+  await req('/trade/review',auth,{...order,price:1},409);
+  await req('/trade/review',auth,order,403,'https://other.invalid');
+  const pending=await req('/trade/review',auth,order);
+  const response=await req('/trade/confirm',auth,{id:pending.id});
+  assert.equal(response.applied,true);assert.equal(w.x.$Positions.length,2);
+  await req('/trade/confirm',auth,{id:pending.id},409);
+  assert.equal(w.x.$Positions.length,2);
+  const view=await req('/api/v1/portfolio');
+  assert.equal(view.account.cash,w.x.$Cash);assert.equal(view.positions.length,2);
+  assert.equal(view.symbols[0].id,key());
+  const rev=w.x.$Revision;
+  const id=b.items.find(s=>s.id!==key()&&s.kind===1&&s.valid&&s.open).id;
+  const other=await req('/api/v1/instruments/'+id);
+  assert.equal(other.item.id,id);assert.equal(other.rev,rev);
+  assert.equal(key(),b.selected);
+  assert.equal(other.item.tape.length,w.book()[id-1].$tape.length);
+  const quotes=await req('/api/v1/quotes?kind=1&region=ARG&limit=4');
+  assert.equal(quotes.items.length,4);
+  assert.ok(quotes.items.every(s=>s.kind===1&&s.region===1&&s.regionCode==='ARG'&&s.priceScale===100&&s.priceValue===s.price/100));
+  const fx=(await req('/api/v1/quotes?kind=3&limit=3')).items;
+  assert.ok(fx.length&&fx.every(s=>s.priceScale===10000&&s.priceValue===s.price/10000));
+  assert.ok(Math.abs(other.quote.changePct-100*other.item.delta/(other.item.price-other.item.delta))<0.000051);
+  await req('/api/v1/bars/'+id+'?minutes=2',readKey,undefined,400);
+  await req('/api/v1/instruments/88888',readKey,undefined,404);
+  for(const span of [1,3,6,15,30]){
+    const result=await req('/api/v1/bars/'+id+'?minutes='+span);
+    assert.ok(result.bars.length>0);
+    assert.equal(result.bars.at(-1).c,w.book()[id-1].$price);
+  }
+  script.seta(true);await at('seta');
+  script.paused(true);await at('paused');
+  assert.equal((await state()).canTrade,false);
+  await req('/trade/review',auth,order,409);
+  assert.equal((await snapshot()).rev,rev);
+  script.paused(false);script.seta(false);await at('running');
+  script.run('desk.reviewSent=true');
+  await until(async()=>(await state()).busy,'native confirmation in flight');
+  await req('/trade/review',auth,{...order,rev},409);
+  script.run('desk.reviewSent=false;desk.data.pending=nil');
+  await until(async()=>(await state()).canTrade,'no native review');
+  const blocked=await req('/trade/review',auth,{...order,rev});
+  w.request('deposit',{$amount:200000});script.changed();
+  await until(async()=>(await state()).busy,'native review pending');
+  await req('/trade/confirm',auth,{id:blocked.id},409);
+  assert.equal(w.x.$Pending,'deposit');assert.equal(w.player.money,wallet);
+  w.cmd('dismiss');script.changed();
+  await until(async()=>(await state()).rev===w.x.$Revision,'dismissed');
+  const ch=script.requests[0].$channel;
+  const before=script.requests.length;
+  script.lines.push('ORDER|'+ch+'|1|deposit|5|1|2|1|2|0|0|0|3|0|1001000',
+    'ORDER|'+ch+'|1|buy|6|'+w.x.$Revision+'|2|1|2|0|0|0|0|0|1');
+  await until(()=>!script.lines.length,'malformed or expired packet');
+  assert.ok(!script.requests.slice(before).some(ev=>['buy','deposit'].includes(ev.$cmd)));
+  console.log('Live server passed · real Windows message pipe, 193 listings, original Lua + MD, current game revision, two client views, loan/wallet isolation, replay and pause locks.');
+}
+async function analyze(){
+  mcp=run(['mcp',port]);
+  const replies=new Map();
+  const post=data=>mcp.stdin.write(JSON.stringify(data)+'\n');
+  createInterface({input:mcp.stdout}).on('line',str=>{
+    try{const msg=JSON.parse(str);replies.set(msg.id,msg)}catch(e){err=e}
+  });
+  let index=0;
+  const rpc=(method,params={})=>{
+    const id=++index;post({jsonrpc:'2.0',id,method,params});
+    return until(()=>replies.get(id),method);
+  };
+  const hello=await rpc('initialize',{protocolVersion:'2025-11-25',capabilities:{},clientInfo:{name:'test',version:'1'}});
+  assert.equal(hello.result.serverInfo.name,'x4-markets');
+  post({jsonrpc:'2.0',method:'notifications/initialized'});
+  const tools=(await rpc('tools/list')).result.tools;
+  const {session}=await state();
+  assert.equal(tools.length,7);
+  for(const t of tools){
+    assert.equal(t.annotations.readOnlyHint,true);
+    const args=t.name==='get_bars'||t.name==='get_instrument'?{id:key()}:t.name==='list_quotes'?{q:'ARG',limit:2}:{};
+    const result=await rpc('tools/call',{name:t.name,arguments:args});
+    assert.equal(result.result.isError,false,t.name);
+    const data=JSON.parse(result.result.content[0].text);
+    if(t.name==='game_status')assert.equal(data.status.state,'running');
+    else {assert.equal(data.rev,w.x.$Revision);assert.equal(data.session,session)}
+    if(t.name==='get_portfolio')assert.equal(data.positions.length,w.x.$Positions.length);
+  }
+  assert.ok((await rpc('tools/call',{name:'place_order',arguments:{}})).error);
+  assert.ok((await rpc('tools/call',{name:'get_bars',arguments:{id:3,url:'ignored'}})).error);
+  assert.ok((await rpc('tools/call',{name:'game_status',arguments:{op:'sell'}})).error);
+  assert.ok((await rpc('tools/call',{name:'get_bars',arguments:{id:'not-a-number'}})).error);
+  mcp.stdin.end();console.log('MCP stdio passed · initialization, all 7 read tools, unlisted routes and malformed arguments rejected.');
+}
+async function website(browserPrefix){
+  const {chromium}=createRequire(resolve(browserPrefix,'package.json'))('playwright-core');
+  web=await chromium.launch({channel:'chrome',headless:true});
+  const page=await web.newPage({viewport:{width:1536,height:930},locale:'zh-CN'});
+  page.setDefaultTimeout(6500);
+  page.on('pageerror',e=>issues.push(e.message));
+  page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource.*(403|409|503)/.test(m.text()))issues.push(m.text().slice(0,240))});
+  page.on('request',req=>{if(!req.url().startsWith(origin+'/'))issues.push('Unexpected browser network request')});
+  const click=sel=>page.locator(sel).first().click();
+  const text=sel=>page.locator(sel).first().innerText();
+  const shot=label=>page.screenshot({path:dir+label+'.png'});
+  const selectTab=k=>click('#tabs [data-tab="'+k+'"]');
+  const checkAmount=async()=>until(async()=>(await text('#cash')).replaceAll(',','')===(w.x.$Cash/100).toFixed(2),'browser cash equals MD');
+  const confirm=async(sel)=>{
+    const before=w.x.$Revision;
+    await click(sel);
+    await page.waitForSelector('#confirm');
+    await click('#confirm');
+    await until(()=>w.x.$Revision>before,'web '+sel+' revision');
+    await page.waitForSelector('#modal',{state:'hidden'});
+    await checkAmount();
+    await until(async()=>!((await text('#footStatus')).includes('等待')),'web receipt');
+    await click('#toast button');
+    assertOK();
+  };
+  try{
+    await page.goto(origin+'/');
+    await page.getByText('请从游戏中打开交易台').waitFor();
+    await shot('unpaired');
+    script.open();
+    const pair=await appWindow();
+    await req('/trade/review',auth,{},403);
+    await page.goto(origin+'/#pair='+pair);
+    await page.waitForSelector('#desk');
+    assert.equal(page.url(),origin+'/');
+    await checkAmount();
+    await page.waitForFunction(()=>document.querySelector('#ohlc').textContent.length>6);
+    await wait(300);await shot('full');
+    await click('[data-period="3"]');await click('#periods [data-period="6"]');
+    await page.hover('canvas',{position:{x:126,y:80}});
+    assert.ok((await text('#ohlc')).includes('开'));
+    await selectTab(3);
+    assert.ok((await text('#history')).includes('历史快讯缺少标的编号'));
+    await click('[data-channel="2"]');assert.ok((await text('#history')).includes('商会传闻'));
+    await shot('news');
+    await selectTab(4);assert.ok((await text('#history')).includes('报价依据'));
+    await selectTab(0);
+    await click('#next');assert.ok((await text('#pages')).startsWith('2 /'));
+    await click('#prev');await page.selectOption('#region','1');
+    assert.equal(await page.locator('#list .asset').count()>0,true);
+    await page.fill('#search','ARG');await page.fill('#search','');
+    await page.selectOption('#region','');
+    const original=w.x.$Pick;
+    const next=w.book().find(s=>s.$kind===1&&s.$active&&s.$id!==original&&s.$valid);
+    await page.fill('#search',next.$code);
+    await click('[data-symbol="'+next.$id+'"]');
+    await page.waitForFunction(()=>document.querySelector('#ohlc').textContent.length>6);
+    assert.equal(w.x.$Pick,original);
+    await page.fill('#search','');
+    await click('[data-position="1"]');
+    await click('[data-period="1"]');
+    await click('[data-contract="1"]');await click('[data-side="-1"]');await click('[data-lev="20"]');
+    await page.fill('#quantity','12');await page.selectOption('#method','down');
+    await page.fill('#price','21.23');await page.check('#auto');await page.fill('#cap','300');
+    await confirm('#submit');
+    const leg=w.book()[original-1];assert.equal(leg.$order,-2);assert.equal(leg.$orderlev,20);
+    assert.equal(leg.$trigger,-1);assert.equal(leg.$size,12);assert.equal(leg.$ordercap,30000);
+    await selectTab(1);await confirm('[data-cancel]');
+    assert.equal(leg.$order,0);
+    await page.selectOption('#method','market');await confirm('#submit');
+    const p=w.x.$Positions.at(-1);
+    assert.equal(p.$side,-1);assert.equal(p.$autoCap,30000);
+    await selectTab(0);await click('[data-position="'+p.$ticket+'"]');
+    await click('[data-manage="increase"]');await page.fill('#adjust','2');await confirm('[data-policy="increase"]');
+    assert.equal(p.$qty,14);
+    await click('[data-manage="policy"]');await page.fill('#autoLimit','450');await confirm('[data-policy="autofund"]');
+    assert.equal(p.$autoCap,45000);
+    await click('[data-manage="policy"]');await page.fill('#exitPrice','88.80');await confirm('[data-policy="atexit"]');
+    assert.equal(p.$exitPrice,8880);assert.equal(p.$exitWhen,1);
+    await click('[data-manage="fund"]');await page.fill('#adjust','123.45');await confirm('[data-policy="fund"]');
+    assert.equal(p.$extra,12345);
+    await confirm('[data-manage="close"]');
+    assert.ok(!w.x.$Positions.includes(p));
+    await click('[data-contract="0"]');await click('[data-side="1"]');
+    await page.fill('#quantity','15');await click('#submit');await page.waitForSelector('#confirm');
+    const count=w.x.$Positions.length;
+    w.step();script.changed();
+    await page.waitForSelector('#modal',{state:'hidden'});assert.equal(w.x.$Positions.length,count);
+    await click('#toast button');
+    script.paused(true);await page.getByText('游戏暂停',{exact:true}).waitFor();
+    assert.ok(await page.locator('#submit').isDisabled());
+    await shot('paused');script.paused(false);
+    await page.getByText('游戏运行中',{exact:true}).waitFor();
+    await click('[data-type="3"]');await click('#list .asset');
+    await until(async()=>/\.\d{4}/.test(await text('.latest strong')),'four decimals on forex');
+    await click('[data-type="4"]');await click('#list .asset');
+    assert.ok(await page.locator('[data-contract="0"]').isDisabled());
+    await click('[data-type="1"]');await click('[data-position="1"]');
+    await click('[data-act="api"]');assert.ok((await text('#modal')).includes('--mcp'));
+    await click('[data-act="back"]');await click('[data-act="colors"]');await click('#toast button');
+    for(const [width,height] of [[1920,1080],[1366,768],[1270,720],[1024,768],[840,850],[620,720],[390,844]]){
+      await page.setViewportSize({width,height});await wait(100);
+      const views=width<=960?['list','chart','trade','ledger']:['wide'];
+      for(const view of views){
+        if(view!=='wide')await click('[data-screen="'+view+'"]');
+        const over=await page.evaluate(()=>[...document.querySelectorAll('header,main,.market,.chart,.order,.ledger,.ticker,.number,.metrics')].filter(el=>
+          el.clientWidth&&el.scrollWidth>el.clientWidth+2).map(el=>el.id||el.className||el.tagName));
+        assert.deepEqual(over,[],width+' '+view+' overflow '+over);
+        if([1920,1366,1024,390].includes(width))await shot('view-'+width+'-'+view);
+      }
+    }
+    await page.reload();await page.waitForSelector('#desk');await checkAmount();
+    script.open();const replacement=await appWindow();await page.waitForSelector('#lobby');
+    assert.equal(await page.locator('#list .asset').count(),0);
+    await page.goto(origin+'/#pair='+replacement);await page.waitForSelector('#desk');
+    await checkAmount();assert.equal(page.url(),origin+'/');
+    assertOK();
+    console.log('Live Chrome passed · scoped authorization, search, charts, orders, edits, collateral, exit, invalidation, pause, reset and 7 additional viewports.');
+  }catch(e){
+    await shot('failed');
+    console.error((await page.locator('body').innerText()).slice(-550));assertOK();throw e;
+  }
+}
+async function disconnect(){
+  stalled=true;await at('stale');
+  await req('/api/v1/snapshot',readKey,undefined,503);
+  stalled=false;await at('running');
+  w.runCue('WebReload',{});
+  script.run('signals.X4M_Live_End("X4M_Live_End",0);assert(not desk.live.active)');
+  await at('waiting');
+  await req('/api/v1/snapshot',readKey,undefined,503);
+  write('EXIT');await at('offline');
+  assert.equal(w.player.money,wallet);assert.deepEqual(w.world.transfers,[]);
+  assertOK();
+  console.log('Disconnected safely · stale heartbeat, save reload, game exit, no access to cached data and no wallet changes.');
+}
+try{
+  await realtime();
+  await analyze();
+  if(process.argv[3]&&process.argv[3]!=='-')await website(process.argv[3]);
+  await disconnect();
+} catch(e){
+  if(err)throw err;
+  throw e;
+}finally{
+  clearInterval(pulse);
+  if(mcp&&!mcp.stdin.writableEnded)mcp.stdin.end();
+  if(web)await web.close();
+  if(host.exitCode===null)host.stdin.end('QUIT\n');
+  const result=await exited;
+  script.dispose();
+  if(result!==0)console.error('Live test process exit code',result);
+}

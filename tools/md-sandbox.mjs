@@ -174,7 +174,12 @@ function run(nodes,ctx){
         ctx.world.transfers.push(direction*paid);
         const [obj,key]=expression(n.result).location(ctx);obj[key]=paid;
       }
-      else if(n.tag==='raise_lua_event'){assert.equal(value('name'),'X4M_Snapshot');ctx.world.events++}
+      else if(n.tag==='raise_lua_event'){
+        const name=value('name');
+        if(name==='X4M_Live')ctx.world.webEvents=(ctx.world.webEvents||0)+1;
+        else if(name==='X4M_Live_End')ctx.world.webResets=(ctx.world.webResets||0)+1;
+        else {assert.equal(name,'X4M_Snapshot');ctx.world.events++}
+      }
       else if(!['debug_text','reset_cue'].includes(n.tag))throw Error('Unhandled MD action '+n.tag);
     }catch(e){throw Error([n.tag,n.ref,n.name,n.value||n.exact,e.message].join(' '))}
   }

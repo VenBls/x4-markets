@@ -2222,6 +2222,7 @@
 
     <library name="Record" purpose="include_actions">
       <actions>
+        <set_value name="$Applied" exact="true"/>
         <append_to_list name="Exchange.$Fills" exact="table[$minute=Exchange.$Minute,$id=$Leg.$id,$text=$Answer,$op=$Op]"/>
         <do_if value="Exchange.$Fills.count gt 60"><remove_value name="Exchange.$Fills.{1}"/></do_if>
       </actions>
@@ -2230,7 +2231,7 @@
       <actions>
         <set_value name="$PI" exact="0"/>
         <do_for_each in="Exchange.$Positions" name="$TestP" counter="$PosIndex">
-          <do_if value="$TestP.$symbol == $Leg.$id and ($TestP.$ticket == Exchange.$Ticket or (Exchange.$Ticket == 0 and $TestP.$side != 0 and $PI == 0))">
+          <do_if value="$TestP.$symbol == $Leg.$id and ($TestP.$ticket == $RequestTicket or ($RequestTicket == 0 and $TestP.$side != 0 and $PI == 0))">
             <set_value name="$PI" exact="$PosIndex"/>
           </do_if>
         </do_for_each>
@@ -2380,7 +2381,7 @@
               <do_else><set_value name="$Answer" exact="'资金不足或补仓后数量超出上限'"/></do_else>
             </do_elseif>
             <do_elseif value="$Op == 'fund' or $Op == 'add'">
-              <set_value name="$TopUp" exact="if $Op == 'add' then 50000 else Exchange.$Amount"/>
+              <set_value name="$TopUp" exact="if $Op == 'add' then 50000 else $RequestAmount"/>
               <do_if value="$P.$side != 0 and $TopUp gt 0 and $TopUp le Exchange.$Cash">
                 <set_value name="$P.$extra" operation="add" exact="$TopUp"/>
                 <set_value name="Exchange.$Cash" operation="subtract" exact="$TopUp"/>
@@ -2399,6 +2400,7 @@
               <do_else><set_value name="$Answer" exact="'数量不足或持股已冻结，请先撤单'"/></do_else>
             </do_elseif>
             <do_elseif value="$Op == 'guard' and $P.$side != 0">
+              <set_value name="$Applied" exact="true"/>
               <set_value name="$P.$guard" exact="1 - $P.$guard"/>
               <set_value name="$Answer" exact="if $P.$guard then '已为本笔设置止损 3% 和止盈 5%' else '本笔止盈止损已关闭'"/>
             </do_elseif>
@@ -2411,8 +2413,8 @@
       <actions>
         <set_value name="$Bid" exact="$Op == 'bid' or $Op == 'limitlong'"/>
         <set_value name="$OrderKind" exact="if $Op == 'bid' then 1 else if $Op == 'ask' then -1 else if $Op == 'limitlong' then 2 else -2"/>
-        <set_value name="$LimitCost" exact="if Exchange.$Limit gt 0 then Exchange.$Limit else [1,($Leg.$price * (if $Bid then 0.99 else 1.01))i].max"/>
-        <set_value name="$Lev" exact="if abs($OrderKind) == 1 then 1 else Exchange.$Lev"/>
+        <set_value name="$LimitCost" exact="if $RequestLimit gt 0 then $RequestLimit else [1,($Leg.$price * (if $Bid then 0.99 else 1.01))i].max"/>
+        <set_value name="$Lev" exact="if abs($OrderKind) == 1 then 1 else $DealLev"/>
         <set_value name="$Gross" exact="($LimitCost)L * $Units"/>
         <set_value name="$PendingFee" exact="((($Gross) - (($Gross) % (1000))) / (1000))L + (if (($Gross) % (1000)) gt 0 then 1 else 0)"/>
         <set_value name="$Lock" exact="((($Gross) - (($Gross) % ($Lev))) / ($Lev))L + (if (($Gross) % ($Lev)) gt 0 then 1 else 0)"/>
@@ -2423,20 +2425,21 @@
         <do_elseif value="Exchange.$Debt gt 0 and Exchange.$Minute ge Exchange.$Due and $OrderKind != -1">
           <set_value name="$Answer" exact="'贷款逾期，仅允许减仓'"/>
         </do_elseif>
-        <do_elseif value="Exchange.$Trigger == 0 and $Leg.$active and not ($Leg.$kind == 1 and ((@$Leg.$band == 1 and $Bid) or (@$Leg.$band == -1 and $OrderKind == -2))) and (($Bid and $Leg.$price le $LimitCost) or (not $Bid and $Leg.$price ge $LimitCost))">
+        <do_elseif value="$RequestTrigger == 0 and $Leg.$active and not ($Leg.$kind == 1 and ((@$Leg.$band == 1 and $Bid) or (@$Leg.$band == -1 and $OrderKind == -2))) and (($Bid and $Leg.$price le $LimitCost) or (not $Bid and $Leg.$price ge $LimitCost))">
           <set_value name="$Op" exact="if $OrderKind == 1 then 'buy' else if $OrderKind == -1 then 'sell' else if $OrderKind == 2 then 'long' else 'short'"/>
           <include_actions ref="Deal"/>
         </do_elseif>
         <do_elseif value="$Lock le Exchange.$Cash and ($OrderKind != -1 or $Leg.$qty ge $Units)">
+          <set_value name="$Applied" exact="true"/>
           <set_value name="$Leg.$order" exact="$OrderKind"/>
           <set_value name="$Leg.$limit" exact="$LimitCost"/>
           <set_value name="$Leg.$size" exact="$Units"/>
           <set_value name="$Leg.$orderlev" exact="$Lev"/>
-          <set_value name="$Leg.$trigger" exact="Exchange.$Trigger"/>
+          <set_value name="$Leg.$trigger" exact="$RequestTrigger"/>
           <set_value name="$Leg.$ordercap" exact="if abs($OrderKind) == 2 then $StartCap else 0L"/>
           <set_value name="$Leg.$locked" exact="$Lock"/>
           <set_value name="Exchange.$Cash" operation="subtract" exact="$Lock"/>
-          <set_value name="$Answer" exact="$Leg.$name + (if Exchange.$Trigger == 0 then ' 委托已登记' else ' 条件单已登记，下次有效报价起检查') + '，已冻结所需资金或持股'"/>
+          <set_value name="$Answer" exact="$Leg.$name + (if $RequestTrigger == 0 then ' 委托已登记' else ' 条件单已登记，下次有效报价起检查') + '，已冻结所需资金或持股'"/>
         </do_elseif>
         <do_else><set_value name="$Answer" exact="'挂单所需资金或可卖数量不足'"/></do_else>
       </actions>
@@ -2794,6 +2797,7 @@
           <set_value name="$Tag" exact="'%s #%s　'.[$Leg.$code,$P.$ticket]"/>
           <do_if value="$Op == 'stopfund'">
             <set_value name="$P.$autoCap" exact="0L"/>
+            <set_value name="$Applied" exact="true"/>
             <set_value name="$Answer" exact="$Tag + '自动追保已关闭，历史用量保留。'"/>
           </do_if>
           <do_elseif value="$Op == 'autofund'">
@@ -2801,22 +2805,25 @@
             <do_if value="Exchange.$Debt gt 0 and Exchange.$Minute ge Exchange.$Due">
               <set_value name="$Answer" exact="'贷款逾期，暂停自动追保。'"/>
             </do_if>
-            <do_elseif value="Exchange.$AutoBudget le $P.$autoUsed">
+            <do_elseif value="$StartCap le $P.$autoUsed">
               <set_value name="$Answer" exact="'上限需高于本笔累计已追金额，或选择关闭自动追保。'"/>
             </do_elseif>
             <do_else>
-              <set_value name="$P.$autoCap" exact="Exchange.$AutoBudget"/>
+              <set_value name="$P.$autoCap" exact="$StartCap"/>
+              <set_value name="$Applied" exact="true"/>
               <set_value name="$Answer" exact="$Tag + '自动追保生效，累计上限 ' + (($P.$autoCap)ct).formatted.{'%cs'}"/>
             </do_else>
           </do_elseif>
           <do_elseif value="$Op == 'noexit'">
             <set_value name="$P.$exitWhen" exact="0"/>
             <set_value name="$P.$exitPrice" exact="0"/>
+            <set_value name="$Applied" exact="true"/>
             <set_value name="$Answer" exact="$Tag + '已撤销到价平仓。'"/>
           </do_elseif>
           <do_elseif value="$Op == 'atexit'">
-            <set_value name="$P.$exitWhen" exact="Exchange.$Trigger"/>
-            <set_value name="$P.$exitPrice" exact="Exchange.$Limit"/>
+            <set_value name="$P.$exitWhen" exact="$RequestTrigger"/>
+            <set_value name="$P.$exitPrice" exact="$RequestLimit"/>
+            <set_value name="$Applied" exact="true"/>
             <set_value name="$Answer" exact="$Tag + '已登记到价平仓，下一次有效报价起检查。'"/>
           </do_elseif>
         </do_else>
@@ -2980,15 +2987,11 @@
       </actions>
     </library>
 
-    <library name="Execute" purpose="include_actions">
+    <!-- Both clients settle here with cue-local parameters. The browser may
+         never reuse a native confirmation or change its selected instrument. -->
+    <library name="MarketOrder" purpose="include_actions">
       <actions>
-        <include_actions ref="NetValue"/>
-        <set_value name="$Leg" exact="Exchange.$Book.{Exchange.$Pick}"/>
-        <set_value name="$Units" exact="Exchange.$Qty"/>
-        <set_value name="$Op" exact="Exchange.$Pending"/>
-        <set_value name="$Answer" exact="'未执行，条件不符'"/>
-        <set_value name="$DealLev" exact="Exchange.$Lev"/>
-        <set_value name="$StartCap" exact="if @Exchange.$AutoBudget != null then Exchange.$AutoBudget else 0L"/>
+        <set_value name="$Applied" exact="false"/>
         <do_if value="['buy','sell','long','short','increase','fund','reduce','close','add','guard'].indexof.{$Op}">
           <include_actions ref="Deal"/>
         </do_if>
@@ -3000,8 +3003,28 @@
         </do_elseif>
         <do_elseif value="$Op == 'cancel' and $Leg.$order != 0">
           <include_actions ref="Unlock"/>
+          <set_value name="$Applied" exact="true"/>
           <set_value name="$Answer" exact="$Leg.$name + ' 委托已撤销，冻结已解除'"/>
         </do_elseif>
+      </actions>
+    </library>
+
+    <library name="Execute" purpose="include_actions">
+      <actions>
+        <include_actions ref="NetValue"/>
+        <set_value name="$Leg" exact="Exchange.$Book.{Exchange.$Pick}"/>
+        <set_value name="$Units" exact="Exchange.$Qty"/>
+        <set_value name="$Op" exact="Exchange.$Pending"/>
+        <set_value name="$Answer" exact="'未执行，条件不符'"/>
+        <set_value name="$DealLev" exact="Exchange.$Lev"/>
+        <set_value name="$StartCap" exact="if @Exchange.$AutoBudget != null then Exchange.$AutoBudget else 0L"/>
+        <do_if value="['buy','sell','long','short','bid','ask','limitlong','limitshort','cancel','increase','reduce','close','fund','guard','autofund','stopfund','atexit','noexit','add'].indexof.{$Op}">
+          <set_value name="$RequestTicket" exact="Exchange.$Ticket"/>
+          <set_value name="$RequestAmount" exact="Exchange.$Amount"/>
+          <set_value name="$RequestLimit" exact="Exchange.$Limit"/>
+          <set_value name="$RequestTrigger" exact="@Exchange.$Trigger"/>
+          <include_actions ref="MarketOrder"/>
+        </do_if>
         <do_elseif value="['loan','loan20','loan50'].indexof.{$Op}">
           <include_actions ref="Originate"/>
         </do_elseif>
@@ -3142,6 +3165,15 @@
         <set_value name="$Packet.$limit" exact="Exchange.$Limit"/>
         <set_value name="$Packet.$trigger" exact="@Exchange.$Trigger"/>
         <set_value name="$Packet.$autocap" exact="@Exchange.$AutoBudget"/>
+        <include_actions ref="QuoteRows"/>
+        <set_value name="$Packet.$span" exact="@Exchange.$Span"/>
+        <do_if value="@Exchange.$Scope gt 0"><include_actions ref="Survey"/></do_if>
+        <set_value name="player.entity.$X4M_Exchange_Snapshot" exact="$Packet"/>
+        <raise_lua_event name="'X4M_Snapshot'" param="player.entity"/>
+      </actions>
+    </library>
+    <library name="QuoteRows" purpose="include_actions">
+      <actions>
         <set_value name="$Packet.$seconds" exact="[0,((Exchange.$NextAt - player.age) / 1s)f].max"/>
         <do_for_each name="$R" in="Exchange.$Regions">
           <append_to_list name="$Packet.$regions" exact="table[$open=$R.$open,$halt=@$R.$halt,$report=$R.$report,$venue=$R.$info.$venue,$code=$R.$info.$code,$title=$R.$info.$title,$currency=$R.$info.$cashname,$offset=$R.$info.$shift,$count=(if @$R.$listingCount != null then $R.$listingCount else $R.$issuers),$up=@$R.$up,$down=@$R.$down,$total=@$R.$total,$enemies=@$R.$enemies,$land=@$R.$land,$military=@$R.$shipCount,$yards=@$R.$shipyards,$plants=@$R.$plants,$running=@$R.$working,$capacity=@$R.$capacity,$buffer=@$R.$buffer,$links=@$R.$links,$fxnote=@$R.$fxnote,$shortage=@$R.$shortage,$parts=@$R.$parts,$queued=@$R.$queued,$building=@$R.$building,$flow=@$R.$flow,$turnover=@$R.$turnover,$warLost=@$R.$warLost,$tradeLost=@$R.$tradeLost,$killedValue=@$R.$killedValue,$builtValue=@$R.$builtValue,$deliveries=@$R.$deliveries,$replacement=@$R.$replacement,$tradeCount=@$R.$tradeCount,$warCount=@$R.$warCount,$health=@$R.$health,$alert=@$R.$alert,$surprise=@$R.$surprise,$priorAlert=@$R.$priorAlert,$intensity=@$R.$intensity,$panic=@$R.$panic,$commerce=@$R.$commerce,$staff=@$R.$staff,$ideal=@$R.$ideal,$exposed=@$R.$exposed,$burn=@$R.$burn]"/>
@@ -3176,7 +3208,7 @@
             <set_value name="$Mark.$delta" exact="$Leg.$price - $Leg.$ref"/>
           </do_if>
           <do_if value="$Leg.$id ge 15 and $Leg.$id le 17"><set_value name="$Mark.$quoteCountry" exact="Exchange.$QuoteFX.{$Leg.$id - 14}"/></do_if>
-          <do_if value="$Leg.$id == Exchange.$Pick">
+          <do_if value="$Leg.$id == $Packet.$selected">
             <set_value name="$Mark.$bars" exact="$Leg.$bars"/>
             <do_if value="@$Leg.$periods != null"><set_value name="$Mark.$periods" exact="$Leg.$periods"/></do_if>
             <set_value name="$Mark.$tape" exact="$Leg.$tape"/>
@@ -3213,10 +3245,80 @@
           </do_if>
           <append_to_list name="$Packet.$items" exact="$Mark"/>
         </do_for_each>
-        <set_value name="$Packet.$span" exact="@Exchange.$Span"/>
-        <do_if value="@Exchange.$Scope gt 0"><include_actions ref="Survey"/></do_if>
-        <set_value name="player.entity.$X4M_Exchange_Snapshot" exact="$Packet"/>
-        <raise_lua_event name="'X4M_Snapshot'" param="player.entity"/>
+      </actions>
+    </library>
+
+    <!-- The browser can read or submit one already reviewed market instruction.
+         It has no route to Input, Execute, WalletTransfer or the native draft.
+         The temporary response contains no wallet, credit file or station handles. -->
+    <library name="LiveSnapshot" purpose="include_actions">
+      <actions>
+        <include_actions ref="NetValue"/>
+        <set_value name="$Packet" exact="table[$rev=Exchange.$Revision,$minute=Exchange.$Minute,$cash=Exchange.$Cash,$nav=Exchange.$NAV,$float=Exchange.$Float,$invested=Exchange.$Invested,$locked=Exchange.$Frozen,$holding=Exchange.$Holding,$orders=Exchange.$Orders,$red=Exchange.$RedUp,$selected=$WebID,$busy=Exchange.$Pending != '',$items=[],$regions=[],$positions=Exchange.$Positions,$fills=Exchange.$Fills,$news=[],$channel=Exchange.$WebChannel,$receipt=$WebReceipt,$answer=$WebResult,$applied=$Applied]"/>
+        <do_for_each in="Exchange.$History" name="$WebStory">
+          <do_if value="@$WebStory.$category != 4 or @$WebStory.$id gt 0">
+            <append_to_list name="$Packet.$news" exact="$WebStory"/>
+          </do_if>
+        </do_for_each>
+        <include_actions ref="QuoteRows"/>
+        <set_value name="player.entity.$X4M_Live" exact="$Packet"/>
+        <raise_lua_event name="'X4M_Live'" param="player.entity"/>
+      </actions>
+    </library>
+    <library name="LiveTrade" purpose="include_actions">
+      <actions>
+        <set_value name="$WebResult" exact="'请求参数无效，未执行。'"/>
+        <set_value name="$Op" exact="@$Request.$cmd"/>
+        <set_value name="$WebValid" exact="false"/>
+        <do_if value="Exchange.$Pending != ''">
+          <set_value name="$WebResult" exact="'游戏中有待确认操作，请先在游戏里处理。'"/>
+        </do_if>
+        <do_elseif value="@$Request.$rev != Exchange.$Revision or @$Request.$price != Exchange.$Book.{$WebID}.$price">
+          <set_value name="$WebResult" exact="'行情或账户已更新，请重新核价。'"/>
+        </do_elseif>
+        <do_elseif value="['buy','sell','long','short','bid','ask','limitlong','limitshort','cancel','increase','reduce','close','fund','guard','autofund','stopfund','atexit','noexit'].indexof.{$Op} and $WebReceipt gt @Exchange.$WebSequence">
+          <set_value name="$WebValid" exact="(typeof @$Request.$qty).isnumeric and $Request.$qty ge 1 and $Request.$qty le 1000000 and $Request.$qty == ($Request.$qty)i"/>
+          <do_if value="not ((typeof @$Request.$ticket).isnumeric and $Request.$ticket ge 0 and $Request.$ticket le 2000000000 and $Request.$ticket == ($Request.$ticket)i)"><set_value name="$WebValid" exact="false"/></do_if>
+          <do_if value="not ((typeof @$Request.$lev).isnumeric and $Request.$lev ge 2 and $Request.$lev le 100 and $Request.$lev == ($Request.$lev)i)"><set_value name="$WebValid" exact="false"/></do_if>
+          <do_if value="not ((typeof @$Request.$limit).isnumeric and $Request.$limit ge 0 and $Request.$limit le 10000000 and $Request.$limit == ($Request.$limit)i)"><set_value name="$WebValid" exact="false"/></do_if>
+          <do_if value="not ((typeof @$Request.$amount).isnumeric and $Request.$amount ge 0 and $Request.$amount le 1000000000 and $Request.$amount == ($Request.$amount)i)"><set_value name="$WebValid" exact="false"/></do_if>
+          <do_if value="not ((typeof @$Request.$autocap).isnumeric and $Request.$autocap ge 0 and $Request.$autocap le 1000000000 and $Request.$autocap == ($Request.$autocap)i) or not [-1,0,1].indexof.{@$Request.$trigger}"><set_value name="$WebValid" exact="false"/></do_if>
+          <do_if value="$WebValid">
+            <set_value name="$NeedsTicket" exact="['increase','reduce','close','fund','guard','autofund','stopfund','atexit','noexit'].indexof.{$Op}"/>
+            <set_value name="$NeedsPrice" exact="['bid','ask','limitlong','limitshort','atexit'].indexof.{$Op}"/>
+            <do_if value="(if $NeedsTicket then $Request.$ticket == 0 else $Request.$ticket != 0) or (if $NeedsPrice then $Request.$limit == 0 else $Request.$limit != 0 or $Request.$trigger != 0)">
+              <set_value name="$WebValid" exact="false"/>
+            </do_if>
+            <do_if value="($Op == 'atexit' and $Request.$trigger == 0) or (if $Op == 'fund' then $Request.$amount == 0 else $Request.$amount != 0)">
+              <set_value name="$WebValid" exact="false"/>
+            </do_if>
+            <do_if value="($Op == 'autofund' and $Request.$autocap == 0) or ($Request.$autocap gt 0 and not ['long','short','limitlong','limitshort','autofund'].indexof.{$Op})">
+              <set_value name="$WebValid" exact="false"/>
+            </do_if>
+          </do_if>
+        </do_elseif>
+        <do_if value="$WebValid">
+          <set_value name="Exchange.$WebSequence" exact="$WebReceipt"/>
+          <include_actions ref="NetValue"/>
+          <set_value name="$Leg" exact="Exchange.$Book.{$WebID}"/>
+          <set_value name="$Units" exact="($Request.$qty)i"/>
+          <set_value name="$DealLev" exact="($Request.$lev)i"/>
+          <set_value name="$RequestTicket" exact="($Request.$ticket)i"/>
+          <set_value name="$RequestLimit" exact="($Request.$limit)i"/>
+          <set_value name="$RequestTrigger" exact="($Request.$trigger)i"/>
+          <set_value name="$RequestAmount" exact="($Request.$amount)L"/>
+          <set_value name="$StartCap" exact="($Request.$autocap)L"/>
+          <set_value name="$Answer" exact="'未找到可撤销的委托。'"/>
+          <include_actions ref="MarketOrder"/>
+          <set_value name="$WebResult" exact="$Answer"/>
+          <set_value name="Exchange.$Message" exact="'网页交易　' + $Answer"/>
+          <set_value name="$Story" exact="Exchange.$Message"/>
+          <set_value name="$StoryID" exact="$WebID"/>
+          <set_value name="$Category" exact="4"/>
+          <include_actions ref="Publish"/>
+          <set_value name="Exchange.$Revision" operation="add"/>
+          <do_if value="Exchange.$Visible"><include_actions ref="Snapshot"/></do_if>
+        </do_if>
       </actions>
     </library>
 
@@ -3329,6 +3431,55 @@
               <do_if value="Exchange.$Visible"><include_actions ref="Snapshot"/></do_if>
             </do_if>
             <reset_cue cue="this"/>
+          </actions>
+        </cue>
+        <!-- A saved game can contain a live channel number. It cannot grant
+             access to the old web tab, even if the game clock jumps forward. -->
+        <cue name="WebReload" namespace="this" instantiate="true">
+          <conditions>
+            <event_game_loaded/>
+          </conditions>
+          <actions>
+            <set_value name="Exchange.$WebChannel" exact="0"/>
+            <set_value name="Exchange.$WebSequence" exact="0"/>
+            <do_if value="@player.entity.$X4M_Live != null">
+              <remove_value name="player.entity.$X4M_Live"/>
+            </do_if>
+            <raise_lua_event name="'X4M_Live_End'" param="0"/>
+          </actions>
+        </cue>
+        <cue name="WebInput" namespace="this" instantiate="true">
+          <conditions>
+            <event_ui_triggered screen="'X4M_Web'" control="'trade'"/>
+          </conditions>
+          <actions>
+            <set_value name="$Request" exact="event.param3"/>
+            <do_if value="(typeof @$Request.$channel).isnumeric and $Request.$channel ge 1 and $Request.$channel le 2000000000 and $Request.$channel == ($Request.$channel)i">
+              <do_if value="@$Request.$cmd == 'connect' and Exchange.$Visible">
+                <set_value name="Exchange.$WebChannel" exact="($Request.$channel)i"/>
+                <set_value name="Exchange.$WebSequence" exact="0"/>
+              </do_if>
+              <do_if value="@$Request.$channel == @Exchange.$WebChannel">
+                <do_if value="@$Request.$cmd == 'disconnect'">
+                  <remove_value name="player.entity.$X4M_Live"/>
+                  <set_value name="Exchange.$WebChannel" exact="0"/>
+                </do_if>
+                <do_elseif value="@$Request.$cmd == 'received'">
+                  <remove_value name="player.entity.$X4M_Live"/>
+                </do_elseif>
+                <do_elseif value="(typeof @$Request.$symbol).isnumeric and $Request.$symbol ge 1 and $Request.$symbol le Exchange.$Book.count and $Request.$symbol == ($Request.$symbol)i">
+                  <set_value name="$WebID" exact="($Request.$symbol)i"/>
+                  <set_value name="$WebReceipt" exact="0"/>
+                  <set_value name="$Applied" exact="false"/>
+                  <set_value name="$WebResult" exact="''"/>
+                  <do_if value="not ['connect','sync'].indexof.{@$Request.$cmd} and (typeof @$Request.$receipt).isnumeric and $Request.$receipt ge 1 and $Request.$receipt le 2000000000 and $Request.$receipt == ($Request.$receipt)i">
+                    <set_value name="$WebReceipt" exact="($Request.$receipt)i"/>
+                    <include_actions ref="LiveTrade"/>
+                  </do_if>
+                  <include_actions ref="LiveSnapshot"/>
+                </do_elseif>
+              </do_if>
+            </do_if>
           </actions>
         </cue>
         <cue name="Input" namespace="this" instantiate="true">

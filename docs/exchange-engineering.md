@@ -5,11 +5,12 @@
 ## 实现分层
 
 - [市场脚本](../extension/x4m_exchange/md/x4m_exchange.xml)在 Mission Director 的 `Exchange` 根 cue 下维护时间、标的、持仓、逐仓保证金、条件单、贷款、企业发行、K 线和事件。独立维护账户信用历史，使用 `X4M_Area` 和 `X4M_Exchange_Snapshot` 向界面提供区域与市场快照。仅在玩家确认出入金后请求游戏钱包划转。游戏脚本无需扫描存档、进程注入、联网或外部交易软件。
-- [菜单](../extension/x4m_exchange/ui/market.lua)使用原版 `Helper.registerMenu` 及 `createGraph`。在顶部菜单提供入口，同时通过 `InteractMenu.prepareActions` 调用原函数后追加右键入口。它依赖当前 9.00 内部菜单的结构，可能与覆盖同一函数的其他模组冲突。没有替换原版文件。`ui.xml` 只引用两个基础 UI 依赖，外部菜单、热键和管道 API 没有打包。
+- [菜单](../extension/x4m_exchange/ui/market.lua)使用原版 `Helper.registerMenu` 及 `createGraph`。顶部菜单保留地图旁的行情入口。`DockedMenu.createTopLevel` 调用原函数后给飞船和泊位交互页加一行文字按钮，`InteractMenu.prepareActions` 保留地图右键入口。`ui.xml` 声明三个原版依赖。未覆盖游戏文件，其他同类菜单 Mod 仍可能影响入口。
+- [可选网页连接](../extension/x4m_exchange/ui/live.lua)仅在玩家点击后调用已安装的 SirNukes 接口。游戏 MD 是唯一交易账本。[助手、MCP 与 HTTP](../live/README.md)分别管理本机授权、只读工具和查询。网页交易与只读分析使用两套凭据，游戏内资金划转走独立的原生命令。
 - 请求经 `AddUITriggeredEvent` 发送命令名、标的、数量、杠杆、价格条件、仓位编号和行情版本。`event_ui_triggered` 检查版本和选项白名单，确认后从脚本账本取数量、价格及杠杆。不能由 UI 指定成交价、现金或盈亏。换标的、改数量、新报价都会使原确认失效。脚本把精简快照写入 `player.entity.$X4M_Exchange_Snapshot`，以 `raise_lua_event` 唤醒窗口。菜单读取后重新排版。只有选中标的附带 72 个有效分时价和各周期最近 32 根 K 线。3、6、15、30 分钟分别聚合。先计算均线和 MACD，再截取最近 24 根 K 线用于绘制。通信方式可参照[官方说明](https://wiki.egosoft.com/X4%20Foundations%20Wiki/Modding%20Support/UI%20Modding%20support/Talking%20with%20MD%20and%20AI%20scripts/)。
 - [桌面离线试盘](../lite/index.html)是独立交互实验。[企业研究室](../universe/index.html)是根据两个独立快照做的敏感度比较。两个文件内嵌各自数据，打开后不会加载用户电脑上的其他文件。
 - [三栏交易终端](../desk/README.md)提供全市场存档回放和补仓练习。v1.10 已将主要交互迁入原生控件。网页有回放时钟和历史样本，游戏内按本局时间推进。
-- [战局推演室](../lab/README.md)用 Worker 解释 v1.11 的市场动作树，在同一背景中比较受冲击与无干预的两条路径。可按游戏分钟重放战争、缺料、交易和强平。
+- [战局推演室](../lab/README.md)用 Worker 解释 v1.12 的市场动作树，在同一背景中比较受冲击与无干预的两条路径。可按游戏分钟重放战争、缺料、交易和强平。推演室独立运行，不与网页助手通信。
 
 ## 本机 9.00 的脚本依据
 
@@ -59,7 +60,10 @@ npm install --prefix .\local\lua --no-save --ignore-scripts --no-audit --no-fund
 npm install --prefix .\local\desk-browser --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
 .\tools\verify.ps1 -GamePath 'D:\Steam\steamapps\common\X4 Foundations' -DomPrefix .\local\dom -LuaPrefix .\local\lua -DeskBrowserPrefix .\local\desk-browser -NativeUi
 .\tools\package-exchange.ps1
+.\tools\package-live.ps1
 ```
+
+打包后可在 X4 和助手均关闭时运行 `node tools/test-live-package.mjs`，或在命令后传入完整解压的助手目录。它会短暂使用本机正式端口，核对离线状态、内嵌页面、查询拒绝和 MCP 工具后，通过助手的 `q` 命令正常退出。
 
 复查原始存档还可传入 `-Sample9`、`-Independent9`、`-Earlier8` 和 `-Later8`。这些参数只用于对应的原研究样本。验证命令按文件内容比对，不应把其他开局当成同一基线。项目没有保存玩家账户、种子、会话标识或原始存档。
 
@@ -70,8 +74,18 @@ npm install --prefix .\local\desk-browser --no-save --ignore-scripts --no-audit 
 | `tools/test-menu.lua` | 用上一步生成的快照调用真实 Lua 菜单脚本。模拟控件检查五页、四组标的、七档视口、计时、筛选、K 线、调整、确认及回退列表 | 无法证明真实 UI 环境会加载、接收事件或正确显示中文 |
 | `tools/test-flow.mjs` | 菜单实际发出 47 条请求，经离线动作解释器更新账本，再将结果送回菜单。检查同标的多笔管理、分批扣费、撤单、条件交易、追保、钱包划转和过期预览 | 不包含引擎内消息序列化与渲染调度 |
 | `tools/test-native-ui.mjs` | 可选 `-NativeUi` 从本机 9.00 游戏包读入原版控件实现，在内存中验证窗口、布局和描述符。固定了对应文件的校验值 | 原生绘制调用以测试函数代替。实际画面、按键与鼠标仍需实测 |
+| `tools/test-live-md.mjs` | 网页交易 18 个动作、19 个禁止的指令、过期价格、序号重放、读档和原生确认保护 | 无真实游戏进程 |
+| `tools/test-live.mjs` 与 `tools/LiveTests` | 独立 Windows 测试管道、原 Mod Lua、MD 测试对象、.NET 本机 HTTP、7 个只读 MCP 工具。可选 Chrome 交互及断线、暂停、切档。`-NativeUi` 在本机有 SirNukes 时还可运行哈希已核对的 1.95 Lua 接口 | 游戏时钟和原生管道 DLL 由测试边界代替。测试不连接实际游戏或使用实际凭据 |
 | `tools/test-lite.mjs`、`tools/test-screens.mjs` | 19 组引擎情景含 40 组组合对账，两个网页的 DOM 交互与对照数据 | 不替代游戏实机测试。离线期货和股价均为提案中的模拟值 |
 | `tools/test-lab.mjs`、`tools/test-lab-screen.mjs` | 8 种情景、218 帧、4,620 次市值加权收益复算。Chrome 复核 7 种宽度、条件交易、追保、战报和逐站信息 | 兵力、战区、战损、工人和部分逐站输入为对照实验参数 |
+
+## v1.12 两种交易入口与只读分析
+
+`WebInput` 将网页的标的、编号、数量、价格和杠杆保存在本次调用里。`MarketOrder` 与原生菜单共用成交、限价、追保和结算逻辑。网页事件按操作白名单、会话、订单序号、待确认状态、版本和当前价格校验。`WebReload` 收到 `event_game_loaded` 时重置网页通道并通知 Lua 断开。游戏选股、原生钱包确认和新闻页不会被只读详情请求切换。
+
+`QuoteRows` 构造共用市场字段。`LiveSnapshot` 排除游戏钱包、银行档案和私有资金通知，使用独立的临时黑板键。助手拼合 UTF-8 分片，在本机回环地址提供查询。游戏时间驱动行情，心跳、授权和订单有效期用实时时间。网页失去连接后隐藏账户信息。已送达但未确认的订单禁止自动重发。
+
+原生新闻页在构造控件前标准化旧消息，对缺失时间、无标的公告、旧版字符串编号、缺失正文以及稀疏列表进行处理。跳转控件出错后优先尝试纯文本显示。离线重现了旧数据导致的同类错误，无法据此确定玩家当局的唯一原因。
 
 ## v1.11 市场目录与交易台
 

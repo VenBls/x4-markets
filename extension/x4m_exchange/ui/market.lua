@@ -115,6 +115,7 @@ local function send(cmd,n,extra)
 end
 local function go(page)
     if menu.page==6 and page~=6 then send("scope",0) end
+  if page==3 then menu.plainNews=false end
   menu.page=page;menu.subpage=1;menu.feedback=nil
   rerender()
 end
@@ -271,7 +272,7 @@ return label.."  "..group(cmd=="close" and p and p.qty or d.units)..unit(s)..qua
 end
 local function header(t,d)
   local r=row(t,true,shade.low)
-  text(r,1,2,"星海交易所",shade.aqua,"center",nil,true)
+  text(r,1,2,"星海交易所  1.12",shade.aqua,"center",nil,true)
   for i,label in ipairs(tabs) do
     local index=i
     local x=3+(i-1)*2
@@ -296,7 +297,14 @@ local function header(t,d)
     button(r,11,2,"取消",function() send("dismiss") end)
   else
     r=row(t,true)
-    text(r,1,8,menu.feedback or d.message,menu.feedback and shade.gold or shade.normal)
+    local live=menu.live
+    local linked=live and live.active
+    text(r,1,linked and 4 or 6,menu.feedback or d.message,menu.feedback and shade.gold or shade.normal)
+    if linked then button(r,5,2,"断开网页",live.stop,true,false,"立即撤销本局网页与分析接口的访问权。已提交的委托仍由游戏处理。") end
+    button(r,7,2,linked and "重开网页" or "网页交易",function()
+      if live then live.open() else touch("网页组件未加载，游戏交易仍可用。") end
+    end,not menu.reviewSent,linked and shade.action or shade.focus,
+    "打开本机网页交易台并允许本机只读分析。请先启动星海交易助手。出入金与银行操作仅限游戏内。")
     if d.debt>0 then
       local wait=d.due-d.minute
       text(r,9,3,(wait>0 and ("还款余 "..wait.." 分") or "逾期").." · "..cash(d.debt),wait<=15 and shade.alert or shade.gold,"right","银行上市 → 星海信贷。仅从股票账户扣款。")
@@ -1300,6 +1308,35 @@ local function company(t,s,d)
         if s.quoteCountry then sovereign(t,d.regions[s.quoteCountry]) end
     end
 end
+-- History is persisted across versions. A station or instrument can vanish, and
+-- an unresolvable MD field may not even arrive in the Lua table. Decode each
+-- story once, before either the compact feed or the full page draws a row.
+local function cleanNews(d)
+  local feed,keys={},{}
+  local source=type(d.news)=="table" and d.news or {}
+  for k,v in pairs(source) do
+    if type(k)=="number" and type(v)=="table" then keys[#keys+1]=k end
+  end
+  table.sort(keys)
+  local function integer(value,default)
+    local n=tonumber(value)
+    return n and n>=0 and n<=2147483647 and floor(n)==n and n or default
+  end
+  local function field(v,default)
+    if type(v)~="string" or v=="" then return default end
+    return (v:gsub("[%c]"," "))
+  end
+  for i=max(1,#keys-89),#keys do
+    local n=source[keys[i]]
+    local id=integer(n.id,0)
+    local minute=integer(n.minute,d.minute or 0)
+    local category=integer(n.category,0)
+    feed[#feed+1]={id=d.items[id] and id or 0,minute=minute,asof=integer(n.asof,minute),
+      category=streams[category] and category or 0,source=field(n.source,""),key=field(n.key,""),
+      text=field(n.text,"此条快讯的正文不可用。")}
+  end
+  return feed
+end
 local function newsSource(n)
     if n.source and n.source~="" then return n.source end
     return streams[n.category] or "交易所"
@@ -1312,18 +1349,27 @@ local function showNews(t,d,narrow,rows)
       items[#items+1]=n
     end
   end
-  if #items==0 then line(t,"暂无消息。生产、战况或账户发生变化后会在这里显示。",shade.soft);return end
+  if #items==0 then
+    line(t,narrow and "暂无市场快讯。账户消息请到「星海新闻 → 账户」查看。" or "此频道暂无消息。",shade.soft)
+    return
+  end
   local first,last=pager(t,narrow and "feedpage" or "subpage",#items,rows)
   for j=first,last do
     local n=items[j]
     local id=n.id
-    local c=colors[n.category]
-    local r=row(t,id>0)
-    if id>0 and d.items[id] then
-      button(r,1,2,stamp(n.minute).."  "..newsSource(n),function() choose(id) end,true,false,(n.key or "").."   "..n.text,c)
-    else text(r,1,2,stamp(n.minute).."  "..newsSource(n),c) end
-    local prefix=(n.asof and n.asof<n.minute) and ("[发生 "..stamp(n.asof).."] ") or ""
-        text(r,3,10,prefix..n.text,c,"left",(n.key or "").."   "..prefix..n.text)
+    local c=colors[n.category] or shade.soft
+    local label=stamp(n.minute).."  "..newsSource(n)
+    local prefix=n.asof<n.minute and ("[发生 "..stamp(n.asof).."] ") or ""
+    if menu.plainNews then
+      line(t,label.."   "..prefix..n.text,c)
+    else
+      local linked=id>0 and d.items[id]~=nil
+      local r=row(t,linked)
+      if linked then
+        button(r,1,2,label,function() choose(id) end,true,false,n.key.."   "..n.text,c)
+      else text(r,1,2,label,c) end
+      text(r,3,10,prefix..n.text,c,"left",n.key.."   "..prefix..n.text)
+    end
   end
 end
 local function positions(t,d,small,rows)
@@ -1424,7 +1470,11 @@ local function lowerPanel(t,s,d,h,small)
   for i=1,small and 5 or 3 do
     local j=i
     local x=small and (j-1)*2+1 or (j-1)*4+1
-    button(r,x,small and j<5 and 2 or 4,titles[j],function() menu[key]=j;menu.subpage=1;rerender() end,true,active==j)
+    button(r,x,small and j<5 and 2 or 4,titles[j],function()
+      menu[key]=j;menu.subpage=1
+      if small and j==4 then menu.feedpage=1;menu.plainNews=false end
+      rerender()
+    end,true,active==j)
   end
   if not small then
     line(t,"总占用 "..cash(d.invested).." Cr    委托冻结 "..cash(d.locked).."    申购冻结 "..cash(d.frozen).."    个人权益 "..cash(d.personal).."    累计盈亏 "..cash(d.personal-10000000-(d.wallet and d.wallet.deposited or 0)+(d.wallet and d.wallet.withdrawn or 0),true),shade.aqua)
@@ -1649,7 +1699,10 @@ local function bank(t,d)
   text(r,5,8,d.founder<100 and "已完成发行" or (d.apply>=0 and ("第 "..d.apply.." 分钟复核") or "下一次联邦开盘时复核"),shade.gold)
 end
 local function help(t,d)
-  line(t,"交易设置  /  星海交易所 1.11",shade.aqua,shade.low)
+  line(t,"网页交易  /  在电脑上启动星海交易助手，再点顶部「网页交易」。仅本局有效。点「断开网页」停止共享。",shade.aqua)
+  line(t,"需要 SirNukes 的管道接口。「扩展设置」中的「受保护的用户界面模式」会禁用管道。普通交易不需要助手。")
+  line(t,"网页和游戏共用仓位。只读分析接口可查行情和持仓。资金划转、借贷和上市只能在游戏内办理。",shade.gold)
+  line(t,"交易设置  /  星海交易所 1.12",shade.aqua,shade.low)
   local r=row(t,true)
   button(r,1,3,yes(d.red) and "红涨绿跌" or "绿涨红跌",function() send("colors") end)
   text(r,4,4,"上涨 +1.00%",paint(1,d));text(r,8,5,"下跌 -1.00%",paint(-1,d))
@@ -1657,7 +1710,7 @@ local function help(t,d)
   line(t,"资金  /  银行上市 → 资金划转。仅手动确认出入金会改变游戏钱包。赠金和借款可交易，不能直接提走。")
   line(t,"贷款  /  银行只扣股票账户可用现金，逾期会加收滞纳金、降低评级并暂停开仓。信用报告可查明细。",shade.soft)
   line(t,"授信  /  历史资金规模、持仓实际本金和合格还款共同决定个人额度。银行上市 → 信用报告中可以查看计算过程。",shade.soft)
-line(t,"入口  /  展开屏幕顶部栏，点击地图旁的行情图标。也可在地图右键飞船或空间站，再选星海交易所。",shade.soft)
+  line(t,"入口  /  顶部飞船或泊位交互页的「星海交易所」、地图旁的行情图标、地图右键飞船或空间站。",shade.soft)
   line(t,"检索  /  输入代码、公司、商品或已发现的总部，回车生效。点击星号加入自选，点击现价或涨跌排序。",shade.soft)
   line(t,"下单  /  买入、做多和做空都开一笔新仓。点击提交后，在顶部再次确认。换价时撤销未确认操作。")
   line(t,"持仓  /  同一标的可有多笔仓位。选择持仓编号，再按补仓、减仓或平仓。现货普通卖出使用先进先出。",shade.soft)
@@ -1748,7 +1801,11 @@ local function update()
     menu.dirty=false
     local ok,err=pcall(render)
     if not ok then
-      if not menu.simple then
+      if not menu.plainNews and (menu.page==3 or (menu.page==1 and menu.panel==4)) then
+        menu.plainNews=true
+        menu.feedback="快讯已切换为纯文本。重新点击新闻可重试跳转按钮。"
+        menu.dirty=true
+      elseif not menu.simple then
         menu.simple=true
         menu.feedback="当前图表不可用，显示最近的开高低收。"
         menu.dirty=true
@@ -1766,7 +1823,7 @@ function menu.onShowMenu()
   menu.reviewSent=false;menu.draft=nil;menu.locate=true
   clearScreen()
   menu.subpage=1;menu.feedpage=1;menu.pospage=1;menu.orderpage=1;menu.fillpage=1
-  menu.panel=1;menu.ledger=1;menu.channel=0;menu.ipo=10
+  menu.panel=1;menu.ledger=1;menu.channel=0;menu.ipo=10;menu.plainNews=false
   menu.banking=1;menu.transferPage=1;menu.creditPage=1
   menu.wire={raw="10000",amount=1000000,op="deposit"}
   menu.loan={raw="20000",amount=2000000,term=2}
@@ -1779,6 +1836,7 @@ function menu.onUpdate() update() end
 function menu.viewCreated(_,...) menu.tables={...} end
 function menu.cleanup()
   if menu.active then send("leave") end
+  if menu.live and menu.live.active then menu.live.refresh=true end
   menu.probe=nil
   menu.active=false;menu.editing=nil;menu.frame=nil;menu.data=nil;menu.draft=nil;menu.wanted=nil;menu.tables=nil
 end
@@ -1816,9 +1874,10 @@ local function onPacket(_,entity)
   if not s or not s.kind then return end
   packet.positions=packet.positions or {}
   packet.fills=packet.fills or {}
-  packet.news=packet.news or {}
+  packet.news=cleanNews(packet)
   local before=menu.data
   menu.data=packet
+  if menu.live and menu.live.active then menu.live.changed(packet.rev) end
   menu.syncTime=gameTime()
   menu.reviewSent=false
   menu.feedback=nil
@@ -1868,6 +1927,33 @@ local function attachTab()
   table.insert(list,slot,{id="x4m_exchange",name="星海交易所",icon="pi_statistics",shortcut="",
     menu=menu.name,param={0,0},helpOverlayID="x4m_exchange_top",helpOverlayText="查看行情、交易和持仓"})
 end
+-- Re-check at build time. Some menus finish initialising after the extension,
+-- or replace the tab list on a UI reload. Keep the native tab table and its
+-- position in viewCreated intact, including when docked or running SETA.
+local function attachNavigation()
+  attachTab()
+  local parent=Helper.getMenu("DockedMenu")
+  if not parent or type(parent.createTopLevel)~="function" or parent.x4mTop then return end
+  local original=parent.createTopLevel
+  parent.createTopLevel=function(frame,...)
+    attachTab()
+    local first=frame.content and #frame.content or 0
+    local result=original(frame,...)
+    local t=frame.content and frame.content[first+1]
+    if t and t.type=="table" and t.numcolumns and t.numcolumns>=3 and t.properties.tabOrder==20
+       and parent.topLevelOffsetY and parent.topLevelOffsetY>0 and (parent.mode=="docked" or parent.mode=="cockpit") then
+      local r=t:addRow(true,{fixed=true,borderBelow=false,scaling=true})
+      r[2]:setColSpan(t.numcolumns-2):createButton({bgColor=shade.action,mouseOverText="打开交易台、持仓与星海新闻"}):setText("星海交易所",{halign="center",color=shade.normal})
+      r[2].handlers.onClick=function()
+        Helper.closeMenuAndOpenNewMenu(parent,menu.name,{0,0},parent.mode=="cockpit" or parent.currentplayership==0)
+        parent.cleanup()
+      end
+      parent.topLevelOffsetY=t:getFullHeight()+t.properties.y
+    end
+    return result
+  end
+  parent.x4mTop=true
+end
 local function attach()
   local parent=Helper.getMenu("InteractMenu")
   if not parent or not parent.prepareActions or not parent.insertInteractionContent then
@@ -1897,9 +1983,11 @@ local function attach()
   parent.x4mExchangeHook=true
 end
 if Helper and Menus and not Helper.getMenu(menu.name) then
+  menu.liveHooks={normalize=normalize,cleanNews=cleanNews,gameTime=gameTime,seta=setaActive,touch=touch,pending=pending}
   table.insert(Menus,menu)
   Helper.registerMenu(menu)
   RegisterEvent("X4M_Snapshot",onPacket)
-  attachTab()
+  attachNavigation()
+  if Helper.addDelayedOneTimeCallbackOnUpdate then Helper.addDelayedOneTimeCallbackOnUpdate(attachNavigation,false,0) end
   attach()
 end

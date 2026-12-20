@@ -154,7 +154,7 @@ internal static class GameFiles
         string version=File.ReadAllText(Path.Combine(game,"version.dat")).Trim();
         if(version!="900") throw new InvalidDataException("此原型以 X4 9.00 为基线。");
         string[] needed=["md/md.xsd","libraries/md.xsd","libraries/common.xsd","ui/core/addon.xsd",
-            "ui/addons/ego_interactmenu/ui.xml","ui/addons/ego_detailmonitorhelper/ui.xml"];
+            "ui/addons/ego_interactmenu/ui.xml","ui/addons/ego_detailmonitorhelper/ui.xml","ui/addons/ego_detailmonitor/ui.xml"];
         var files=ReadEntries(game,"",needed);
         var schema=Schema(files[needed[0]],Schema(files[needed[1]],Schema(files[needed[2]])));
         XDocument Check(string relative,XmlSchema s)
@@ -174,6 +174,10 @@ internal static class GameFiles
         var ids=needed.Skip(4).Select(key=>(string?)Doc(files[key]).Root?.Attribute("name")).ToHashSet();
         if(ui.Descendants("dependency").Any(dep=>!ids.Contains((string?)dep.Attribute("name"))))
             throw new InvalidDataException("界面依赖与基础游戏名称不符。");
+        var uiFiles=ui.Descendants("file").Select(e=>(string?)e.Attribute("name")).ToArray();
+        if(!uiFiles.SequenceEqual(new[]{"ui/market.lua","ui/live.lua"}) ||
+           uiFiles.Any(name=>!File.Exists(Path.Combine(extension,name!))))
+            throw new InvalidDataException("原生菜单和可选网页连接文件缺失或加载顺序错误。");
         var manifest=Doc(File.ReadAllText(Path.Combine(extension,"content.xml")));
         if((string?)manifest.Root?.Attribute("id")!="x4m_exchange" ||
             (string?)manifest.Root?.Attribute("save")!="false" ||
@@ -183,7 +187,7 @@ internal static class GameFiles
         if(libs.Distinct().Count()!=libs.Length||md.Descendants("include_actions").Any(x=>!libs.Contains((string?)x.Attribute("ref"))))
             throw new InvalidDataException("重复或缺失的脚本库。");
         string[] allowed=["mdscript","cues","cue","library","conditions","actions","delay","cue_is_complete",
-            "check_value","do_if","do_elseif","do_else","do_all","do_for_each","include_actions","debug_text",
+            "check_value","do_if","do_elseif","do_else","do_all","do_for_each","include_actions","debug_text","event_game_loaded",
             "event_ui_triggered","find_sector","find_station_by_true_owner","set_value","remove_value","append_to_list","raise_lua_event","reset_cue","transfer_money","find_ship","event_trade_completed","find_buy_offer","find_sell_offer","event_object_destroyed","event_build_finished","create_group","add_to_group","clear_group"];
         var extra=md.Root!.DescendantsAndSelf().Select(x=>x.Name.LocalName).Except(allowed).ToArray();
         if(extra.Length!=0)throw new InvalidDataException("未审查的脚本指令 "+string.Join(", ",extra));
@@ -199,6 +203,20 @@ internal static class GameFiles
         if((string?)executeCall.Parent?.Attribute("value")!="$Command == 'confirm' and Exchange.$Pending != ''")
             throw new InvalidDataException("交易必须先确认。");
         var walletCall=SingleCall("WalletTransfer","Execute");
+        // Web instructions share the market routines. They must never inherit the
+        // native review path, credit operations or game-wallet privileges.
+        SingleCall("LiveTrade","WebInput");
+        var webNodes=new HashSet<string>(StringComparer.Ordinal);
+        void Visit(string name){
+            if(!webNodes.Add(name))return;
+            if(name is "Input" or "Execute" or "WalletTransfer" or "Originate" or "CollectDebt" or "ProcessTick")
+                throw new InvalidDataException("网页交易触及非交易逻辑 "+name);
+            var block=md.Descendants().Single(x=>x.Name.LocalName is "library" or "cue" && (string?)x.Attribute("name")==name);
+            foreach(var link in block.Descendants("include_actions"))Visit(link.Attribute("ref")!.Value);
+        }
+        Visit("WebInput");
+        if(!webNodes.Contains("MarketOrder") || !webNodes.Contains("LiveSnapshot"))
+            throw new InvalidDataException("网页交易未使用统一行情与账本。");
         var transfers=md.Descendants("transfer_money").ToArray();
         if((string?)walletCall.Parent?.Attribute("value")!="$Op == 'deposit' or $Op == 'withdraw'" ||
             transfers.Length!=2 || transfers.Any(e=>Owner(e)!="WalletTransfer" ||
@@ -213,7 +231,10 @@ internal static class GameFiles
         foreach(var el in md.Descendants().Where(e=>e.Name.LocalName is "set_value" or "remove_value" or "append_to_list")){
             var name=(string?)el.Attribute("name")??"";
             if(!name.StartsWith('$') && !name.StartsWith("Exchange.$",StringComparison.Ordinal)
-                && name!="player.entity.$X4M_Exchange_Snapshot" && name!="player.entity.$X4M_Area")throw new InvalidDataException("账户以外的写入目标 "+name);
+                && name!="player.entity.$X4M_Exchange_Snapshot" && name!="player.entity.$X4M_Area" && name!="player.entity.$X4M_Live")throw new InvalidDataException("账户以外的写入目标 "+name);
+            if(name=="player.entity.$X4M_Live" && Owner(el) is not ("LiveSnapshot" or "WebInput")
+                && !(Owner(el)=="WebReload" && el.Name.LocalName=="remove_value"))
+                throw new InvalidDataException("网页快照来源错误。");
         }
         return new {version,mdXsd=true,uiXsd=true,libraries=libs.Length,cues=md.Descendants("cue").Count(),
             manifest="id / save / game dependency only",runtimeVerified=false};
