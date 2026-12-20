@@ -327,7 +327,7 @@ local function webPage(t)
 end
 local function header(t,d)
   local r=row(t,true,shade.low)
-  text(r,1,2,"星海交易所  1.16",shade.aqua,"center",nil,true)
+  text(r,1,2,"星海交易所  1.17",shade.aqua,"center",nil,true)
   for i,label in ipairs(tabs) do
     local index=i
     local x=3+(i-1)*2
@@ -984,7 +984,8 @@ end
 local function leverage(t,q)
   local top=maxLev(menu.data)
   local r=row(t,true)
-  button(r,1,3,"上限 "..top.."×",function() menu.banking=5;go(4) end,true,shade.focus,"前往银行 · 交易员等级")
+  -- X4 validates the entire row in UpdateFrame. Keep other controls off the slider row.
+  text(r,1,3,"杠杆",shade.soft)
   if not menu.simple then
     r[4]:setColSpan(9):createSliderCell({min=2,max=top,step=1,start=q.lev,suffix="×",hideMaxValue=true,
       height=menu.bh,readOnly=menu.locked,forceArrows=true,mouseOverText="2 至 "..top.." 倍逐仓杠杆"})
@@ -1119,8 +1120,12 @@ local function ticketPanel(t,s,d)
   local op=q.mode
   local editing=op~="new"
   local e=op~="policy" and estimate(s,d,q,p) or nil
-  local r=row(t,editing,shade.low)
-  text(r,1,editing and 8 or 12,(editing and aim[op] or "下单").."  ·  "..shortName(s),shade.aqua,"left",tipName(s,d),true)
+  local hasAction=editing or q.side~=0
+  local r=row(t,hasAction,shade.low)
+  text(r,1,hasAction and 8 or 12,(editing and aim[op] or "下单").."  ·  "..shortName(s),shade.aqua,"left",tipName(s,d),true)
+  if not editing and q.side~=0 then
+    button(r,9,4,"上限 "..maxLev(d).."×",function() menu.banking=5;go(4) end,true,shade.focus,"前往银行 · 交易员等级")
+  end
   if editing then
     button(r,9,4,"开新仓",function() q.mode="new";q.error=nil;touch() end,true,false,"退出持仓调整")
     positionCard(t,s,d,p,picks,index)
@@ -2048,7 +2053,7 @@ local function help(t,d)
   button(intro,10,3,"连接说明",function() menu.webReturn=5;go(8) end)
   line(t,"需要 SirNukes 的管道接口。主菜单 → 设置 → 扩展中的「受保护的用户界面模式」会禁用管道。普通交易不需要助手。")
   line(t,"网页和游戏共用仓位。只读分析接口可查行情和持仓。资金划转、借贷和上市只能在游戏内办理。",shade.gold)
-  line(t,"交易设置  /  星海交易所 1.16",shade.aqua,shade.low)
+  line(t,"交易设置  /  星海交易所 1.17",shade.aqua,shade.low)
   local r=row(t,true)
   button(r,1,3,yes(d.red) and "红涨绿跌" or "绿涨红跌",function() send("colors") end)
   text(r,4,4,"上涨 +1.00%",paint(1,d));text(r,8,5,"下跌 -1.00%",paint(-1,d))

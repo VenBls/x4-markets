@@ -150,6 +150,19 @@ function CreateTable(header,content,widths)
 end
 `;
 const tests=`
+-- X4 9.00 also validates rows in native UpdateFrame, after the Lua Helper
+-- builds the descriptors. A slider must be the only interactive cell.
+local controls={button=true,editbox=true,dropdown=true,checkbox=true,slidercell=true}
+local function checkSliderRow(row,pane,index)
+  local slider,count=nil,0
+  for col,cell in ipairs(row) do
+    if controls[cell.type] then count=count+1 end
+    if cell.type=="slidercell" then slider=col end
+  end
+  if slider then
+    assert(count==1,string.format("X4 UpdateFrame: slidercell conflicts with another control [pane: %d, row: %d, col: %d]",pane,index,slider))
+  end
+end
 function widgetPrototypes.frame:display()
   graphCount=0
   edits={}
@@ -166,7 +179,8 @@ function widgetPrototypes.frame:display()
       assert(a.x+a.width<=r.x or r.x+r.w<=a.x or a.y+height<=r.y or r.y+r.h<=a.y,"overlap")
     end
     bounds[j]={x=a.x,y=a.y,w=a.width,h=height}
-    for _,r in ipairs(t.rows) do
+    for index,r in ipairs(t.rows) do
+      checkSliderRow(r,j,index)
       for _,c in ipairs(r) do
         if c.handlers and c.handlers.onEditBoxActivated then edits[c.properties.description]=c.handlers end
         if c.handlers and c.handlers.onDropDownConfirmed then edits[c.properties.mouseOverText]=c.handlers end

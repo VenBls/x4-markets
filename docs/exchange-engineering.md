@@ -2,6 +2,14 @@
 
 [玩法设计](player-exchange.md) · [扩展说明](../extension/README.md) · [打包脚本](../tools/package-exchange.ps1) · [本机基础证据](evidence.md) · [v1.11 数据、定价与信用口径](market-111.md)
 
+## v1.17 合约和期货界面重载
+
+1.16 的新局记录先出现 `X4M|READY`，列出 244 个标的。约 90 秒后，`CWidgetController::UpdateFrame()` 报第 5 行第 4 列的 `Slidercell` 与同行控件冲突，随后出现 `X4M|DRAW` 和 `Reloading UI`。切换合约会绘制杠杆滑块，期货默认使用合约。关窗时 MD 保留选中的标的，所以重开交易台也可能再次触发错误。1.17 把上限按钮移到下单标题右侧，滑块同排只保留文字。行情、资金与存档字段不变。
+
+原版 Lua Helper 生成控件后，游戏还会在原生层校验整行。[原版控件离线测试](../tools/test-native-ui.mjs)补上了滑块独占交互行的检查。[玩家流程](../tools/test-player.lua)覆盖了进入等级页后返回、切换现货、选中期货重开和持有期货空单重开。用同一套离线检查对比两个版本，1.16 可复现相同行列的冲突，1.17 通过。实际画面仍需在游戏中确认。
+
+排查时可在当前账户的 `uidata.xml` 中查找 `__CORE_DEBUGLOG_LOG` 和 `X4M|DRAW`。若有记录，按 `timestamp` 匹配同一时刻的 `Validation error`。记录可能延迟写入或被覆盖，文件中的条目顺序不代表时间先后。
+
 ## v1.16 交易员等级与开盘采样
 
 [规则、复现实验与验收](playtest-116.md)涵盖交易员成长、账户额度、首盘价格、银行输入和原版控件。等级在每个已观测的游戏分钟结算一次。`TradingResult` 使用结算实际入账的净结果，`RankRate` 计算当前速度，`AdvanceRank` 只在行情结算推进。交易命令和挂单触发都由 MD 核对权限。

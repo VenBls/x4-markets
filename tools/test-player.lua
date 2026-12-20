@@ -44,6 +44,17 @@ local function closePosition()
   click("4/平仓");order("预览平仓  #"..id,"close")
   assert(ui.data.holding==0,ui.data.message)
 end
+local function reopenDesk()
+  local old=ui.data
+  transactStep("关闭","leave")
+  assert(not ui.active and not ui.data)
+  request=nil;ui.onShowMenu()
+  assert(request and request.cmd=="open")
+  present(deliver(request))
+  assert(ui.active and ui.data and ui.data.selected==old.selected and ui.data.pending=="")
+  assert(ui.data.cash==old.cash and ui.data.wallet.balance==old.wallet.balance)
+  assert(ui.data.holding==old.holding and ui.data.orders==old.orders and ui.data.debt==old.debt)
+end
 
 assert(request and request.cmd=="open")
 present(deliver(request))
@@ -81,7 +92,10 @@ click("申购与上市");click("50 股");order("申购新股","subscribe")
 assert(ui.data.frozen==500000);order("撤回申购","unsubscribe")
 assert(ui.data.frozen==0)
 click("交易台")
-pick("XEN-07");click("合约");assert(not clicks["10×"] and clicks["5×"]);click("现货")
+pick("XEN-07");click("合约");assert(not clicks["10×"] and clicks["5×"])
+click("4/上限 5×");assert(ui.page==4 and ui.banking==5)
+click("返回交易台");assert(ui.page==1 and ui.draft.side==1 and clicks["4/上限 5×"])
+click("现货");assert(not clicks["4/上限 5×"])
 click("1,000股");assert(ui.draft.qty==1000)
 click("100股");chooseOption("数量步长",10);click("4/−");assert(ui.draft.qty==90)
 editInput("数量","7");click("4/+");assert(ui.draft.qty==17)
@@ -94,12 +108,24 @@ click("4/减仓");editInput("数量","18");click("4/−");order("预览减仓  #
 assert(ui.data.positions[1].qty==22);closePosition()
 for _,code in ipairs({"XEN-K","XEN-IX","XEN-CR","XCF-11"}) do
   pick(code)
-  if code=="XCF-11" then assert(not clicks["现货"]) end
+  if code=="XCF-11" then
+    -- The selected future survives leaving the desk. On re-entry the first
+    -- quote must immediately render the contract slider, even without a click.
+    assert(not clicks["现货"] and clicks["4/上限 5×"])
+    reopenDesk()
+    assert(not clicks["现货"] and ui.draft.side==1 and clicks["4/上限 5×"])
+    click("条件单");click("做空");click("5×");click("市价")
+  end
   click("合约");click("做空");click("5×");editInput("数量","10")
   order("做空 · 开新仓","short")
   local p=ui.data.positions[1]
   assert(p.side==-1 and p.lev==5 and p.qty==10 and p.symbol==ui.data.selected)
+  if code=="XCF-11" then
+    reopenDesk()
+    assert(ui.data.positions[1].ticket==p.ticket and clicks["4/上限 5×"])
+  end
   click("4/追加保证金");editInput("追加金额","5.50")
+  assert(clicks["4/开新仓"] and not clicks["4/上限 5×"])
   order("预览追加保证金  #"..p.ticket,"fund")
   assert(ui.data.positions[1].extra==550)
   closePosition()
