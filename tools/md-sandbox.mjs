@@ -251,6 +251,7 @@ function makeWorld(tape,legacy=false,seed=111,prepare){
     }
   }
   for(const id of ['ore','silicon'])ware[id]??={id,name:id};
+  for(const w of Object.values(ware))w.averageprice=({hullparts:20000,energycells:1800,medicalsupplies:6000,microchips:89100})[w.id]??0;
   faction.ownerless={id:'ownerless'};
   const lookup={faction:{list:Object.values(faction)}};
   for(const s of sites){

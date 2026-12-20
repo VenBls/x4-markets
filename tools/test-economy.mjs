@@ -5,7 +5,7 @@ import {createSandbox} from './md-sandbox.mjs';
 const source=readFileSync(new URL('../extension/x4m_exchange/md/x4m_exchange.xml',import.meta.url),'utf8');
 const {makeWorld}=createSandbox(source,assert);
 const make=setup=>makeWorld(null,false,800,setup);
-const flag=w=>w.x.$Regions[0], publicSeats=w=>w.x.$League.filter(v=>v.$home===1&&v.$role<=3);
+const flag=w=>w.x.$Regions[0], publicSeats=w=>w.x.$League.filter(v=>v.$home===1&&v.$publicDesk);
 const desk=(w,n)=>w.x.$League.find(v=>v.$home===1&&v.$role===n);
 const player=w=>w.x.$League.find(v=>v.$role===0);
 const report=w=>{w.runCue('PublicReport');w.cmd('open')};
@@ -28,17 +28,18 @@ function audit(w){
     for(const k of ['$nav','$cash','$size','$net','$float','$qty'])assert.ok(Number.isSafeInteger(q[k]),k+' '+q[k]);
     if(q.$role===0)continue;
     assert.equal(q.$nav,q.$cash+q.$size);
-    assert.ok(q.$cash>=0&&q.$qty>=0&&q.$qty<=1e6);
+    assert.ok(q.$cash>=0&&q.$qty>=0&&q.$qty<=1e8);
     assert.equal(q.$float,q.$size-q.$basis);
     const r=w.x.$Regions[q.$home-1].$desks[q.$role-1];
     assert.ok(r.$basis>=0&&r.$capital>=0);
     assert.ok(Number.isFinite(q.$pct)&&Math.abs(q.$reading)<=1);
     assert.equal(q.$net,r.$closed+q.$float);
     if(!q.$qty)assert.equal(q.$basis,0);
-    if(q.$role>=4)assert.equal(q.$nav,r.$capital+q.$net);
+    if(!q.$publicDesk)assert.equal(q.$nav,r.$capital+q.$net);
   }
   for(const r of w.x.$Regions){
-    assert.ok(r.$budget>=0&&r.$budget<=14400000000);
+    assert.ok(Number.isSafeInteger(r.$budget)&&r.$budget>=0&&r.$budget<=120000000000000);
+    assert.ok(r.$budget<=Math.trunc(1.2*r.$backing));
     assert.ok(r.$fxReserve>=0&&r.$deployable>=0&&r.$deployed>=0);
     assert.ok(Math.abs(r.$opinion)<=1);
   }
@@ -57,7 +58,7 @@ function audit(w){
     ship(c,'mine','drill').pilot=worker('Miner Chao',82);
     const police=ship(c,'fight','police','s');police.pilot=worker('Patrol Chao',75);police.job='argon_police_patrol_s';
   });
-  assert.equal(w.x.$League.length,25);audit(w);
+  assert.equal(w.x.$League.length,34);audit(w);
   assert.equal(desk(w,8).$patrol,true);
   assert.deepEqual([4,5,6,7,8].map(k=>desk(w,k).$operator),['Trader Chao','Engineer Chao','Haulier Chao','Miner Chao','Patrol Chao']);
   assert.ok(desk(w,4).$skill>desk(w,5).$skill);
@@ -70,6 +71,73 @@ function audit(w){
   assert.equal(flag(w).$desks[3],seats[3]);
   assert.ok(!JSON.stringify(w.packet().$league).includes('isoperational'));
   console.log('Profiles OK: five jobs, roles, live skill, no fake faction money, stable seat after a missing character.');
+}
+{
+  const fleet=(price,hull,stock)=>make(c=>{
+    const ship1=ship(c,'fight','destroyer','xl');
+    ship1.value=price;ship1.macro={ware:{averageprice:hull}};
+    ship(c,'trade','freighter').value=190000000;
+    const other=ship(c,'trade','foreign');other.trueowner=c.faction.teladi;other.value=40000000000;
+    const wreck=ship(c,'mine','wreck');wreck.isoperational=false;wreck.value=20000000000;
+    c.world.sites[0].cargo.hullparts.count=stock;
+    c.world.sites[0].engineer=worker('Engineering Computer',99);
+    c.world.sites[1].defencenpc=worker('Defence Computer',99);
+  });
+  const a=fleet(4500000000,2200000000,750),base=flag(a);
+  const loaded=fleet(7900000000,2200000000,750),valuable=fleet(4500000000,5600000000,750);
+  const full=fleet(4500000000,2200000000,1000000);
+  assert.equal(base.$fleetCt,4690000000);assert.equal(base.$hullsCt,2390000000);
+  assert.equal(base.$milCt,4500000000);
+  assert.ok(desk(a,9).$id!==desk(a,10).$id&&base.$armsShare>flag(make()).$armsShare);
+  assert.ok(desk(a,9).$size>0&&desk(a,10).$size>0);
+  assert.equal(base.$pricedHulls,1);assert.equal(base.$fleetSample,2);
+  assert.equal(desk(a,5).$expert,false);assert.equal(desk(a,8).$expert,false);
+  assert.equal(flag(full).$storesCt-base.$storesCt,20000*(1000000-750));
+  assert.ok(flag(full).$budget>base.$budget&&flag(loaded).$budget>flag(valuable).$budget&&flag(valuable).$budget>base.$budget);
+  assert.ok(Math.abs((flag(loaded).$budget-base.$budget)/(flag(valuable).$budget-base.$budget)-65/35)<1e-6);
+  assert.deepEqual(publicSeats(a).slice(0,3).map(q=>q.$budget),[.22,.16,.32].map(n=>Math.trunc(n*base.$budget)));
+  assert.equal(publicSeats(a).reduce((n,q)=>n+q.$budget,0),base.$budget);
+  assert.equal(desk(a,11).$budget,Math.trunc(.025*base.$wealth));
+  assert.ok(desk(a,11).$employer>0&&desk(a,11).$inside);
+  assert.equal(new Set(a.x.$League.filter(q=>q.$role).map(q=>q.$key)).size,a.x.$League.length-1);
+  const original=base.$storesCt;
+  a.runCue('Targets');assert.equal(base.$fleetCt,4690000000);assert.equal(base.$storesCt,original);
+  a.world.ships[0].isoperational=false;a.runCue('Targets');report(a);audit(a);
+  assert.equal(base.$fleetCt,190000000);assert.equal(base.$hullsCt,190000000);
+  assert.equal(a.packet().$regions[0].$macro.$fleet,190000000);
+  console.log('Fleet census OK: installed value, hull price, fallback, stock, ownership, wrecks and computer posts.');
+}
+{
+  // Upgrade an old private book with a realised loss. Only the contribution
+  // changes, subsequent censuses and operator changes must not refill losses.
+  const w=make(),r=flag(w),seat=r.$desks[3];
+  const after=seat.$capital;
+  delete seat.$funded121;
+  seat.$capital=28000000;seat.$high=28000000;seat.$cash=27000000;seat.$closed=-1000000;
+  seat.$basis=0;seat.$qty=0;seat.$value=0;seat.$trades=9;
+  delete r.$storesCt;delete r.$hullsCt;delete r.$fleetCt;
+  w.step(10);audit(w);assert.equal(r.$desks[3],seat);
+  assert.equal(seat.$funded121,true);assert.ok(seat.$capital>=after*.95);
+  assert.ok(seat.$closed<=-1000000&&seat.$trades>=9&&desk(w,4).$net<=-1000000);
+  const funded=seat.$capital;
+  w.world.sites[0].cargo.hullparts.count=9000000;
+  w.step(20);audit(w);assert.equal(seat.$capital,funded);
+  console.log('Legacy top-up OK: one contribution, losses and trading history retained.');
+}
+{
+  const tapes=JSON.parse(readFileSync(new URL('../evidence/desk-replay.json',import.meta.url),'utf8')).tapes;
+  for(const tape of tapes){
+    const w=makeWorld(tape);audit(w);
+    w.request('deposit',{$amount:10000000});w.request('confirm',{$confirmop:'deposit',$confirmamount:10000000});w.step(10);
+    const me=player(w),all=w.x.$League,people=all.filter(q=>!q.$publicDesk);
+    assert.equal(me.$nav,10000000);assert.equal(me.$net,0);
+    const place=rows=>1+rows.filter(q=>q.$nav>me.$nav).length;
+    const maxCr=role=>Math.floor(Math.max(...all.filter(q=>q.$role===role).map(q=>q.$nav))/100);
+    assert.ok(place(people)>people.length*.6&&place(people)<people.length);
+    assert.ok(maxCr(11)>70000000&&maxCr(11)>maxCr(4)&&maxCr(4)>20000000&&maxCr(3)>100000000);
+    assert.ok(Math.max(...all.filter(q=>q.$publicDesk).map(q=>q.$size))>1000000000);
+    console.log(tape.id+' 100k Cr after 10 mins · all '+place(all)+'/'+all.length+' · personal '+place(people)+'/'+people.length+' · top founder '+maxCr(11)+' Cr · top central bank '+maxCr(3)+' Cr');
+  }
 }
 {
   const empty=make(c=>Object.assign(c.faction.argon,{hasownaccount:true,money:0}));
@@ -102,13 +170,35 @@ function audit(w){
 }
 
 {
-  const w=make(),r=flag(w),yard=w.world.yards[0];
+  const w=make(c=>{
+    c.world.sites[0].value=170000000000;
+    c.world.sites[0].workforce.amount=4321;
+  });
+  const m=w.packet().$regions[0].$macro;
+  assert.equal(m.$workers,4321);assert.ok(m.$fixed>=170000000000);
+  assert.ok(m.$strongholds>=1&&m.$big>0);
+  const r=flag(w),start=r.$armsShare;
+  const domestic=w.book()[desk(w,11).$employer-1];
+  const prior=desk(w,11).$reading;
+  domestic.$running=0;report(w);
+  assert.ok(!desk(w,11).$inside||desk(w,11).$reading<prior);
+  for(let i=0;i<25;i++){
+    const hull=ship(w,i%2?'trade':'mine','civil'+i);
+    w.runCue('Commission',{object:w.world.yards[0],param3:{isshipbuild:true,iscancelled:false,buildobject:hull}});
+  }
+  report(w);
+  assert.ok(r.$armsShare<start&&r.$comBuilt===25&&r.$defBuilt===0);
+  assert.equal(publicSeats(w).reduce((sum,q)=>sum+q.$budget,0),r.$budget+r.$liquidity);
+  console.log('Mandates OK: station capital, workforce, issuer output, logistics deliveries and budget reconciliation.');
+}
+{
+  const w=make(),r=flag(w),yard=w.world.yards[0],start=r.$armsShare;
   const first=launch(w,'S-0');
   w.runCue('Commission',first);
   for(let i=1;i<100;i++)launch(w,'S-'+i);
   launch(w,'aborted','s',yard,true);
   w.step(9);assert.ok(!r.$lastShips);
-  w.step();assert.equal(r.$lastShips.$s,100);
+  w.step();assert.equal(r.$lastShips.$s,100);assert.equal(r.$defBuilt,100);assert.ok(r.$armsShare>start);
   assert.equal(r.$deliveries,0,'small hulls must not distort capital replacement costs');
   const stories=w.x.$History.filter(n=>n.$key?.includes('-BUILD-'));
   assert.equal(stories[0].$event,'deliveries');
@@ -220,11 +310,11 @@ function audit(w){
       trades+=w.x.$League.filter(q=>q.$move).length;
       abroad+=w.x.$League.filter(q=>q.$late).length;
       for(const n of w.x.$History.filter(n=>n.$minute===t&&n.$key.startsWith('TAPE-'))){
-        const trader=w.x.$League.find(q=>q.$home*10+q.$role===n.$seat);
+        const trader=w.x.$League.find(q=>q.$key===n.$seat);
         assert.ok(trader&&trader.$role>=4&&trader.$move!==0);
         assert.equal(n.$event,trader.$move>0?'accumulation':'reduction');
         assert.equal(n.$id,trader.$id);
-        assert.match(n.$text,/「(仓位不菲特|车间股东会|一路长虹货运|矿里有股|护航值班室)」/);
+        assert.match(n.$text,/「(仓位不菲特|车间股东会|一路长虹货运|矿里有股|护航值班室|国防采购局|保供储备局|首席创始人)」/);
         news++;
       }
       if(r.$fxFlow)pulses++;
@@ -233,6 +323,6 @@ function audit(w){
   }
   assert.equal(w.x.$Cash,baseline);assert.equal(w.player.money,wallet);
   assert.ok(impacts&&trades&&peak<=24&&pulses&&minFloat<0&&maxFloat>0&&news>0&&abroad>0);
-  assert.ok(w.x.$History.length<=90&&w.x.$League.length===25);
+  assert.ok(w.x.$History.length<=90&&w.x.$League.length===34);
   console.log('12 game hours OK',JSON.stringify({trades,impacts,peak,abroad,news,pulses,minFloat,maxFloat}));
 }

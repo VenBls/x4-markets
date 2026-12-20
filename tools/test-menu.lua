@@ -316,7 +316,7 @@ component="station";parent.prepareActions();assert(entry and entry.active)
 entry.script();assert(request.cmd=="open")
 assert(frames==1 and buttons["重新读取行情"])
 show()
-assert(frames==2 and #current.panels==5 and ui.data.minute==0 and #ui.data.items[1].bars==1)
+assert(frames==2 and #current.panels==6 and ui.data.minute==0 and #ui.data.items[1].bars==1)
 assert(buttons["买入现货 · 开新仓"] and records==0 and has("首笔报价"))
 -- Reproduce both errors recorded by X4 9.00 with 1.12. A null price or
 -- missing first close used to leave only the initial connection banner.
@@ -333,12 +333,12 @@ do
   local missing=ui.data.items[1]
   assert(missing.unpriced and not missing.valid and not missing.open and has("待报价"))
   assert(#missing.tape==0 and #missing.bars==0 and #missing.periods[1].history==0)
-  assert(#current.panels==5 and not ui.simple and not buttons["买入现货 · 开新仓"])
+  assert(#current.panels==6 and not ui.simple and not buttons["买入现货 · 开新仓"])
   assert(ui.data.items[2].price>0 and ui.data.items[2].delta==0 and not request)
   click("K 线");click("MACD");click("分时");click("星海新闻");click("交易台")
   ui.sort=2;first["$price"]=mark;other["$price"]=0/0;show()
   assert(ui.data.items[2].unpriced and not ui.data.items[1].unpriced and not ui.simple)
-  assert(#current.panels==5 and buttons["买入现货 · 开新仓"])
+  assert(#current.panels==6 and buttons["买入现货 · 开新仓"])
   ui.sort=0;loadPacket("first-quote")
   assert(not ui.data.items[2].unpriced and #ui.data.items[1].tape==1)
 end
@@ -378,21 +378,27 @@ selectOption("K 线周期",6);assert(ui.period==6 and ui.kline)
 selectOption("K 线周期",15);assert(ui.period==15)
 click("分时");assert(not ui.kline and points>=21)
 click("MA");assert(points>=21)
-click("5/公司资料");assert(has("主营") and has("总部"))
+click("6/公司资料");assert(has("主营") and has("总部"))
 do
   local draft=ui.draft
-  click("3/公司详情");assert(ui.page==7 and has("总部") and has("下游") and buttons["2/逐站账本"])
-  click("返回交易台");assert(ui.draft==draft and ui.panel==5)
+  click("3/公司详情");assert(ui.page==1 and ui.research==3);click("6/展开资料");assert(ui.page==7 and has("总部") and has("下游") and buttons["2/逐站账本"])
+  click("返回交易台");assert(ui.draft==draft and ui.panel==1 and ui.research==3)
   local selected=packet["$items"][packet["$selected"]]
   selected["$samples"]=nil;selected["$hq"]=nil;selected["$good"]=nil;selected["$drivers"]=0
   selected["$valuation"]=0;selected["$clientCount"]=nil;selected["$yardInput"]=0
-  show();assert(has("总部待核实") and has("暂未取得有效工厂报价") and not ui.simple)
-  click("5/展开资料");assert(has("等待有效的生产与供需样本") and not has("库存 0"))
+  show();assert(not ui.simple)
+  local hq,unquoted=has("总部待核实"),has("暂未取得有效工厂报价")
+  while not (hq and unquoted) and buttons["6/资料下页"] and buttons["6/资料下页"].active do
+    click("6/资料下页")
+    hq=hq or has("总部待核实");unquoted=unquoted or has("暂未取得有效工厂报价")
+  end
+  assert(hq and unquoted)
+  click("6/展开资料");assert(has("等待有效的生产与供需样本") and not has("库存 0"))
   click("返回交易台");loadPacket("packet")
 end
 click("5/成交");assert(buttons["5/00:00"])
 click("5/委托 1");assert(buttons["5/撤单"])
-click("5/新闻")
+click("6/新闻")
 local oldnews=packet["$news"]
 packet["$news"]={
   {["$category"]=4,["$minute"]=2,["$text"]="仅账户"},
@@ -404,19 +410,31 @@ packet["$news"]={
 }
 show()
 assert(ui.data.selected==1 and #ui.data.related==1 and has("正文不可用") and not has("历史公告") and not has("仅账户"))
-click("3/相关消息 1")
+click("3/相关消息 1");assert(ui.page==1 and ui.research==2);click("6/展开关联")
 assert(ui.page==9 and has("正文不可用") and not has("无标的快讯"))
 click("关联动态");assert(has("暂无相关消息"))
 click("直接报道");assert(has("正文不可用"))
-click("返回交易台");click("5/全市场")
-assert(#current.panels==5 and #ui.data.news==5 and has("历史公告") and has("无标的快讯") and has("正文不可用") and has("发生 00:16") and not has("仅账户"))
+click("返回交易台");click("6/全市场")
+assert(#current.panels==6 and #ui.data.news==5 and ui.panel==2)
+do
+  local seen={}
+  repeat
+    for _,label in ipairs({"历史公告","无标的快讯","正文不可用","发生 00:16"}) do seen[label]=seen[label] or has(label) end
+    assert(not has("仅账户") and buttons["5/撤单"])
+    if not buttons["6/下一页"] or not buttons["6/下一页"].active then break end
+    click("6/下一页")
+  until false
+  for name,ok in pairs(seen) do assert(ok,name) end
+end
+packet["$news"][2],packet["$news"][7]=packet["$news"][7],packet["$news"][2]
+show()
 brokenNews=true
-local firstTry,newsError=pcall(click,"5/新闻")
+local firstTry,newsError=pcall(click,"6/新闻")
 assert(not firstTry and newsError:find("mock%-unsupported%-story") and ui.dirty)
 ui.onUpdate()
-assert(ui.plainNews and not ui.simple and #current.panels==5 and has("延迟报道") and has("纯文本"))
+assert(ui.plainNews and not ui.simple and #current.panels==6 and has("延迟报道") and has("纯文本"))
 brokenNews=false
-click("5/新闻");assert(not ui.plainNews and buttons["5/00:23  风险"])
+click("6/新闻");assert(not ui.plainNews and buttons["6/00:23  风险"])
 click("星海新闻");click("钱包有话说");assert(has("仅账户"))
 click("舱位告急");assert(has("延迟报道") and not has("仅账户"))
 click("00:23  风险","select");assert(request.value==2 and ui.page==1)
@@ -424,8 +442,8 @@ ui.wanted=nil
 packet["$news"]={}
 show();assert(has("暂无市场快讯"))
 for k=1,90 do packet["$news"][k]={["$minute"]=k,["$text"]="新闻 "..k,["$category"]=1,["$id"]=0} end
-show();assert(has("新闻 90"));click("5/下一页");assert(not has("新闻 90"))
-click("5/成交");click("5/新闻");assert(has("新闻 90"))
+show();assert(has("新闻 90"));click("6/下一页");assert(not has("新闻 90"))
+click("5/成交");click("6/新闻");assert(has("新闻 90"))
 do
   -- Use identical text and distinct IDs to catch substring-based matching.
   local items=packet["$items"]
@@ -446,14 +464,15 @@ do
   end
   local l=links(1)
   assert(l[1]=="直接" and l[2]=="上游" and l[4]=="同品种" and l[11]=="本所" and l[18]=="产品期货" and not l[8] and not l[12])
-  click("5/当前标的 "..#ui.data.related);click("5/展开关联")
+  click("6/当前标的 "..#ui.data.related);click("6/展开关联")
   assert(has("上游") and not has("测试主题 12"))
-  click("返回交易台");click("3/公司详情");click("2/相关消息 "..#ui.data.related)
+  click("返回交易台");click("3/公司详情");assert(ui.page==1 and ui.research==3);click("6/展开资料");click("2/相关消息 "..#ui.data.related)
   assert(ui.page==9 and has("同品种"));click("返回资料");assert(ui.page==7);click("返回交易台")
   l=links(2);assert(l[1]=="下游" and l[11]=="本所" and not l[12] and not ui.allFeed and ui.feedpage==1)
   l=links(11);assert(l[1]=="成分股" and l[11]=="直接" and not l[4] and not l[12])
   l=links(15);assert(l[11]=="基准币" and l[12]=="计价币" and not l[13])
   l=links(18);assert(l[1]=="生产商" and l[4]=="生产商" and not l[2])
+  click("6/新闻")
   -- A single public observation changes meaning across the supply chain.
   -- No current quote or private player operation is used to score a headline.
   local red=packet["$red"]
@@ -467,7 +486,7 @@ do
     return n
   end
   local function ink(label)
-    for _,r in ipairs(current.panels[5].rows) do
+    for _,r in ipairs(current.panels[6].rows) do
       for _,c in ipairs(r) do if c.label==label then return c.opts.color end end
     end
     error("Missing news label "..label)
@@ -512,8 +531,9 @@ do
   packet["$news"]={report(11,"claim",2)};inspect(1,0,"战果待核","claim")
   packet["$news"]={report(2,"tight",2),report(1,"damage",3),report(1,"unconfirmed",5)}
   links(1);trace("news-119")
-  click("5/全市场");assert(not has("利空") and not has("利好") and has("传闻") and has("未证实"))
-  click("5/当前标的 "..#ui.data.related);click("5/展开关联")
+  click("6/全市场");assert(not has("利空") and not has("利好") and has("未证实"))
+  if not has("传闻") then click("6/下一页");assert(has("传闻")) end
+  click("6/当前标的 "..#ui.data.related);click("6/展开关联")
   assert(has("利空") and has("中性") and has("原料承压") and has("未证实"))
   click("返回交易台")
   packet["$red"]=red
@@ -606,7 +626,7 @@ for _,v in ipairs({{"指数",11},{"外汇",15},{"期货",18},{"股票",1}}) do
   click(v[1]);click(ui.data.items[v[2]].name,"select");assert(request.value==v[2])
   packet["$selected"]=v[2];show()
   if ui.probe then hover(2,v[2]==15 and "汇率" or (v[2]==11 and "指数" or "价格")) end
-  click(v[2]==1 and "3/公司详情" or "3/品种详情")
+  click(v[2]==1 and "3/公司详情" or "3/品种详情");assert(ui.page==1 and ui.research==3);click("6/展开资料")
   assert(ui.page==7 and not ui.drawFailure)
   click("返回交易台");assert(ui.data.selected==v[2])
   if v[2]==18 then assert(not buttons["现货"].active);click("做多 · 开新仓","long");show() end
@@ -619,19 +639,19 @@ change("检索","no such symbol");assert(buttons["重置筛选"]);click("重置�
 click("合约");click("100×")
 for _,v in ipairs({{1280,720,1},{1366,768,1},{1600,900,1.1},{1920,1080,1.25},{2560,1440,1.5},{3440,1440,1.25},{3840,2160,2}}) do
   resize(v[1],v[2],v[3])
-  assert(#current.panels==5 and buttons["4/补仓"] and buttons["下一页"] and not ui.simple)
+  assert(#current.panels==6 and buttons["4/补仓"] and buttons["下一页"] and not ui.simple)
   assert(current.panels[1]:getFullHeight()<=current.panels[1].opts.maxVisibleHeight)
   hover(2,"价格")
   if v[1]==1280 then trace("compact") end
-  click("5/公司资料")
-  local p=current.panels[5]
-  assert(p:getFullHeight()<=p.opts.maxVisibleHeight and buttons["5/资料下页"].active)
-  click("5/资料下页");assert(ui.profilePage==2)
-  click("5/展开资料")
+  click("6/公司资料")
+  local p=current.panels[6]
+  assert(p:getFullHeight()<=p.opts.maxVisibleHeight and buttons["6/资料下页"].active)
+  click("6/资料下页");assert(ui.profilePage==2)
+  click("6/展开资料")
   p=current.panels[2];assert(current and ui.page==7 and p:getFullHeight()<=p.opts.maxVisibleHeight)
   if v[1]==1920 then trace("company-expanded") end
   click("返回交易台");assert(ui.profilePage==2 and ui.draft.lev==100)
-  click("5/资料上页");assert(ui.profilePage==1)
+  click("6/资料上页");assert(ui.profilePage==1)
   if v[1]==1920 then trace("company") end
   click("5/持仓 2")
 end
@@ -662,7 +682,7 @@ for j=1,3 do
 end
 clock=clock+10;request=nil;ui.onUpdate()
 assert(not request and buttons["重新读取行情"] and has("尚未收到行情"))
-loadPacket("first-quote");assert(#current.panels==5)
+loadPacket("first-quote");assert(#current.panels==6)
 clock=clock+10;request=nil;ui.onUpdate();assert(not request)
 loadPacket("empty-account");assert(buttons["前往入金"].active and not buttons["买入现货 · 开新仓"].active)
 click("前往入金");assert(not request and has("新户从 0 Cr 开始") and not has("旧档受限赠金"))
@@ -681,14 +701,117 @@ do
   change("检索","XEN-318");assert(buttons[ui.data.items[1].name])
   change("检索","XEN");click("指数");assert(buttons[ids["XEN-IX"].name])
   click("外汇");assert(buttons[ids["XEN-CR"].name]);click("股票")
-  click("3/相关消息 "..#ui.data.related)
+  click("3/相关消息 "..#ui.data.related);assert(ui.page==1 and ui.research==2);click("6/展开关联")
   assert(has("[下游 · XEN-K]") and has("[直接 · XEN-S]"))
   click("直接报道");assert(has("[直接 · XEN-S]") and not has("[下游 · XEN-K]"))
   click("关联动态");assert(has("[下游 · XEN-K]") and not has("[直接 · XEN-S]"))
-  click("返回交易台");click("3/公司详情");assert(has("矿石 100/1000"))
+  click("返回交易台");click("3/公司详情");assert(ui.page==1 and ui.research==3);click("6/展开资料");assert(has("矿石 100/1000"))
   click("2/相关消息 "..#ui.data.related);click("返回资料");click("返回交易台")
 end
 click("关闭","leave")
+-- Keep a long portfolio and a paged news list open at the same time.
+do
+  entry.script();loadPacket("full")
+  local pos=packet["$positions"]
+  local base=pos[1]
+  for k=3,41 do
+    local copy={}
+    for key,val in pairs(base) do copy[key]=val end
+    copy["$ticket"]=k+100
+    pos[k]=copy
+  end
+  packet["$holding"]=#pos
+  packet["$news"]={}
+  for k=1,32 do packet["$news"][k]={["$minute"]=k,["$category"]=1,["$id"]=packet["$selected"],["$text"]="分页快讯 "..k} end
+  show()
+  for _,size in ipairs({{1280,720,1},{1920,1080,1},{3440,1440,1.25},{3840,2160,2}}) do
+    resize(size[1],size[2],size[3])
+    click("6/报价依据")
+    assert(ui.research==1 and buttons["5/持仓 41"] and buttons["5/下一页"].active)
+    click("5/下一页")
+    local page,order=ui.pospage,ui.draft
+    assert(page>1 and buttons["6/公司资料"] and buttons["6/新闻"])
+    local p=current.panels
+    assert(p[6].opts.x==p[4].opts.x and p[6].opts.width==p[4].opts.width)
+    assert(p[6].opts.y>=p[4].opts.y+visible(p[4]) and p[5].opts.x==p[3].opts.x)
+    assert(p[5]:getFullHeight()<=p[5].opts.maxVisibleHeight)
+    click("3/相关消息 "..#ui.data.related)
+    assert(has("分页快讯 32") and ui.page==1 and ui.research==2)
+    click("6/下一页");assert(not has("分页快讯 32") and ui.pospage==page)
+    assert(current.panels[6]:getFullHeight()<=current.panels[6].opts.maxVisibleHeight)
+    click("3/公司详情");assert(ui.page==1 and ui.panel==1 and ui.research==3)
+    click("6/资料下页");show()
+    assert(ui.draft==order and ui.pospage==page and ui.profilePage==2 and buttons["5/平仓"])
+    click("6/展开资料");click("返回交易台")
+    assert(ui.pospage==page and ui.profilePage==2)
+    click("5/上一页");assert(ui.pospage==1 and ui.profilePage==2)
+  end
+  click("关闭","leave")
+end
+-- Shared radar scale, ties, unclaimed territory, missing data and colour reversal.
+do
+  entry.script();loadPacket("full");resize(1920,1080,1)
+  local countries=packet["$regions"]
+  for i,v in ipairs(countries) do
+    v["$active"]=true
+    v["$land"]=i==1 and 8 or i==2 and 7 or 1
+    v["$macro"]["$navy"]=i==1 and 9000000000 or 3000000000
+  end
+  packet["$red"]=true;show();click("势力档案");click("国力对比")
+  selectOption("左侧势力",1);selectOption("右侧势力",2)
+  local function colors(n)
+    for _,r in ipairs(current.panels[2].rows) do
+      if r[5].label and r[5].label:find(n,1,true) then return r[1].opts.color.r,r[9].opts.color.r,r[1].label,r[9].label end
+    end
+    error("missing comparison axis "..n)
+  end
+  local a,b=colors("主力舰现值")
+  assert(a==255 and b==77 and points<=200)
+  a,b=colors("控制星区");assert(a==159 and b==159)
+  countries[2]["$land"]=0;packet["$red"]=false;show()
+  local l,r
+  a,b,l,r=colors("控制星区");assert(a==77 and b==255 and r=="0")
+  countries[2]["$macro"]["$navy"]=nil;show()
+  a,b,l,r=colors("主力舰现值");assert(a==159 and b==159 and r=="—")
+  click("交换左右");assert(ui.peer==1 and ui.country==2)
+  ui.simple=true;show();assert(points==0 and has("综合国力估值"))
+  click("返回档案");click("关闭","leave")
+end
+-- Test real ranks independently of sort direction, including archived
+-- computer names, equal NAVs and an uninvested player.
+do
+  entry.script();loadPacket("full")
+  local function seat(k,money,name)
+    return {["$home"]=k==0 and 0 or 1,["$role"]=k,["$nav"]=money,["$net"]=0,["$operator"]=name,["$rated"]=true,["$pct"]=0}
+  end
+  packet["$league"]={seat(0,10000000),seat(3,20000000000),seat(4,3500000000,"Trader Chao"),
+    seat(5,2500000,"Engineering Computer"),seat(6,50000000,"default_company"),seat(7,50000000,"Defence Computer")}
+  show();click("资金排行")
+  local function rankOf(name) return assert(buttons[name],name).row[1].label end
+  assert(ui.metric=="nav" and not ui.lowFirst and rankOf("我的账户")=="5")
+  assert(rankOf("ARG · 储备管理局")=="1" and rankOf("ARG · Trader Chao")=="2")
+  assert(rankOf("ARG · 一路长虹货运")=="3" and rankOf("ARG · 矿里有股")=="3")
+  click("净值 Cr ↓");assert(ui.lowFirst and rankOf("ARG · 车间股东会")=="6" and rankOf("我的账户")=="5")
+  click("富豪榜");assert(rankOf("我的账户")=="4" and has("富豪榜 4 / 5") and has("400,000.01 Cr"))
+  assert(has("下一目标 10,000 Cr") and has("累计交易损益 +0.00"))
+  packet["$league"][1]["$nav"]=4000000000
+  show();assert(has("已领跑富豪榜") and has("下一目标 10,000 Cr"))
+  packet["$league"][1]["$net"]=1000000
+  show();assert(has("下一目标 50,000 Cr"))
+  packet["$league"][1]=seat(0,0);packet["$league"][1]["$rated"]=false
+  show();assert(rankOf("我的账户")=="—" and has("入金后参加富豪榜"))
+  local founder=seat(11,11000000000)
+  founder["$inside"]=true;founder["$employer"]=packet["$selected"]
+  table.insert(packet["$league"],founder)
+  table.insert(packet["$league"],seat(9,12000000000))
+  table.insert(packet["$league"],seat(10,13000000000))
+  show();assert(not buttons["ARG · 国防采购局"] and rankOf("ARG · 沃伦·巴菲舱")=="1")
+  click("主权与平准");assert(buttons["ARG · 保供储备局"] and buttons["ARG · 国防采购局"])
+  click("专业");click("ARG · 沃伦·巴菲舱")
+  assert(has("本企开工核验") and has("模拟发言") and has("国力挑战"))
+  click("企业资料");assert(ui.page==1 and ui.research==3)
+  click("关闭","leave")
+end
 -- A failed hook can already have modified its frame. Discard it and only
 -- attempt to draw the bar again on the next open, not on every quote.
 do
@@ -699,17 +822,17 @@ do
     failures=failures+1
   end
   entry.script();loadPacket("full")
-  assert(failures==1 and not ui.topLevelID and not current.navBottom and #current.panels==5)
+  assert(failures==1 and not ui.topLevelID and not current.navBottom and #current.panels==6)
   click("使用说明");click("交易台");assert(failures==1)
   click("关闭","leave")
   DebugError=saved
   Helper.createTopLevelTab=nil
   entry.script();loadPacket("full")
-  assert(not ui.topLevelID and #current.panels==5)
+  assert(not ui.topLevelID and #current.panels==6)
   click("关闭","leave")
   Helper.createTopLevelTab=original
   entry.script();loadPacket("full")
   assert(ui.topLevelID=="x4m_exchange" and current.navLabel=="星海交易所")
   click("关闭","leave")
 end
-print("Mock UI passed: top tab, SETA, axes, crosshairs, 5 panes, 7 viewports, 4 asset groups, line/MA/MACD and candles, filters, 100x, multi-position actions, review, fallback, "..frames.." renders.")
+print("Mock UI passed: top tab, SETA, axes, crosshairs, 6 panes, 7 viewports, 4 asset groups, line/MA/MACD and candles, filters, 100x, multi-position actions, review, fallback, "..frames.." renders.")

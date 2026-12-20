@@ -74,13 +74,16 @@ for _,size in ipairs({{1920,1080,1},{1280,720,1.1}})do
   click(L("交易台"))
   click(L("资金排行"));assert(has(L("资金排行   ")));scan()
   click(L("我的排名"));assert(has(L("最大持仓  ")) and ui.rankFocus==0)
-  for _,section in ipairs({"主权与平准","央行","专业","职业散户","全部席位"})do
+  for _,section in ipairs({"主权与平准","央行","专业","实业资本","全部席位"})do
     click(L(section));assert(has(L("最大持仓  ")));scan()
     for _,pane in ipairs(current.panels) do
       assert(pane:getFullHeight()<=pane.opts.maxVisibleHeight+1,"rank display clipped")
     end
   end
-  click(L("净值 Cr"));assert(ui.metric=="nav");click(L("降序 ↓"));assert(ui.lowFirst==true)
+  assert(ui.metric=="nav" and not ui.lowFirst)
+  click(L("富豪榜"));assert(ui.rankGroup==6 and ui.rankFocus==0 and has(L("累计交易损益 ")));scan()
+  click(L("净值 Cr").." ↓");assert(ui.metric=="nav" and ui.lowFirst)
+  click(L("升序 ↑"));assert(not ui.lowFirst)
   click(L("星海新闻"))
   for _,section in ipairs({"星闻总汇","实锤财经","各执一舰","舱位告急","钱包有话说","谣言粉碎舰","星门联播","造舰有财","舰闻前线","道听途赚","股海名舰"}) do
     click(L(section));assert(#labels>4);scan()
@@ -131,7 +134,12 @@ packet["$regions"][1]["$official"]=native
 packet["$regions"][1]["$lore"]=string.rep(native.."  ",20)
 show();click(L("势力档案"))
 assert(has(L("市场偏好 · 交易所模型")) and has(native))
-click(L("下一势力"));assert(ui.country==2)
+click(L("国力对比"));assert(ui.compare and points>100 and points<=200 and has(native))
+packet["$regions"][1]["$official"]="Argon";show();scan()
+selectOption(L("右侧势力"),3);assert(ui.peer==3 and ui.country==1)
+click(L("交换左右"));assert(ui.country==3 and ui.peer==1)
+selectOption(L("左侧势力"),1);assert(ui.country==1 and ui.peer==3)
+click(L("返回档案"));click(L("下一势力"));assert(ui.country==2)
 selectOption(L("选择势力"),1);assert(ui.country==1)
 click(L("返回交易台"));assert(buttons[L("定位总部")].active)
 for _,state in ipairs({"unknown","pending","network"})do

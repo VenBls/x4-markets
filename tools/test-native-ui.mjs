@@ -250,7 +250,7 @@ function widgetPrototypes.frame:display()
     if j==2 and (ui.page==10 or ui.page==11) then
       assert(not t:hasScrollBar(),"faction or rankings table clipped")
     end
-    if (j==5 and ui.panel==5) or (j==2 and (ui.page==7 or ui.page==8)) then
+    if (j==6 and ui.research==3) or (j==2 and (ui.page==7 or ui.page==8)) then
       assert(not t:hasScrollBar(),string.format("profile or connection page clipped at %dx%d: %d > %d",
         Helper.viewWidth,Helper.viewHeight,t:getFullHeight(),t:getMaxVisibleHeight()))
     end
@@ -400,18 +400,18 @@ assert(ui.page==8 and ui.live.problem:find("SirNukes") and not ui.live.active an
 click("返回上一页")
 end
 receive("first-quote")
-click("K 线");click("5/公司资料")
+click("K 线");click("6/公司资料")
 -- Same transition as a newly listed company after nine game minutes.
-assert(clicks["5/展开资料"] and not ui.probe)
+assert(clicks["6/展开资料"] and not ui.probe)
 local asset=quote["$items"][1]
 asset["$periods"]={}
 for i=1,3 do
   table.insert(asset["$bars"],{["$t"]=i*3,["$o"]=15034,["$h"]=16080,["$l"]=15034,["$c"]=15056+i*100})
 end
 signal("X4M_Snapshot",404);ui.onUpdate()
-assert(ui.probe and #ui.probe.bars==4 and clicks["5/资料下页"] and clicks["3/公司详情"])
-click("5/资料下页");assert(ui.profilePage==2)
-click("3/公司详情");assert(ui.page==7 and clicks["2/逐站账本"])
+assert(ui.probe and #ui.probe.bars==4 and clicks["6/资料下页"] and clicks["3/公司详情"])
+click("6/资料下页");assert(ui.profilePage==2)
+click("3/公司详情");assert(ui.page==1 and ui.research==3);click("6/展开资料");assert(ui.page==7 and clicks["2/逐站账本"])
 click("返回交易台");assert(ui.profilePage==2 and ui.probe)
 click("5/持仓 0");click("分时")
 receive("first-quote")
@@ -422,7 +422,7 @@ damaged["$tape"][1]["$c"]=nil
 damaged["$bars"][1]["$h"]=nil
 local before=panes
 signal("X4M_Snapshot",404);ui.onUpdate()
-assert(panes==before+6 and not ui.simple and not ui.drawFailure)
+assert(panes==before+7 and not ui.simple and not ui.drawFailure)
 assert(ui.data.items[1].unpriced and not clicks["4/买入现货 · 开新仓"])
 click("星海新闻");click("交易台");click("K 线");click("MACD");click("分时")
 assert(not ui.simple and not ui.drawFailure)
@@ -436,18 +436,20 @@ click("合约");click("100×");click("MACD")
 for _,m in ipairs({{1280,720,1},{1366,768,1},{1920,1080,1},{1920,1080,1.25},{2560,1440,1.5},{3440,1440,1.25},{3840,2160,2}}) do
   Helper.viewWidth=m[1];Helper.viewHeight=m[2];zoom=m[3]
   Helper.createTopLevelConfig()
-  click("分时");click("K 线");click("5/公司资料")
-  while clicks["5/资料下页"] do
-    local prior=ui.profilePage;click("5/资料下页")
-    assert(ui.profilePage==prior+1 and ui.profilePage<12)
+  click("分时");click("K 线");click("6/公司资料")
+  while clicks["6/资料下页"] do
+    local prior=ui.profilePage;click("6/资料下页")
+    assert(ui.profilePage==prior+1 and ui.profilePage<60)
   end
-  assert(clicks["5/资料上页"])
-  click("5/展开资料");assert(ui.page==7)
+  assert(clicks["6/资料上页"])
+  click("6/展开资料");assert(ui.page==7)
   click("2/势力资料");assert(ui.page==10)
   click("下一势力");click("上一势力")
+  click("国力对比");assert(ui.compare)
+  click("交换左右");click("返回档案");assert(not ui.compare)
   click("返回交易台");click("5/持仓 2")
   click("星海新闻");click("星门联播");click("股海名舰");click("资金排行")
-  click("央行");click("职业散户");click("我的排名");assert(ui.page==11 and ui.rankFocus==0)
+  click("专业");click("富豪榜");click("央行");click("实业资本");click("我的排名");assert(ui.page==11 and ui.rankFocus==0)
   click("返回交易台");click(ui.narrow and "说明" or "使用说明")
   for j,topic in ipairs({"新手入门","看盘与消息","买卖与持仓","合约与风控","银行与上市","交易时段"})do
     click(topic);assert(ui.page==5 and ui.guide==j and #ui.tables[1].rows>5)
@@ -457,16 +459,16 @@ end
 click("持仓委托");click("委托 1");click("成交");click("星海新闻")
 quote["$news"]={{["$minute"]="3",["$category"]=1,["$text"]="公告"},{["$id"]="1",["$category"]=3,["$text"]="测试",["$asof"]="0"}}
 signal("X4M_Snapshot",404);ui.onUpdate()
-click("交易台");click("5/新闻");click("5/持仓 2");click("星海新闻")
+click("交易台");click("6/新闻");click("5/持仓 2");click("星海新闻")
 click("银行上市");click("星海信贷");click("信用报告");click("申购与上市");click("使用说明");click("交易台")
 receive("xenon")
 assert(ui.data.items[ui.data.selected].code=="XEN-S" and #ui.data.related>=2)
 for _,m in ipairs({{1280,720,1},{1920,1080,1.25},{3840,2160,2}}) do
   Helper.viewWidth=m[1];Helper.viewHeight=m[2];zoom=m[3]
   Helper.createTopLevelConfig()
-  click("分时");click("3/相关消息 "..#ui.data.related)
+  click("分时");click("3/相关消息 "..#ui.data.related);assert(ui.page==1 and ui.research==2);click("6/展开关联")
   click("关联动态");click("直接报道");click("返回交易台")
-  click("3/公司详情");click("2/相关消息 "..#ui.data.related)
+  click("3/公司详情");assert(ui.page==1 and ui.research==3);click("6/展开资料");click("2/相关消息 "..#ui.data.related)
   click("返回资料");click("返回交易台")
   assert(not ui.simple and not ui.drawFailure)
 end

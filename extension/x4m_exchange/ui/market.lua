@@ -349,12 +349,12 @@ local function board(d,region,seat)
   local s=d.items[d.selected]
   menu.rankRegion=region or (s and s.region or 1)
   menu.rankGroup=region and 5 or 0
-  menu.metric="pct";menu.lowFirst=false;menu.rankPage=1;menu.rankFocus=seat;menu.rankLocate=seat~=nil
+  menu.metric="nav";menu.lowFirst=false;menu.rankPage=1;menu.rankFocus=seat;menu.rankLocate=seat~=nil
   go(11)
 end
 local function header(t,d)
   local r=row(t,true,shade.low)
-  text(r,1,2,L("星海交易所  1.20"),shade.aqua,"center",nil,true)
+  text(r,1,2,L("星海交易所  1.21"),shade.aqua,"center",nil,true)
   for i,label in ipairs(tabs) do
     local index=i
     local x=3+(i-1)*2
@@ -393,7 +393,7 @@ local function header(t,d)
       button(r,7,2,L("势力档案"),function()
         local pick=d.items[d.selected]
         menu.country=pick and d.regions[pick.region] and pick.region or 1
-        menu.lorePage=1;go(10)
+        menu.lorePage=1;menu.compare=false;go(10)
       end,true,menu.page==10 and shade.action or shade.focus,L("原版介绍、市场偏好、经济数据和挂牌品种"),shade.aqua)
     end
     if d.debt>0 then
@@ -785,6 +785,12 @@ if p.side~=0 and yes(p.guard) then
   end
   return levels
 end
+local function inspectAsset(tab)
+  if tab==2 then menu.allFeed=false;menu.plainNews=false;menu.feedpage=1 end
+  if tab==3 and menu.research~=3 then menu.profilePage=1 end
+  menu.research=tab
+  rerender()
+end
 local function openRelated()
   menu.newsReturn=menu.page==7 and 7 or 1
   menu.relationScope=0;menu.plainNews=false
@@ -836,10 +842,10 @@ local function chartPanel(t,s,d,height)
     sub=region.code.." · "..size.." · "..(s.good or L("主营待采样"))
   end
   text(r,1,4,sub,shade.aqua,"left",sub.."  "..tipName(s,d))
-  button(r,5,2,L("相关消息 ")..#d.related,openRelated,true,shade.focus,headline(d.related[1]),shade.gold)
+  button(r,5,2,L("相关消息 ")..#d.related,function() inspectAsset(2) end,true,menu.research==2 and shade.action or shade.focus,headline(d.related[1]),shade.gold)
   button(r,7,2,s.kind==1 and L("公司详情") or L("品种详情"),function()
-    menu.detailPage=1;go(7)
-  end,true,shade.focus,L("在独立页面查看 ")..s.code..L(" 的完整资料。返回后保留筛选、图表和下单草稿。"),shade.aqua)
+    inspectAsset(3)
+  end,true,menu.research==3 and shade.action or shade.focus,L("在右下角查看资料，点「展开资料」查看完整页面。"),shade.aqua)
   local clock=region and s.kind<=2 and (" · "..venueTime(region,d)) or ""
   text(r,9,4,state(s,d)..clock,yes(s.open) and shade.confirm or shade.gold,"right")
   r=row(t,true)
@@ -1520,9 +1526,9 @@ end
 local function company(t,s,d,h,expanded)
   local region=d.regions[s.region]
   local r=row(t,true,shade.low)
-  text(r,1,6,tipName(s,d),shade.aqua)
-  button(r,7,3,L("相关消息 ")..#d.related,openRelated,true,shade.focus,headline(d.related[1]),shade.gold)
-  button(r,10,3,expanded and L("返回交易台") or L("展开资料"),function()
+  text(r,1,expanded and 6 or 8,expanded and tipName(s,d) or s.code.."  "..shortName(s),shade.aqua,"left",tipName(s,d))
+  if expanded then button(r,7,3,L("相关消息 ")..#d.related,openRelated,true,shade.focus,headline(d.related[1]),shade.gold) end
+  button(r,expanded and 10 or 9,expanded and 3 or 4,expanded and L("返回交易台") or L("展开资料"),function()
     if expanded then go(1) else menu.detailPage=1;go(7) end
   end,true,shade.focus)
   if region and s.kind<=3 then
@@ -1530,7 +1536,7 @@ local function company(t,s,d,h,expanded)
     button(r,1,3,L("逐站账本"),function() readPlaces(1) end,s.kind==1 and s.network~="haul",false,L("查看已发现基地的目标库存、买卖盘、实际交付和劳动力"))
     button(r,4,3,L("本地船厂"),function() readPlaces(2) end)
     button(r,7,3,L("全境空间站"),function() readPlaces(3) end)
-    button(r,10,3,L("势力资料"),function() menu.country=s.region;menu.lorePage=1;go(10) end,true,shade.focus)
+    button(r,10,3,L("势力资料"),function() menu.country=s.region;menu.lorePage=1;menu.compare=false;go(10) end,true,shade.focus)
     if expanded and s.kind==1 then
       r=row(t,true);hqButton(r,1,3,d)
       text(r,4,9,s.hq or "",shade.aqua)
@@ -1542,8 +1548,7 @@ local function company(t,s,d,h,expanded)
     line(t,L("本轮资料有缺项，等待下一次采样。仍可切换标的或查看站点。"),shade.gold)
     return
   end
-  -- One candle leaves most of the column free. As soon as a graph is created
-  -- the same profile must fit under it without depending on native scrolling.
+  -- Fit the profile into the space below the current order ticket.
   local room=h-t:getFullHeight()
   local step=Helper.scaleY(menu.th)+(Helper.borderSize or 2)
   local size=max(1,floor(room/step))
@@ -1775,6 +1780,12 @@ end
 -- History is persisted across versions. A station or instrument can vanish, and
 -- an unresolvable MD field may not even arrive in the Lua table. Decode each
 -- story once, before either the compact feed or the full page draws a row.
+local function seatKey(v)
+  if v.key then return v.key end
+  if not v.role or not v.home or v.role==0 then return 0 end
+  return v.role>=9 and (100000+v.home*100+v.role) or (v.home*10+v.role)
+end
+local function privateSeat(k) return k==11 or (k>=4 and k<=8) end
 local function cleanNews(d,web)
   local feed,keys,cache,pendingReviews={},{},{},{}
   if not web then d.related={} end
@@ -1816,7 +1827,7 @@ local function cleanNews(d,web)
       local key=integer(n.seat,0)
       if key>0 then
         for _,v in ipairs(d.league or {}) do
-          if 10*v.home+v.role==key then story.seat=key;break end
+          if seatKey(v)==key then story.seat=key;break end
         end
       end
     end
@@ -1910,7 +1921,8 @@ local function showNews(t,d,narrow,rows,expanded)
     local direction,ink=wire.impact(n,d)
     local source=newsSource(n)
     local label=stamp(n.minute).."  "..(narrow and related and status or source)
-    local prefix=n.asof<n.minute and (L("[发生 ")..stamp(n.asof).."] ") or ""
+    local delay=n.asof<n.minute and (L("[发生 ")..stamp(n.asof).."] ") or ""
+    local prefix=delay
     local assessment=""
     if related then
       prefix="["..n.reason.." · "..d.items[id].code.."]  "..n.why.."  "..prefix
@@ -1923,21 +1935,29 @@ local function showNews(t,d,narrow,rows,expanded)
       local linked=id>0 and d.items[id]~=nil and (not related or id~=d.selected)
       local focus=not narrow and n.seat or nil
       local r=row(t,linked or focus~=nil)
-      if linked then
-        button(r,1,2,label,function() choose(id) end,true,false,tip,c)
-      else text(r,1,2,label,c,"center",tip,false,menu.bh) end
-      local x=3
-      if not narrow or not related then
+      if narrow then
+        if linked then button(r,1,5,label,function() choose(id) end,true,false,tip,c)
+        else text(r,1,5,label,c,"left",tip,false,menu.bh) end
+        if related then
+          text(r,6,3,direction,ink,"center",tip,true,menu.bh)
+          text(r,9,4,n.why,shade.soft,"right",tip,false,menu.bh)
+        else text(r,6,7,status,c,"right",tip,false,menu.bh) end
+        text(row(t),1,12,(related and (d.items[id].code.."  ") or "")..delay..n.text,related and ink or shade.normal,"left",tip)
+      else
+        if linked then
+          button(r,1,2,label,function() choose(id) end,true,false,tip,c)
+        else text(r,1,2,label,c,"center",tip,false,menu.bh) end
+        local x=3
         text(r,x,1,status,c,"center",tip,true,menu.bh)
         x=x+1
-      end
-      if related then
-        text(r,x,1,direction,ink,"center",tip,true,menu.bh)
-        x=x+1
-      end
-      text(r,x,(focus and 11 or 13)-x,prefix..n.text,related and ink or shade.normal,"left",tip,false,menu.bh)
-      if focus then
-        button(r,11,2,L("看席位"),function() board(d,nil,focus) end,true,shade.focus,L("查看该席位最新披露，当前持仓可能已变化。"))
+        if related then
+          text(r,x,1,direction,ink,"center",tip,true,menu.bh)
+          x=x+1
+        end
+        text(r,x,(focus and 11 or 13)-x,prefix..n.text,related and ink or shade.normal,"left",tip,false,menu.bh)
+        if focus then
+          button(r,11,2,L("看席位"),function() board(d,nil,focus) end,true,shade.focus,L("查看该席位最新披露，当前持仓可能已变化。"))
+        end
       end
     end
   end
@@ -2008,48 +2028,66 @@ local function fills(t,d,small,rows)
     text(r,3,10,f.text)
   end
 end
--- Use spare rows under a short portfolio for the selected company's observation
--- and related events. Do not consume space needed by positions or pagination.
-local function contextLines(t,s,d,h)
-  local available=floor((h-t:getFullHeight())/menu.step)
-  if available<3 then return end
-  local r=row(t,false,shade.low)
-  text(r,1,7,L("报价依据   /   ")..s.code,shade.aqua,"left",nil,true)
+-- This table has its own page cursors. Reading a story or a profile must
+-- never displace a position, a working order or a draft on the desk.
+local function researchPanel(t,s,d,h)
+  local r=row(t,true)
+  local labels={L("报价依据"),L("新闻"),s.kind==1 and L("公司资料") or L("品种资料")}
+  for i,title in ipairs(labels) do
+    local j=i
+    button(r,1+(i-1)*4,4,title,function()
+      menu.research=j
+      if j==2 then menu.feedpage=1;menu.plainNews=false end
+      if j==3 then menu.profilePage=1 end
+      rerender()
+    end,true,menu.research==i)
+  end
+  if menu.research==3 then company(t,s,d,h,false);return end
+  if menu.research==2 then
+    r=row(t,true)
+    button(r,1,5,L("当前标的 ")..#d.related,function() menu.allFeed=false;menu.feedpage=1;rerender() end,true,not menu.allFeed)
+    button(r,6,3,L("全市场"),function() menu.allFeed=true;menu.feedpage=1;rerender() end,true,menu.allFeed)
+    button(r,9,4,L("展开关联"),openRelated,true,shade.focus)
+    local room=floor((h-t:getFullHeight())/menu.step)
+    showNews(t,d,true,max(1,floor((room-1)/2)))
+    return
+  end
+  r=row(t,false,shade.low)
+  text(r,1,5,s.code,shade.aqua,"left",tipName(s,d),true)
   local signal=s.kind==1 and ((s.network and L("运营样本") or (s.samples or "—")..L(" 站")).." · "..(s.good or L("主营待采样"))) or kinds[s.kind]
-  text(r,8,5,signal,shade.soft,"right")
-  line(t,s.why,shade.normal)
-  available=available-2
-  if s.kind==1 and available>0 then
+  text(r,6,7,signal,shade.soft,"right")
+  line(t,s.why or L("等待该品种的报价依据。"),shade.normal)
+  local available=floor((h-t:getFullHeight())/menu.step)
+  if s.kind==1 and available>1 then
+    local tags={}
     local hits=drivers(s)
-    if #hits>0 then
-      local tags={}
-      for j=1,min(3,#hits) do tags[j]=hits[j].name.." "..fmt("%+d",hits[j].val) end
-      line(t,L("影响估算（基点）  ")..table.concat(tags,"    "),shade.gold)
-      available=available-1
+    for j=1,min(3,#hits) do tags[j]=hits[j].name.." "..fmt("%+d",hits[j].val) end
+    if #tags>0 then line(t,table.concat(tags,"    ")..L(" 基点"),shade.gold);available=available-1 end
+  end
+  if available>1 and (s.stress or 0)>0 and s.hq then line(t,s.hq,shade.alert);available=available-1 end
+  for j=1,min(2,available) do
+    local n=d.related[j]
+    if not n then
+      if j==1 then line(t,L("暂时没有相关消息"),shade.soft);available=available-1 end
+      break
     end
+    local direction,ink=wire.impact(n,d)
+    local label=stamp(n.minute).."  "..direction.."  "..n.text
+    button(row(t,true),1,12,label,function() inspectAsset(2) end,true,shade.low,newsSource(n).."  "..headline(n),ink,"left")
+    available=available-1
   end
-  if s.hint and available>0 then line(t,s.hint,shade.soft);available=available-1 end
-  if (s.stress or 0)>0 and s.hq and available>0 then line(t,s.hq,shade.alert);available=available-1 end
-  if d.related[2] and available>0 then
-    local _,ink=wire.impact(d.related[2],d)
-    line(t,headline(d.related[2]),ink);available=available-1
-  end
-  if available>=1 and s.detail then line(t,s.detail,shade.soft) end
+  if available>0 and s.hint then line(t,s.hint,shade.soft);available=available-1 end
+  if available>0 and s.detail then line(t,s.detail,shade.soft) end
 end
-local function lowerPanel(t,s,d,h,small)
+
+local function lowerPanel(t,d,h,small)
   local key=small and "panel" or "ledger"
   local active=menu[key]
   local r=row(t,true)
-  local titles={L("持仓 ")..d.holding,L("委托 ")..d.orders,L("成交"),L("新闻"),L("公司资料")}
-  if s.kind~=1 then titles[5]=L("品种资料") end
-  for i=1,small and 5 or 3 do
+  for i,title in ipairs({L("持仓 ")..d.holding,L("委托 ")..d.orders,L("成交")}) do
     local j=i
-    local x=small and (j-1)*2+1 or (j-1)*4+1
-    button(r,x,small and j<5 and 2 or 4,titles[j],function()
-      menu[key]=j;menu.subpage=1
-      if small and j==4 then menu.feedpage=1;menu.plainNews=false end
-      if small and j==5 then menu.profilePage=1 end
-      rerender()
+    button(r,1+(j-1)*4,4,title,function()
+      menu[key]=j;menu.subpage=1;rerender()
     end,true,active==j)
   end
   if not small then
@@ -2058,24 +2096,10 @@ local function lowerPanel(t,s,d,h,small)
     line(t,L("总占用 ")..cash(d.invested)..L(" Cr    委托冻结 ")..cash(d.locked)..L("    申购冻结 ")..cash(d.frozen)..L("    个人权益 ")..cash(d.personal)..L("    累计盈亏 ")..cash(profit,true),shade.aqua)
     line(t,L("点击持仓名称可回到交易台，逐笔补仓、减仓、追加保证金或平仓。"),shade.soft)
   end
-  if small and active==1 and d.related[1] then
-    local n=d.related[1]
-    local _,ink=wire.impact(n,d)
-    button(row(t,true),1,12,headline(n),openRelated,true,shade.low,newsSource(n).."  "..headline(n),ink,"left")
-  elseif small and active==4 then
-    r=row(t,true)
-    button(r,1,5,L("当前标的 ")..#d.related,function() menu.allFeed=false;menu.feedpage=1;rerender() end,true,not menu.allFeed)
-    button(r,6,3,L("全市场"),function() menu.allFeed=true;menu.feedpage=1;rerender() end,true,menu.allFeed)
-    button(r,9,4,L("展开关联"),openRelated,true,shade.focus)
-  end
-  local count=max(1,floor((h-t:getFullHeight())/menu.step)-2)
-  if active==1 then
-    positions(t,d,small,count)
-    if small and #(s.tape or {})>=2 then contextLines(t,s,d,h) end
+  local count=max(1,floor((h-t:getFullHeight())/menu.step)-(active==1 and 2 or 1))
+  if active==1 then positions(t,d,small,count)
   elseif active==2 then orders(t,d,small,count)
-  elseif active==3 then fills(t,d,small,count)
-  elseif active==4 then showNews(t,d,true,count)
-  else company(t,s,d,h,false) end
+  else fills(t,d,small,count) end
 end
 local channels={
   [0]={L("星闻总汇"),L("市场全频道。左侧为收讯时刻，延迟报道另列事发时刻。")},
@@ -2438,7 +2462,8 @@ local function help(t,d)
   elseif section==2 then
     topic(L("先看企业，再看走势"))
     explain(L("检索"),L("输入代码、公司、商品或已发现的总部，回车搜索。点现价或涨跌可排序。"))
-    explain(L("公司资料"),L("点图表上方「公司详情」查看主营、站点、库存和上下游。部分站点需要先发现。"))
+    explain(L("公司资料"),L("点图表上方「公司详情」或「相关消息」在右下角查阅。下方的持仓、委托和成交可独立翻页。"))
+    explain(L("富豪榜"),L("资金排行默认按净值从高到低。富豪榜只比交易员，入金能提高净值，盈利目标只看扣除资金进出后的损益。"))
     explain(L("价格依据"),L("工厂产能、船厂缺料、贸易、战损和控制区会影响估值。市场还会消化预期。"))
     explain(L("新闻"),L("相关消息按当前品种标出利好、利空或中性。颜色跟随涨跌设置。传闻可能被复核推翻。"))
     explain(L("图表"),L("切换分时或 K 线。鼠标指向图表，在上方读取时间、价格和开高低收。"))
@@ -2520,6 +2545,123 @@ local function loreLines(rows,body,col)
   end
   flush()
 end
+-- Both silhouettes use the same census and the same maximum per axis.
+-- A missing sample leaves a gap. Zero, including no territory, is a point.
+local function comparisonPanel(t,d,h,options,left)
+  local list=d.regions
+  local right=menu.peer
+  if not list[right] or left==right then
+    local best=-1
+    for i,v in ipairs(list) do
+      local score=(v.macro or {}).wealth or 0
+      if i~=left and yes(v.active) and score>best then right=i;best=score end
+    end
+    if best<0 then right=left==1 and 2 or 1 end
+  end
+  local function setPair(a,b)
+    menu.country=a;menu.peer=b;menu.comparePage=1;menu.lorePage=1;rerender()
+  end
+  local r=row(t,true,shade.low)
+  dropdown(r,1,5,L("左侧势力"),options,left,function(i)
+    i=tonumber(i);setPair(i,i==right and left or right)
+  end)
+  button(r,6,2,L("交换左右"),function() setPair(right,left) end)
+  dropdown(r,8,5,L("右侧势力"),options,right,function(i)
+    i=tonumber(i);setPair(i==left and right or left,i)
+  end)
+  local cap={}
+  for _,s in ipairs(d.items) do
+    if s.kind==1 and s.region and (s.shares or 0)>0 and (s.price or 0)>0 and not yes(s.retired) and (s.id~=10 or d.minute>=60) then
+      cap[s.region]=(cap[s.region] or 0)+1.0*s.shares*s.price
+    end
+  end
+  local axes={
+    L("主力舰现值"),L("控制星区"),L("在岗劳工"),L("开工模块"),L("船厂与码头"),
+    L("商船与矿船"),L("站内储货估值"),L("上市市值"),L("设施估值"),L("综合国力估值")
+  }
+  local monetary={[1]=true,[7]=true,[8]=true,[9]=true,[10]=true}
+  local raw,peak={},{}
+  for i,v in ipairs(list) do
+    local m=v.macro or {}
+    local values={m.navy,v.land,m.workers,v.running,v.yards,v.tradeCount,m.goods,cap[i],m.fixed,m.wealth}
+    raw[i]={}
+    if yes(v.active) then
+      for j=1,#axes do
+        if type(values[j])=="number" and values[j]>=0 then
+          raw[i][j]=values[j];peak[j]=max(peak[j] or 0,values[j])
+        end
+      end
+    end
+  end
+  local function score(i,j)
+    if raw[i][j] then return peak[j]>0 and math.sqrt(raw[i][j]/peak[j]) or 0 end
+  end
+  local function value(i,j)
+    local n=raw[i][j]
+    if not n then return "—" end
+    return monetary[j] and (group(floor(n/100)).." Cr") or group(n)
+  end
+  r=row(t,true,shade.panel)
+  text(r,1,4,list[left].code.."    "..(list[left].official or list[left].title or ""),shade.aqua,"center")
+  button(r,5,2,L("返回档案"),function() menu.compare=false;rerender() end)
+  button(r,7,2,L("返回交易台"),function() menu.compare=false;go(1) end)
+  text(r,9,4,list[right].code.."    "..(list[right].official or list[right].title or ""),shade.gold,"center")
+  local step=Helper.scaleY(menu.th)+(Helper.borderSize or 2)
+  local free=h-t:getFullHeight()
+  local gh=floor(clamp(free-step*13.7,free*0.32,free*0.55))
+  -- Native X4 accepts sorted x coordinates. Draw independent edges on
+  -- one widget to avoid reverse segments and stay under 200 points.
+  if not menu.simple then
+    local graph=row(t)[1]:setColSpan(12):createGraph({height=gh,scaling=false,bgColor=shade.paper})
+    local clear={r=0,g=0,b=0,a=0}
+    local style={font=Helper.standardFont,fontsize=Helper.scaleFont(Helper.standardFont,menu.fs),color=clear}
+    graph:setXAxis({startvalue=0,endvalue=100,granularity=100,offset=0,grid=true,gridcolor=clear,color=clear,unittext=""})
+    graph:setYAxis({startvalue=0,endvalue=100,granularity=100,offset=0,grid=true,gridcolor=clear,color=clear,unittext=""})
+    graph:setXAxisLabel(" ",style)
+    local ry=45
+    local rx=min(22,ry*max(1,gh-step*2.5)/max(1,t.properties.width-step*2))
+    local function plot(i,cx,col)
+      local function point(j,len)
+        local angle=(j-1)*math.pi*2/#axes
+        return {cx+rx*math.sin(angle)*len,50+ry*math.cos(angle)*len}
+      end
+      local function edge(a,b,c,tip,bold)
+        if a[1]>b[1] then a,b=b,a end
+        if abs(a[1]-b[1])+abs(a[2]-b[2])<0.0001 then return end
+        local rec=graph:addDataRecord({linetype="normal",linewidth=bold and 4 or 2,linecolor=c,
+          markertype="square",markersize=bold and 4 or 2,markercolor=c,mouseOverText=tip})
+        rec:addData(a[1],a[2]);rec:addData(b[1],b[2])
+      end
+      for j,label in ipairs(axes) do
+        local k=j%#axes+1
+        local tip=list[i].code.."   "..label.."   "..value(i,j)
+        edge(point(j,0),point(j,1),shade.grid,tip)
+        for _,n in ipairs({0.5,1}) do edge(point(j,n),point(k,n),shade.grid,tip) end
+      end
+      for j,label in ipairs(axes) do
+        local k=j%#axes+1
+        local a,b=score(i,j),score(i,k)
+        if a and b then edge(point(j,a),point(k,b),col,list[i].code.."   "..label.."   "..value(i,j).."    "..axes[k].."   "..value(i,k),true) end
+      end
+    end
+    plot(left,25,shade.aqua);plot(right,75,shade.gold)
+    graph:setYAxisLabel(" ",style)
+  end
+  line(t,L("从正上方顺时针读 1–10。外圈为全局最高值，半径按平方根缩放。缺数据留空，劳工仅统计空间站。"),shade.soft)
+  line(t,L("差距达到领先方的 25% 且达到全局最高值的 10% 才标涨跌色。灰色为接近或样本不足。"),shade.soft)
+  local count=clamp(floor((h-t:getFullHeight()-step*0.25)/step),1,#axes)
+  if count<#axes then count=max(1,count-2) end
+  local first,last=pager(t,"comparePage",#axes,count,false,true)
+  for j=first,last do
+    local a,b=raw[left][j],raw[right][j]
+    local gap=a and b and abs(a-b) or 0
+    local lead=gap>0 and gap>=0.25*max(a,b) and gap>=0.10*peak[j] and (a>b and 1 or -1) or 0
+    r=row(t,false,j%2==1 and shade.low or shade.panel)
+    text(r,1,4,value(left,j),paint(lead,d),"center")
+    text(r,5,4,fmt("%02d   %s",j,axes[j]),lead==0 and shade.soft or shade.normal,"center")
+    text(r,9,4,value(right,j),paint(-lead,d),"center")
+  end
+end
 local function factionPanel(t,d,h)
   local list=d.regions or {}
   local id=clamp(menu.country or 1,1,max(1,#list))
@@ -2530,6 +2672,7 @@ local function factionPanel(t,d,h)
     local title=v.official and v.official~="" and v.official or v.title
     options[#options+1]=option(i,v.code.."  "..(title or "").."   ·   "..((v.count or 0)>0 and (v.count..L(" 家")) or L("观察")))
   end
+  if menu.compare and #list>1 then return comparisonPanel(t,d,h,options,id) end
   for _,s in ipairs(d.items) do
     if s.region==id and s.kind<=3 and not yes(s.retired) and not s.quoteCountry then
       if s.kind==1 then n=n+1 end
@@ -2548,12 +2691,13 @@ local function factionPanel(t,d,h)
     local k=j
     local target=assets[k]
     local caption=k==1 and (L("本所股票 ")..n) or k==2 and L("查看本地指数") or L("查看本币 / Cr")
-    button(r,1+(k-1)*4,4,caption,function()
+    button(r,1+(k-1)*3,3,caption,function()
       if not target or menu.data~=d then return end
       menu.group=k;menu.venue=id;menu.sector="";menu.only="all";menu.query="";menu.listpage=1
       choose(target)
     end,target~=nil,target and shade.focus or false)
   end
+  button(r,10,3,L("国力对比"),function() menu.compare=true;menu.comparePage=1;rerender() end,#list>1,shade.action)
   local rows={}
   if not assets[1] then fact(rows,L("观察名单 · 暂无合格成分股，不生成虚构行情。"),shade.gold) end
   fact(rows,L("市场偏好 · 交易所模型"),shade.aqua,shade.low)
@@ -2575,8 +2719,19 @@ local function factionPanel(t,d,h)
     local leader=d.items[m.leader]
     fact(rows,L("优势产业  ")..(m.core~="" and m.core or L("待采样"))..(leader and ("    "..leader.name) or "")..fmt(L("    市场情绪  %+.0f / 100"),100*(m.mood or 0)),shade.gold)
     fact(rows,L("敌对势力  ")..(#foes>0 and table.concat(foes," / ") or L("无"))..L("    参考市场  ")..(partner and (partner.code..(yes(area.positive) and L("（友好）") or L("（中立）"))) or L("无")),shade.normal)
-    fact(rows,L("公共资金上限 ")..cash(m.budget).." Cr    "..(yes(m.real) and L("含真实账户权重") or L("按实体产能估算"))..L("    临时额度 ")..cash(m.facility).." Cr",shade.aqua)
+    fact(rows,L("公共资金上限 ")..cash(m.budget).." Cr    "..(yes(m.real) and L("含真实账户权重") or L("按产能、舰队和库存估算"))..L("    临时额度 ")..cash(m.facility).." Cr",shade.aqua)
     fact(rows,L("已部署 ")..cash(m.held)..L(" Cr    现金 ")..cash(m.cash)..L(" Cr    其中央行储备 ")..cash(m.reserve).." Cr",shade.normal)
+    if m.wealth then
+    fact(rows,fmt(L("综合国力估值 %s Cr    设施 %s Cr    战略站点 %d    站内劳工 %s"),cash(m.wealth),cash(m.fixed),m.strongholds or 0,group(m.workers)),shade.aqua)
+    fact(rows,fmt(L("大型船厂 %d    小型码头 %d    本期军舰交付 %d    商矿船交付 %d"),m.big or 0,m.small or 0,m.combatBuilt or 0,m.civilBuilt or 0),shade.normal)
+    if m.arms and area.code~="XEN" and (m.budget or 0)>0 then
+      fact(rows,fmt(L("预算分配    主权 22%%    平准 16%%    央行 32%%    国防 %.1f%%    保供 %.1f%%"),30*m.arms,30*(1-m.arms)),shade.soft)
+    end
+  end
+  if m.goods then
+      fact(rows,fmt(L("舰船样本 %d 艘    现值 %s Cr    船体参考 %s Cr    站内库存 %s Cr"),m.sample or 0,cash(m.fleet),cash(m.hulls),cash(m.goods)),shade.normal)
+      fact(rows,fmt(L("有船体报价 %d 艘，缺价用现值。舰船按现值 65%%、船体 35%% 估算，再计入产能和库存。"),m.priced or 0),shade.soft)
+    end
     local y=m.ships
     if y then fact(rows,fmt(L("交付窗口 %s  ·  S %s    M %s    L %s    XL %s    航线风险 %.0f/100"),stamp(y.start or 0),y.s or 0,y.m or 0,y.l or 0,y.xl or 0,100*(m.route or 0)),shade.aqua) end
   end
@@ -2589,8 +2744,43 @@ end
 local function boardPanel(t,d,h)
   local reports=d.league or {}
   if #reports==0 then line(t,L("等待首次披露。行情采样后会自动更新。"),shade.gold);return end
-  local roles={[0]=L("我的账户"),L("主权基金"),L("平准基金"),L("央行储备"),L("专业交易员"),L("产业工人"),L("货运驾驶员"),L("矿工"),L("防务人员")}
-  local seats={L("国资长线"),L("国家队"),L("储备管理局"),L("仓位不菲特"),L("车间股东会"),L("一路长虹货运"),L("矿里有股"),L("护航值班室")}
+  local roles={[0]=L("我的账户"),L("主权基金"),L("平准基金"),L("央行储备"),L("专业交易员"),L("工厂合伙人"),L("货运船东"),L("矿业股东"),L("护航承包人"),L("军工专项"),L("战略保供"),L("创始股东")}
+  local seats={L("国资长线"),L("国家队"),L("储备管理局"),L("仓位不菲特"),L("车间股东会"),L("一路长虹货运"),L("矿里有股"),L("护航值班室"),L("国防采购局"),L("保供储备局"),L("首席创始人")}
+  local founders={
+    ARG=L("沃伦·巴菲舱"),
+    TEL=L("伊隆·马斯克鳞"),
+    PAR=L("蒂姆·库克眼"),
+    ANT=L("雷军团长"),
+    BOR=L("黄仁鳃"),
+    FRF=L("张一刀"),
+    HOP=L("圣乔布斯"),
+    VIG=L("杰夫·贝索债"),
+    PIO=L("马化星"),
+    SCA=L("杰克·马甲"),
+    ZYA=L("比尔·星门"),
+    TER=L("黄仁舰"),
+    HAT=L("刘强东港"),
+    MIN=L("查理·芒格鳞"),
+    RIP=L("王传浮"),
+    YAK=L("山本算力"),
+    ALI=L("孙正舱"),
+    FAF=L("罗永锤"),
+    BUC=L("巴菲盗"),
+    KHK=L("蜂巢一号")
+  }
+  local quotes={
+    L("港口和厂房还在开工，我们就有耐心。"),
+    L("跌得越急，越要给回程留燃料。"),
+    L("保汇率也有预算，储备见底就得收手。"),
+    L("隔着星门的报告，我先打个折。"),
+    L("看开工灯，比听发布会管用。"),
+    L("航线一封，满仓也是压舱石。"),
+    L("缺矿我不怕，怕的是矿船回不来。"),
+    L("战报喊大捷，我先看补舰速度。"),
+    L("订单排到星门外，也得有船坞能交货。"),
+    L("货架见底，先保电池和原料。"),
+    L("董事会的掌声不算产能。")
+  }
   local methods={[0]=L("按净值扣除累计净流入和募集资本。借款已计负债，浮盈亏计入净值。"),
     L("偏好本国优势产业，跟随产能和军力调整本金。"),
     L("指数急跌时逆向买入，复苏时退出。亏损会消耗干预能力。"),
@@ -2599,32 +2789,69 @@ local function boardPanel(t,d,h)
     L("关注开工和缺料。已识别的工程师优先研究任职工厂的产品。"),
     L("偏好能源和流通行业，商站封锁、航路遇袭会降低仓位。"),
     L("跟踪材料短缺和矿区风险。断供利好上游，矿船遇袭则削弱预期。"),
-    L("关注军工、边境动员与实战损失。高战损可能抵消订单利好。")}
-  local categories={L("全部席位"),L("主权与平准"),L("央行"),L("专业"),L("职业散户"),L("本所")}
+    L("关注军工、边境动员与实战损失。高战损可能抵消订单利好。"),
+    L("优先配置军工与造船。军舰交付、战况和舰队结构决定预算。"),
+    L("优先配置能源或原料。短缺提高保供优先级，航线受阻时减仓。"),
+    L("从本国优势行业龙头起家。初始资产约为本国估值的 1/40，此后由交易和持仓盈亏决定。")}
+  local categories={L("全部席位"),L("主权与平准"),L("央行"),L("专业"),L("实业资本"),L("本所")}
   local id=menu.rankRegion or (d.items[d.selected] and d.items[d.selected].region) or 1
   local current=menu.rankGroup or 0
-  local sort=menu.metric or "pct"
+  local sort=menu.metric or "nav"
   local rows={}
   local function accept(v)
     local k=v.role
-    return current==0 or (current==1 and (k==1 or k==2)) or (current==2 and k==3) or (current==3 and k==4) or
-      (current==4 and (k>=5 or k==0)) or (current==5 and v.home==id)
+    return current==0 or (current==1 and (k==1 or k==2 or k==9 or k==10)) or (current==2 and k==3) or (current==3 and (k==4 or k==11)) or
+      (current==4 and k>=5 and k<=8) or (current==5 and v.home==id) or (current==6 and (privateSeat(k) or k==0))
   end
+  local function named(v)
+    local raw=type(v.operator)=="string" and v.operator:match("^%s*(.-)%s*$") or ""
+    local key=raw:lower():gsub("[_%-]+"," "):gsub("%s+"," ")
+    if key=="" or key=="computer" or key:match(" computer$") or key=="default" or key:match("^default ") or key=="unknown" then return end
+    return raw
+  end
+  local function title(v)
+    if v.role==0 then return roles[0] end
+    local code=d.regions[v.home] and d.regions[v.home].code or "?"
+    local alias=named(v) or (v.role==11 and founders[code]) or seats[v.role]
+    if code=="XEN" then alias=({L("矩阵资本"),L("冗余节点"),L("算力储备")})[v.role] or alias end
+    return code.." · "..(alias or "—")
+  end
+  local me,people=nil,{}
   for _,v in ipairs(reports) do
-    if v.role~=nil and accept(v) then rows[#rows+1]=v end
+    if v.role~=nil then
+      if accept(v) then rows[#rows+1]=v end
+      if v.role==0 then me=v elseif privateSeat(v.role) then people[#people+1]=v end
+    end
   end
+  local function eligible(v)
+    if v.role==0 and not yes(v.rated) and (v.nav or 0)<=0 then return false end
+    if sort=="pct" then return yes(v.rated) end
+    return true
+  end
+  -- Rank the entire category high to low before changing its display order.
+  -- Ties share a rank. Inactive records stay at the bottom in either direction.
   table.sort(rows,function(a,b)
-    if sort=="pct" and yes(a.rated)~=yes(b.rated) then return yes(a.rated) end
+    if eligible(a)~=eligible(b) then return eligible(a) end
     local x,y=a[sort] or 0,b[sort] or 0
-    if x==y then return a.home*10+a.role<b.home*10+b.role end
-    if menu.lowFirst then return x<y end
+    if x==y then return seatKey(a)<seatKey(b) end
     return x>y
   end)
+  local ranks,ranked={},0
+  for i,v in ipairs(rows) do
+    if eligible(v) then
+      ranked=i
+      ranks[v]=(i>1 and rows[i-1][sort]==v[sort]) and ranks[rows[i-1]] or i
+    end
+  end
+  if menu.lowFirst then
+    for i=1,floor(ranked/2) do rows[i],rows[ranked-i+1]=rows[ranked-i+1],rows[i] end
+  end
   local pub=d.published or 0
   local r=row(t,true,shade.low)
   text(r,1,6,L("资金排行   ")..stamp(pub).."  ·  "..max(0,pub+10-d.minute)..L(" 分钟后披露  ·  ")..#rows..L(" 席"),shade.aqua)
   button(r,7,2,L("我的排名"),function()
-    menu.rankGroup=0;menu.rankFocus=0;menu.rankLocate=true;rerender()
+    if current~=6 then menu.rankGroup=0 end
+    menu.rankFocus=0;menu.rankLocate=true;rerender()
   end)
   button(r,9,2,menu.lowFirst and L("升序 ↑") or L("降序 ↓"),function() menu.lowFirst=not menu.lowFirst;menu.rankPage=1;menu.rankFocus=nil;rerender() end)
   button(r,11,2,L("返回交易台"),function() go(1) end)
@@ -2634,6 +2861,44 @@ local function boardPanel(t,d,h)
     button(r,1+j*2,2,j==5 and d.regions[id] and d.regions[id].code or title,function()
       menu.rankGroup=j;menu.rankPage=1;menu.rankFocus=nil;rerender()
     end,j~=5 or d.regions[id]~=nil,j==current)
+  end
+  if me then
+    local pos,nearest=1,nil
+    for _,q in ipairs(people) do
+      if q.nav>me.nav then
+        pos=pos+1
+        if not nearest or q.nav<nearest.nav then nearest=q end
+      end
+    end
+    local funded=yes(me.rated) or me.nav>0
+    local progress=funded and fmt(L("富豪榜 %d / %d"),pos,#people+1) or L("入金后参加富豪榜")
+    local gap=nearest and fmt(L("超过 %s 还差 %s Cr"),title(nearest),cash(nearest.nav-me.nav+1)) or (#people>0 and L("已领跑富豪榜") or L("等待对手入榜"))
+    r=row(t,true,shade.low)
+    button(r,1,2,L("富豪榜"),function()
+      menu.rankGroup=6;menu.rankFocus=0;menu.rankLocate=true;menu.metric="nav";menu.lowFirst=false;rerender()
+    end,true,current==6)
+    text(r,3,3,progress,shade.gold,"center")
+    text(r,6,7,gap,shade.aqua)
+    -- Net profit excludes transfers, borrowing and IPO proceeds. It remains a
+    -- separate challenge even after a large deposit takes the top equity spot.
+    local goalArea,largest
+    for _,area in ipairs(d.regions) do
+      local wealth=(area.macro or {}).wealth or 0
+      if wealth>0 then
+        if not largest or wealth>largest.macro.wealth then largest=area end
+        if wealth>me.nav and (not goalArea or wealth<goalArea.macro.wealth) then goalArea=area end
+      end
+    end
+    if largest then
+      line(t,goalArea and fmt(L("国力挑战    追上 %s 还差 %s Cr    最强 %s 估值 %s Cr"),goalArea.code,cash(goalArea.macro.wealth-me.nav),largest.code,cash(largest.macro.wealth)) or L("已超过最大经济体估值"),shade.aqua)
+    end
+    local profit=me.net or 0
+    local nextGoal
+    for _,cr in ipairs({10000,50000,100000,500000,1000000,5000000,10000000,50000000,100000000,500000000,1000000000}) do
+      if profit<cr*100.0 then nextGoal=cr;break end
+    end
+    local goal=nextGoal and fmt(L("下一目标 %s Cr　还差 %s Cr"),group(nextGoal),cash(nextGoal*100.0-profit)) or L("已达成十亿盈利目标")
+    line(t,L("累计交易损益 ")..cash(profit,true).." Cr    "..goal..L("   ·   含浮盈亏，入金不计收益。"),shade.gold)
   end
   line(t,L("除本人外均为模拟账户。真实角色只提供岗位和技能参考。点击席位查看公开持仓，点击列名排序。"),shade.soft)
   r=row(t,true,shade.low)
@@ -2649,50 +2914,56 @@ local function boardPanel(t,d,h)
   end
   if #rows==0 then line(t,L("当前范围暂无披露。"),shade.gold);return end
   local step=Helper.scaleY(menu.th)+(Helper.borderSize or 2)
-  local count=clamp(floor((h-t:getFullHeight()-menu.step*2.6-step*4.3)/menu.step),2,26)
+  local count=clamp(floor((h-t:getFullHeight()-menu.step*3.6-step*5.5)/menu.step),2,26)
   local index
-  for n,v in ipairs(rows) do if 10*v.home+v.role==menu.rankFocus then index=n;break end end
+  for n,v in ipairs(rows) do if seatKey(v)==menu.rankFocus then index=n;break end end
   if menu.rankLocate and index then menu.rankPage=ceil(index/count) end
   menu.rankLocate=nil
   local first,last=pager(t,"rankPage",#rows,count,false)
   if not index or index<first or index>last then index=first end
-  local function title(v)
-    if v.role==0 then return roles[0] end
-    local code=d.regions[v.home] and d.regions[v.home].code or "?"
-    local alias=v.operator and v.operator~="" and v.operator or seats[v.role]
-    if code=="XEN" then alias=({L("矩阵资本"),L("冗余节点"),L("算力储备")})[v.role] or alias end
-    return code.." · "..(alias or "—")
-  end
   for j=first,last do
     local q=rows[j]
-    local key=q.home*10+q.role
+    local key=seatKey(q)
     local col=q.role==0 and shade.gold or shade.normal
-    local eligible=sort~="pct" or yes(q.rated)
     r=row(t,true,j==index and shade.focus or (j%2==0 and shade.low or nil))
-    text(r,1,1,eligible and tostring(j) or "—",col,"center")
+    text(r,1,1,ranks[q] and tostring(ranks[q]) or "—",col,"center")
     button(r,2,3,title(q),function() menu.rankFocus=key;rerender() end,true,j==index,title(q),col,"left")
     text(r,5,2,cash(q.nav),col,"right")
     text(r,7,2,cash(q.size),col,"right")
-    text(r,9,2,cash(q.float,true),paint(q.float,d),"right")
-    text(r,11,2,yes(q.rated) and fmt("%+.2f%%",q.pct) or "—",paint(q.pct,d),"right")
+    text(r,9,2,cash(q.float,true),paint(q.float or 0,d),"right")
+    text(r,11,2,yes(q.rated) and fmt("%+.2f%%",q.pct or 0) or "—",paint(q.pct or 0,d),"right")
   end
   local v=rows[index]
   local s=d.items[v.id]
   local profession=yes(v.patrol) and L("巡警") or roles[v.role] or "—"
-  if v.role==5 and yes(v.expert) then profession=L("工厂工程师") end
-  local who=v.role==0 and L("本人") or yes(v.expert) and (seats[v.role].."  "..L("角色映射 ")..(v.post or "")) or L("模拟席位")
+  if v.role==5 and yes(v.expert) and named(v) then profession=L("工厂工程师") end
+  local who=v.role==0 and L("本人") or yes(v.expert) and named(v) and (seats[v.role].."  "..L("角色映射 ")..(v.post or "")) or L("模拟席位")
   local level=v.role==0 and "" or ("  ·  "..profession.."  ·  "..who.."  ·  "..L("研判 ")..(v.skill or 0).."/100")
   r=row(t,true,shade.low)
   text(r,1,8,title(v)..level,shade.aqua)
   button(r,9,2,L("查看持仓标的"),function() if s and menu.data==d then choose(s.id) end end,s~=nil and (v.qty or 0)~=0,shade.focus)
-  button(r,11,2,L("势力资料"),function() menu.country=v.home;menu.lorePage=1;go(10) end,v.home>0)
+  button(r,11,2,L("势力资料"),function() menu.country=v.home;menu.lorePage=1;menu.compare=false;go(10) end,v.home>0)
   local asset=s and (v.qty or 0)~=0 and (s.code.."  "..s.name.."  × "..group(v.qty)) or L("空仓")
   local delta=v.role==0 and "" or (L("    本轮净买入 ")..fmt("%+d",v.move or 0))
   line(t,L("最大持仓  ")..asset..delta..L("    累计损益 ")..cash(v.net,true)..L(" Cr    可用 ")..cash(v.cash).." Cr",shade.normal)
   local cue=v.role==0 and (L("最大持仓按名义金额，负数为做空。收益率以历史净投入峰值为分母。无本金时不排名。")) or
     ((yes(v.late) and L("境外 · 上期披露") or L("本地 · 本期观测")).."    "..fmt(L("情绪 %+.0f    判断 %+.0f    本期回报变化 %+.2f 个百分点"),100*(v.tone or 0),100*(v.reading or 0),v.delta or 0))
+  if privateSeat(v.role) then
+    cue=cue..fmt(L("    情绪调仓 %+.1f"),100*(v.mood or 0))
+  elseif v.role>0 then
+    cue=cue..L("    授权资金 ")..cash(v.budget).." Cr"
+  end
   line(t,cue,shade.gold)
+  local employer=d.items[v.employer]
+  if employer then
+    r=row(t,true,shade.low)
+    text(r,1,10,L("关联企业  ")..employer.code.."  "..employer.name.."    "..(employer.hq or "").."    "..(yes(v.inside) and L("本企开工核验 · 降低传闻权重") or ""),shade.aqua)
+    button(r,11,2,L("企业资料"),function()
+      if menu.data==d then menu.research=3;menu.profilePage=1;choose(employer.id) end
+    end)
+  end
   line(t,methods[v.role] or "",shade.soft)
+  if quotes[v.role] then line(t,L("模拟发言  ")..quotes[v.role],shade.aqua) end
 end
 -- All X4 top-level menus share this list. Check it again on redraw in case
 -- another extension rebuilt it. Never drop or reorder another extension's tab.
@@ -2789,17 +3060,24 @@ local function render()
       local chartH=floor(space*0.59)
       local a=pane(2,pad,y,left,space)
       local b=pane(3,midX,y,middle,chartH,shade.panel)
-      local c=pane(4,pad+full-right,y,right,space)
+      local rightX=pad+full-right
+      -- Use the space below the actual order form. For long contracts the
+      -- order form scrolls independently and the research tabs stay in view.
+      local ticketH=space-rowGap-min(ceil(7.2*menu.step),floor(space*0.38))
+      local c=pane(4,rightX,y,right,ticketH)
       leftPanel(a,d,space)
       chartPanel(b,s,d,chartH)
       ticketPanel(c,s,d)
       local underY=y+min(b:getFullHeight(),chartH)+rowGap
       local underH=h-pad-underY
       local lower=pane(5,midX,underY,middle,underH)
-      lowerPanel(lower,s,d,underH,true)
+      lowerPanel(lower,d,underH,true)
+      local offset=min(ticketH,c:getFullHeight())+rowGap
+      local research=pane(6,rightX,y+offset,right,space-offset,shade.panel)
+      researchPanel(research,s,d,space-offset)
     else
       local t=pane(2,pad,y,full,space)
-      if menu.page==2 then lowerPanel(t,s,d,space,false)
+      if menu.page==2 then lowerPanel(t,d,space,false)
       elseif menu.page==3 then news(t,d,space)
       elseif menu.page==4 then bank(t,d)
       elseif menu.page==6 then placePanel(t,d,s,space)
@@ -2828,7 +3106,11 @@ local function update()
     menu.dirty=false
     local ok,err=pcall(render)
     if not ok then
-      if not menu.plainNews and (menu.page==3 or menu.page==9 or (menu.page==1 and menu.panel==4)) then
+      if not menu.simple and menu.page==10 and menu.compare then
+        menu.simple=true
+        menu.feedback=L("国力图不可用，保留对比表。")
+        menu.dirty=true
+      elseif not menu.plainNews and (menu.page==3 or menu.page==9 or (menu.page==1 and menu.research==2)) then
         menu.plainNews=true
         menu.feedback=L("快讯已切换为纯文本。重新点击新闻可重试跳转按钮。")
         menu.dirty=true
@@ -2865,7 +3147,7 @@ function menu.onShowMenu()
   menu.reviewSent=false;menu.draft=nil;menu.locate=true
   clearScreen()
   menu.subpage=1;menu.feedpage=1;menu.pospage=1;menu.orderpage=1;menu.fillpage=1
-  menu.panel=1;menu.ledger=1;menu.channel=0;menu.ipo=10;menu.plainNews=false
+  menu.panel=1;menu.research=1;menu.ledger=1;menu.channel=0;menu.ipo=10;menu.plainNews=false
   menu.allFeed=false;menu.relationScope=0;menu.newsReturn=1
   menu.banking=1;menu.transferPage=1;menu.creditPage=1
   menu.profilePage=1;menu.detailPage=1;menu.placeReturn=1

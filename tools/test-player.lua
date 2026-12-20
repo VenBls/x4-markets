@@ -145,9 +145,9 @@ order("做空 · 开新仓","short")
 local s=ui.data.items[ui.data.selected]
 tick(1,"shortage")
 assert(ui.data.float>0 and ui.data.items[ui.data.selected].price<s.price)
-click("3/相关消息 "..#ui.data.related)
+click("3/相关消息 "..#ui.data.related);assert(ui.page==1 and ui.research==2);click("6/展开关联")
 click("关联动态");click("直接报道");click("返回交易台")
-click("K 线");click("3/公司详情");click("返回交易台");closePosition()
+click("K 线");click("3/公司详情");assert(ui.page==1 and ui.research==3);click("6/展开资料");click("返回交易台");closePosition()
 tick(1,"resupply")
 click("银行上市");click("星海信贷")
 local before=ui.data.cash

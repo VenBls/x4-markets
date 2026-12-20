@@ -82,17 +82,19 @@ for(const zeroEqualsNull of [false,true]){
 }
 console.log('1.17 upgrade OK · real previous script, menu-first and timer-first, both null modes, debt, 2 positions, frozen order, refunds and rankings.');
 
-// Compare two identical 1.18 saves. Only one is resumed by the new script.
-// Adding metadata to the news tape must not change a single price or trade.
+// Since 1.21 the first new mandates can affect prices only AFTER publication.
+ // Before that boundary the legacy tape must match. Then verify each cent
+ // of the NAV difference at the current price, and repeat the same migration.
 const v118='4dceceb0fe82d5d6e585793246930d18a3ab2627';
+for(const [version,revision] of [[118,v118],[120,"963c35ca2d1fd9f9630f11bab0e2d2367ec52b26"]]){
 let last;
 try {
-  last=execFileSync('git',['show',v118+':'+file],{cwd:root,encoding:'utf8',stdio:['ignore','pipe','pipe']});
+  last=execFileSync('git',['show',revision+':'+file],{cwd:root,encoding:'utf8',stdio:['ignore','pipe','pipe']});
 } catch {
-  console.log('Skipped 1.18 price comparison. Release history unavailable.');
+  console.log('Skipped '+version+' price comparison. Release history unavailable.');
 }
 if(last){
-  assert.ok(last.includes('version=118'));
+  assert.ok(last.includes('version='+version));
   for(const zeroEqualsNull of [false,true]){
     const old=createSandbox(last,assert,{zeroEqualsNull});
     const current=createSandbox(source,assert,{zeroEqualsNull});
@@ -107,9 +109,11 @@ if(last){
       w.step(3);
       w.trade('limitshort',{$qty:10,$lev:2,$trigger:1,$limit:w.book()[0].$price-200});
       const before=snapshot(w);
+      const prevPrice=w.book().map(s=>s.$price);
       const v=script.resumeWorld(w);
       v.runCue('WebReload');v.cmd('open');
       assert.deepEqual(snapshot(v),before);
+      assert.deepEqual(v.book().map(s=>s.$price),prevPrice);
       assert.ok(v.packet().$news.length>0);
       v.trade('cancel');
       const history=[];
@@ -118,9 +122,20 @@ if(last){
         history.push(v.book().map(s=>s.$price));
       }
       v.cmd('open');
+      if(script===current) {
+        assert.ok(v.packet().$league.some(q=>q.$role===11&&q.$employer>0));
+        assert.ok(v.packet().$regions[0].$macro.$wealth>0);
+        assert.equal(v.book()[13].$name,'星际标普综合指');
+        assert.ok(v.book()[1].$name.match(/宁德星代电池|比亚电储能|特斯拉满电/));
+      }
       return {history,account:snapshot(v),nav:v.packet().$nav};
     }
-    assert.deepEqual(replay(current),replay(old));
+    const prev=replay(old),next=replay(current);
+    assert.deepEqual(next.history.slice(0,7),prev.history.slice(0,7));
+    assert.deepEqual(next.account,prev.account);
+    assert.equal(next.nav-prev.nav,30*(next.history.at(-1)[0]-prev.history.at(-1)[0]));
+    assert.deepEqual(replay(current),next);
   }
-  console.log('1.18 upgrade OK · saved news, orders, loan, cash, NAV and every quote across 30 minutes in both null modes.');
+  console.log(version+' upgrade OK · saved news, orders, debt, cash, original quotes through the first disclosure, 30 min valuation and repeatability in both null modes.');
+}
 }
