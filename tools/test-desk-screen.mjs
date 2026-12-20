@@ -36,7 +36,10 @@ try{
   await act('expand');await tick();assert.ok((await $('#series').boundingBox()).width>1300);await page.keyboard.press('Escape');
   await act('macd');await act('ma');await act('ma');await act('macd');await act('mode','line');await tick();
   await $('#plot').hover({position:{x:223,y:94}});assert.match(await $('#cursor').textContent(),/商品卖价/);
-  await act('pct','25');assert.equal(await $('#qty').inputValue(),'209');await $('#qty').fill('100');
+  await act('pct','25');assert.equal(await $('#qty').inputValue(),'209');
+  await act('fixed-qty','1000');await $('[data-step-picker]').selectOption('10');
+  await act('qty','1');assert.equal(await $('#qty').inputValue(),'1010');
+  await $('#qty').fill('110');await act('qty','-1');assert.equal(await $('#qty').inputValue(),'100');
   await click('#trade');await click('#confirm');await click('#next');
   assert.equal(await value('#float'),'-5.00');assert.match(await value('#table'),/-5.00/);
   await act('manage','add');assert.equal(await $('.manage-tabs button').count(),2);await click('#confirm');
@@ -80,7 +83,10 @@ try{
   }
   await act('manage','add');assert.match(await value('#adjust-detail'),/107.67/);
   await $('#adjust-amount').fill('-1');assert.ok(await $('#confirm').isDisabled());
-  await $('#adjust-amount').fill('1000');await click('#confirm');
+  await $('#dialog-body [data-step-picker]').selectOption('10');
+  assert.equal(await $('#quantity-tools [data-step-picker]').inputValue(),'10');
+  await click('.size-tools [data-a="adjust-qty"][data-v="1000"]');await act('adjust-step','-1');
+  assert.equal(await $('#adjust-amount').inputValue(),'990');await act('adjust-step','1');await click('#confirm');
   assert.equal(await value('#float'),'+440.00');assert.match(await value('#local'),/2,000 股/);
   await act('manage','fund');assert.match(await value('#adjust-detail'),/106.61/);await click('#confirm');
   await act('manage','reduce');await click('#confirm');assert.equal(await value('#float'),'+220.00');

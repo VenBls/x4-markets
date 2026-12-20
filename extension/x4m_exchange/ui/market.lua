@@ -31,6 +31,8 @@ local aim = {
 local orderName = {[1]="买入",[-1]="卖出",[2]="做多",[-2]="做空"}
 local function conditionText(dir) return dir==1 and "涨至 ≥ " or dir==-1 and "跌至 ≤ " or "限价 " end
 local leverSteps = {2,5,10,20,50,100}
+local function maxLev(d) return d.maxlev or 5 end
+local function pausedOrder(s,d) return math.abs(s.order)==2 and s.orderlev>maxLev(d) end
 local pctSteps = {10,25,50,75,100}
 local min,max,ceil,floor,abs,fmt = math.min, math.max, math.ceil, math.floor, math.abs, string.format
 local okFFI,ffi = pcall(require,"ffi")
@@ -136,7 +138,7 @@ local function go(page)
   rerender()
 end
 local function newDraft(s,d)
-  return {side=s.kind==4 and 1 or 0,selling=false,limit=false,price=s.price,qty=d.units or 10,lev=d.lev or 2,
+  return {side=s.kind==4 and 1 or 0,selling=false,limit=false,price=s.price,qty=d.units or 10,lev=clamp(d.lev or 2,2,maxLev(d)),
     ticket=0,mode="new",amount=50000,trigger=0,enableAuto=false,autoLimit=100000}
 end
 local function touch(reason)
@@ -325,7 +327,7 @@ local function webPage(t)
 end
 local function header(t,d)
   local r=row(t,true,shade.low)
-  text(r,1,2,"星海交易所  1.15",shade.aqua,"center",nil,true)
+  text(r,1,2,"星海交易所  1.16",shade.aqua,"center",nil,true)
   for i,label in ipairs(tabs) do
     local index=i
     local x=3+(i-1)*2
@@ -743,7 +745,7 @@ if p.side~=0 and yes(p.guard) then
     local r=row(t,false,shade.panel)
     text(r,1,4,"挂单 · "..side,shade.gold)
     text(r,5,4,level((s.trigger or 0)==0 and "限价" or conditionText(s.trigger),s.limit,shade.gold),shade.gold,"center")
-    text(r,9,4,group(s.size).." "..unit(s).." 待成交",shade.gold,"right")
+    text(r,9,4,group(s.size).." "..unit(s)..(pausedOrder(s,d) and " 超上限暂停" or " 待成交"),shade.gold,"right")
   end
   return levels
 end
@@ -920,6 +922,7 @@ local function estimate(s,d,q,p)
     e.liq=liquidation(side,lev,e.basis,e.left,e.extra)
   end
   if q.error then e.error=q.error
+  elseif (op=="new" or op=="increase") and side~=0 and lev>maxLev(d) then e.error="当前最高 "..maxLev(d).."×，请到银行 → 交易员等级调整。"
   elseif atBand and not limit then e.error="触及涨跌停，暂停同方向开仓或补仓"
   elseif op~="fund" and not yes(s.open) and not (limit and yes(s.valid) and (s.kind~=1 or yes(s.ready))) then e.error=state(s,d).." · 当前不能成交"
   elseif d.debt>0 and d.minute>=d.due and not sell and op~="close" and op~="reduce" then e.error="贷款逾期，请先还款或减仓"
@@ -951,9 +954,21 @@ local function stepper(t,key,value,mult,high,fn)
   local r=row(t,true)
   text(r,1,3,key,shade.soft)
   local function put(n) menu.draft.error=nil;fn(clamp(n,1,high));touch() end
-  button(r,4,2,"−",function() put(value-1) end,value>1)
+  local step=key=="数量" and (menu.qtyStep or 1) or 1
+  button(r,4,2,"−",function() put(value-step) end,value>1,false,"减少 "..step)
   numeric(r,6,5,key,value,mult,high,fn)
-  button(r,11,2,"+",function() put(value+1) end,value<high)
+  button(r,11,2,"+",function() put(value+step) end,value<high,false,"增加 "..step)
+  if key=="数量" then
+    r=row(t,true)
+    local units=unit(menu.data.items[menu.data.selected])
+    for j,n in ipairs({10,100,1000}) do
+      local amount=n
+      button(r,2*j-1,2,group(n)..units,function() put(amount) end,n<=high,n==value,"填写 "..group(n).." "..units)
+    end
+    local choices={}
+    for _,n in ipairs({1,10,100,1000}) do choices[#choices+1]=option(n,"步长 "..group(n)) end
+    dropdown(r,7,6,"数量步长",choices,step,function(id) menu.qtyStep=tonumber(id) or 1;touch() end)
+  end
 end
 local function percents(t,total,fn)
   local r=row(t,true)
@@ -967,15 +982,16 @@ local function percents(t,total,fn)
   end
 end
 local function leverage(t,q)
+  local top=maxLev(menu.data)
   local r=row(t,true)
-  text(r,1,3,"杠杆",shade.soft)
+  button(r,1,3,"上限 "..top.."×",function() menu.banking=5;go(4) end,true,shade.focus,"前往银行 · 交易员等级")
   if not menu.simple then
-    r[4]:setColSpan(9):createSliderCell({min=2,max=100,step=1,start=q.lev,suffix="×",hideMaxValue=true,
-      height=menu.bh,readOnly=menu.locked,forceArrows=true,mouseOverText="2 至 100 倍逐仓杠杆"})
+    r[4]:setColSpan(9):createSliderCell({min=2,max=top,step=1,start=q.lev,suffix="×",hideMaxValue=true,
+      height=menu.bh,readOnly=menu.locked,forceArrows=true,mouseOverText="2 至 "..top.." 倍逐仓杠杆"})
     local h=r[4].handlers
     h.onSliderCellActivated=function() menu.editing="lev" end
     h.onSliderCellChanged=function(_,value)
-      if tonumber(value) then q.lev=clamp(floor(tonumber(value)+0.5),2,100);touch() end
+      if tonumber(value) then q.lev=clamp(floor(tonumber(value)+0.5),2,top);touch() end
     end
     h.onSliderCellDeactivated=function() menu.editing=nil;rerender() end
   else
@@ -984,7 +1000,14 @@ local function leverage(t,q)
   r=row(t,true)
   for j,v in ipairs(leverSteps) do
     local lev=v
-    button(r,j*2-1,2,v.."×",function() q.lev=lev;touch() end,true,q.lev==lev)
+    button(r,j*2-1,2,v.."×",function() q.lev=lev;touch() end,v<=top,q.lev==lev,v>top and "到银行 → 交易员等级查看" or nil)
+  end
+  if top>100 then
+    r=row(t,true)
+    for j,v in ipairs({200,500,1000}) do
+      local lev=v
+      button(r,j*4-3,4,v.."×",function() q.lev=lev;touch() end,v<=top,q.lev==lev)
+    end
   end
 end
 adjust=function(p,op)
@@ -1029,7 +1052,8 @@ local function positionCard(t,s,d,p,picks,index)
     text(r,7,6,"强平 "..liqText(s,p.liq),shade.gold,"right")
   end
   r=row(t,true)
-  button(r,1,4,"补仓",function() adjust(p,"increase") end,yes(s.open),q.mode=="increase" and shade.action or shade.focus,"按市价买入更多，合入本笔并重算均价")
+  local blocked=p.side~=0 and p.lev>maxLev(d)
+  button(r,1,4,"补仓",function() adjust(p,"increase") end,yes(s.open) and not blocked,q.mode=="increase" and shade.action or shade.focus,blocked and "超过当前杠杆上限，仍可追保、减仓或平仓" or "按市价买入更多，合入本笔并重算均价")
   button(r,5,4,"减仓",function() adjust(p,"reduce") end,yes(s.open),q.mode=="reduce","指定本笔数量，按比例释放资金")
   button(r,9,4,"平仓",function() adjust(p,"close") end,yes(s.open),q.mode=="close","一次卖出或平掉本笔全部数量")
   if p.side~=0 then
@@ -1135,7 +1159,7 @@ local function ticketPanel(t,s,d)
   else
     r=row(t,true)
     button(r,1,6,"现货",function() q.side=0;q.selling=false;touch() end,s.kind~=4,q.side==0,"全额买入，卖出按先买先卖")
-    button(r,7,6,"合约",function() q.side=1;q.selling=false;touch() end,true,q.side~=0,"多空合约，2 至 100 倍杠杆")
+    button(r,7,6,"合约",function() q.side=1;q.selling=false;touch() end,true,q.side~=0,"多空合约，当前最高 "..maxLev(d).."×")
     r=row(t,true)
     local spot=q.side==0
     local up=not q.selling and q.side~=-1
@@ -1182,7 +1206,7 @@ local function ticketPanel(t,s,d)
         local satisfied=q.trigger==1 and s.price>=q.price or q.trigger==-1 and s.price<=q.price
         line(t,satisfied and "现价满足，下次报价可能触发。" or "到价按当期市价成交，可能跳价。",shade.gold)
       elseif e.marketable then line(t,"限价已满足，按当前参考价成交。",shade.gold)
-      elseif not spot then line(t,fmt("逆向变动约 %.2f%% 可能强平。",75/q.lev),shade.alert)
+      elseif not spot then line(t,fmt("逆向约 %.3f%% 强平，开仓费约为保证金的 %.1f%%。",75/q.lev,q.lev/10),shade.alert)
       elseif s.kind==3 then line(t,"每手 100 单位，按汇率折合 Cr。",shade.soft)
       elseif q.selling then line(t,"优先卖出本标的最早买入的现货。",shade.soft)
       elseif p then line(t,"下方「补仓」可加到已有持仓。",shade.soft) end
@@ -1214,7 +1238,7 @@ local function ticketPanel(t,s,d)
   if not editing then positionCard(t,s,d,p,picks,index) end
   if s.order~=0 then
     r=row(t,true)
-    text(r,1,8,orderName[s.order].." "..group(s.size).." "..conditionText(s.trigger)..price(s,s.limit),shade.gold)
+    text(r,1,8,(pausedOrder(s,d) and "暂停 " or "")..orderName[s.order].." "..group(s.size).." "..conditionText(s.trigger)..price(s,s.limit),shade.gold)
     button(r,9,4,"撤单",function() review("cancel") end)
   end
 end
@@ -1324,7 +1348,7 @@ local function sovereign(rows,r)
 end
 
 -- Components are game-state signals in approximate basis points before caps.
-local factors={{"bid","出厂报价"},{"inventory","库存"},{"run","开工缺料"},{"fleet","造舰军需"},{"construction","建站"},
+local factors={{"bid","出厂报价"},{"inventory","库存"},{"opening","开盘校正"},{"run","开工缺料"},{"fleet","造舰军需"},{"construction","建站"},
   {"front","战线"},{"diplomacy","外交商路"},{"competition","玩家竞争"},{"energy","电价"},{"attack","舰队与受袭"},
   {"hq","总部"},{"input","原料成本"},{"clients","下游需求"},{"operations","劳力与仓储"},{"peers","同业"},{"mood","市场情绪"},{"flag","属地变化"},{"war","战事预期"},{"freight","物流损失"},
     {"yard","造船缺料"},{"news","消息溢价"},{"value","估值回归"},{"trend","趋势"},{"maker","流动性"},
@@ -1637,7 +1661,7 @@ local function orders(t,d,small,rows)
     local s=items[j]
     local r=row(t,true)
     button(r,1,3,s.name,function() choose(s.id) end,true,d.selected==s.id,tipName(s,d),nil,"left")
-    text(r,4,2,orderName[s.order]..(s.orderlev>1 and (" "..s.orderlev.."×") or ""),shade.aqua)
+    text(r,4,2,(pausedOrder(s,d) and "暂停 " or "")..orderName[s.order]..(s.orderlev>1 and (" "..s.orderlev.."×") or ""),pausedOrder(s,d) and shade.gold or shade.aqua)
     text(r,6,3,group(s.size).." "..conditionText(s.trigger)..price(s,s.limit),shade.normal,"left",(s.autocap or 0)>0 and ("成交后自动追保上限 "..cash(s.autocap).." Cr") or nil)
     text(r,9,2,s.order==-1 and ("冻结 "..group(s.size)..unit(s)) or ("冻结 "..cash(s.locked)),shade.gold,"right")
     button(r,11,2,"撤单",function()
@@ -1931,19 +1955,73 @@ line(t,"AAA+   95 分起 · 55% · +0%    还需合格还款达资金基础的 1
     text(r,7,2,cash(v.amount),shade.normal,"right");text(r,9,2,cash(v.balance),shade.gold,"right");text(r,11,2,v.score,shade.aqua,"right")
   end
 end
+local function accessPage(t,d)
+  local a=d.access
+  if not a or not a.levels then line(t,"请完全重启 X4 以加载交易员等级。",shade.alert);return end
+  local r=row(t,false,shade.low)
+  text(r,1,3,"Lv."..a.tier.."  "..a.names[a.tier],shade.aqua,"center",nil,true)
+  text(r,4,3,"等级权益 "..a.owned.."×",shade.normal,"center")
+  text(r,7,3,"个人上限 "..a.cap.."×",shade.soft,"center")
+  text(r,10,3,"当前可用 "..a.allowed.."×",shade.confirm,"center",nil,true)
+  r=row(t)
+  if a.next>0 then
+    local left=a.target-a.xp
+    local wait=a.rate>0 and ("按当前速度约 "..group(ceil(left/a.rate)).." 游戏分钟") or "有自有资金后自动积累"
+    text(r,1,4,"经验  "..group(a.xp).." / "..group(a.target).."    +"..a.rate.." / 分钟",shade.gold)
+    text(r,5,4,"还差 "..group(left).." 点解锁 "..a.next.."×",shade.aqua,"center")
+    text(r,9,4,wait,shade.soft,"right")
+  else
+    text(r,1,12,"已达到最高等级，全部杠杆档位已解锁。个人上限仍然生效。",shade.confirm,"center")
+  end
+  r=row(t,true)
+  local choices={}
+  for _,n in ipairs(a.tiers) do choices[#choices+1]=option(n,"上限 "..n.."×") end
+  dropdown(r,1,3,"个人杠杆上限",choices,a.cap,function(id) send("levcap",tonumber(id)) end)
+  button(r,4,3,"恢复默认 100×",function() send("levcap",100) end,a.cap~=100)
+  button(r,7,3,"使用等级上限",function() send("levcap",a.owned) end,a.cap~=a.owned)
+  button(r,10,3,"返回交易台",function() go(1) end,true,shade.action)
+  line(t,"升级免费且永久。调低上限会暂停超限挂单，原仓位仍可追保、减仓或平仓。",shade.soft)
+  line(t,"本局战绩    /    从交易所第 "..group(a.from).." 分钟起统计    ·    同一分钟的平仓按扣费后净损益合并",shade.aqua,shade.panel)
+  r=row(t)
+  text(r,1,4,"已实现净损益  "..cash(a.net).." Cr",a.net==0 and shade.normal or paint(a.net,d))
+  text(r,5,5,"结算 "..group(a.rounds).." 轮    盈 "..group(a.wins).."    亏 "..group(a.losses).."    平 "..group(a.rounds-a.wins-a.losses),shade.normal,"center")
+  text(r,10,3,"强平 "..group(a.forced).." 笔    "..(a.rounds>0 and fmt("胜率 %.1f%%",100*a.wins/a.rounds) or "暂无胜率"),shade.soft,"right")
+  local p=d.bank.profile
+  line(t,"认可自有资金 "..cash(a.stable).." Cr    ·    信用 "..d.bank.grade.."    ·    有效操盘 "..group(p.tickets).." 笔    ·    累计实缴 "..cash(p.turnover).." Cr",shade.normal)
+  line(t,"每分钟经验  /  基础 +1    资产 +"..a.capital.."    信用 +"..a.credit.."    操盘 +"..a.volume.."    战绩 "..fmt("%+d",a.record).."    ·    有自有资金时保底 +1，逾期仅保底。",shade.soft)
+  line(t,"资产按持续 15 分钟的资金记录评估。有效操盘按自有资金连续持仓 5 次采样计算，借款和浮盈不加分。",shade.soft)
+  r=row(t,false,shade.panel)
+  text(r,1,3,"交易员等级",shade.aqua)
+  text(r,4,2,"累计经验",shade.aqua,"right")
+  text(r,6,2,"最高杠杆",shade.aqua,"center")
+  text(r,8,3,"估计逆向强平幅度",shade.aqua,"center")
+  text(r,11,2,"状态",shade.aqua,"right")
+  for i,n in ipairs(a.tiers) do
+    r=row(t,false,i==a.tier and shade.low or nil)
+    local col=i==a.tier and shade.aqua or i<a.tier and shade.confirm or shade.soft
+    text(r,1,3,"Lv."..i.."  "..a.names[i],col)
+    text(r,4,2,group(a.levels[i]),col,"right")
+    text(r,6,2,n.."×",col,"center")
+    text(r,8,3,fmt("%.3f%%",75/n),n>100 and shade.alert or shade.soft,"center")
+    text(r,11,2,i<=a.tier and (n<=a.cap and "已解锁" or "个人限制") or i==a.tier+1 and "下一等级" or "未解锁",col,"right")
+  end
+  line(t,"风险  /  1000× 初始保证金仅占名义金额的 0.1%。单边手续费已相当于一份初始保证金，平仓另计。",shade.alert)
+end
+
 local function bank(t,d)
   if not d.bank or not d.wallet then
     line(t,"请完全退出 X4 后重新启动，以载入新版账户服务。",shade.alert)
     return
   end
   local r=row(t,true)
-  for i,name in ipairs({"资金划转","星海信贷","信用报告","申购与上市"}) do
+  for i,name in ipairs({"资金划转","星海信贷","信用报告","申购与上市","交易员等级"}) do
     local dest=i
-    button(r,3*i-2,3,name,function() menu.banking=dest;menu.transferPage=1;menu.creditPage=1;touch() end,true,menu.banking==i and shade.focus)
+    button(r,({1,4,6,8,11})[i],({3,2,2,3,2})[i],name,function() menu.banking=dest;menu.transferPage=1;menu.creditPage=1;touch() end,true,menu.banking==i and shade.focus)
   end
   if menu.banking==1 then wirePanel(t,d);return end
   if menu.banking==2 then loans(t,d);return end
   if menu.banking==3 then reportCard(t,d);return end
+  if menu.banking==5 then accessPage(t,d);return end
   creditStatus(t,d)
   line(t,"新股申购  /  "..d.items[10].name.." · 微芯片",shade.aqua,shade.low)
   line(t,"交易所启动后的前 45 分钟可申购，最多 200 股。第 60 分钟按每股 100 Cr 配售，样本不足则退款。",shade.soft)
@@ -1970,7 +2048,7 @@ local function help(t,d)
   button(intro,10,3,"连接说明",function() menu.webReturn=5;go(8) end)
   line(t,"需要 SirNukes 的管道接口。主菜单 → 设置 → 扩展中的「受保护的用户界面模式」会禁用管道。普通交易不需要助手。")
   line(t,"网页和游戏共用仓位。只读分析接口可查行情和持仓。资金划转、借贷和上市只能在游戏内办理。",shade.gold)
-  line(t,"交易设置  /  星海交易所 1.15",shade.aqua,shade.low)
+  line(t,"交易设置  /  星海交易所 1.16",shade.aqua,shade.low)
   local r=row(t,true)
   button(r,1,3,yes(d.red) and "红涨绿跌" or "绿涨红跌",function() send("colors") end)
   text(r,4,4,"上涨 +1.00%",paint(1,d));text(r,8,5,"下跌 -1.00%",paint(-1,d))
@@ -1994,11 +2072,13 @@ line(t,"追保  /  仅使用预留贷款本息后的股票现金。累计上限�
   line(t,"行情  /  分时保留最近 72 个有效报价。各周期保留 32 根 K 线，显示最近 24 根。悬停图内，在图上方查看时间和价格。")
   line(t,"图中仓位  /  绿色为持仓均价，橙色为强平线，金色为限价单。箭头标注超出画面的价位，点持仓编号切换。")
   line(t,"指标  /  点击 MACD 切换指标图，再点一次返回。分时指标最多显示 64 点，不足 26 个样本显示预热。",shade.soft)
-  line(t,"首价  /  新挂牌股票按行业和站点规模分别定价。股指和汇率各有起点，商品按实际报价，晨星按发行价。")
+  line(t,"数量  /  可直接输入或选 10、100、1,000。下拉框设置每次加减的步长，买卖和调仓共用。")
+  line(t,"杠杆  /  从 5 倍开始，经验达标自动解锁到 1,000 倍。在银行上市 → 交易员等级查看。另有个人上限，默认 100 倍。")
+  line(t,"首价  /  新宇宙前 15 分钟降低工厂集中调价和铺货的影响，到 45 分钟逐渐恢复。期货按折算后的合约价格结算。")
   line(t,"限幅  /  个股每轮最多变动 3%，每段以前收为基准限 ±10%。涨停暂停追多，跌停暂停追空，允许减仓和平仓。")
   line(t,"熔断  /  派系股指较前收下跌 7%，本所股指和股票暂停交易最多 5 分钟。每段只触发一次，外汇期货照常。",shade.soft)
   line(t,"上市  /  原则上同派系同商品至少三站，薄市可拆分独立基地。失去全部报价后停牌一小时再清算，连续恢复三次再复牌。",shade.soft)
-  line(t,"期货  /  仅支持做多或做空。每两小时按工厂均价现金结算，缺价顺延，不自动续仓。")
+  line(t,"期货  /  仅支持做多或做空。每两小时按合约价现金结算，缺价顺延，不自动续仓。")
   line(t,"交易时段",shade.aqua,shade.low)
   for _,rgn in ipairs(d.regions) do
     if rgn.count>0 then line(t,rgn.code.."   "..rgn.venue.."   ·   "..rgn.count.." 家   ·   "..venueTime(rgn,d),yes(rgn.open) and shade.confirm or shade.gold) end
@@ -2248,6 +2328,7 @@ end
     end
   end
   local q=menu.draft
+  q.lev=clamp(q.lev or 2,2,maxLev(packet))
   if not s.unpriced and (not q.price or q.price<=0) then q.price=s.price end
   if q.ticket>0 then
     local pos=held(packet,s.id,q.ticket)

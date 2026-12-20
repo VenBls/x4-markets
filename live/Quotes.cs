@@ -6,7 +6,7 @@ namespace X4Markets.Live;
 // so selecting a stock never changes another window's active chart.
 internal sealed class QuoteSet
 {
-    public readonly int Rev, Minute, Selected, ReceiptId;
+    public readonly int Rev, Minute, Selected, ReceiptId, MaxLev;
     public readonly bool Busy, Applied;
     public readonly string Answer, Session;
     public readonly JsonElement[] Items, Positions, News, Regions, Fills;
@@ -38,7 +38,13 @@ internal sealed class QuoteSet
         index=Items.ToDictionary(i=>i.GetProperty("id").GetInt32());
         if (!index.ContainsKey(Selected)) throw new InvalidDataException("Invalid chart");
         long Money(string k)=>root.GetProperty(k).GetInt64();
-        Account=new {cash=Money("cash"),nav=Money("nav"),floating=Money("float"),invested=Money("invested"),
+        MaxLev=root.TryGetProperty("maxlev",out var cap)?Math.Clamp(cap.GetInt32(),2,1000):5;
+        var rank=root.TryGetProperty("rank",out var info)?new {
+            tier=info.GetProperty("tier").GetInt32(), name=info.GetProperty("name").GetString(),
+            owned=info.GetProperty("owned").GetInt32(), xp=info.GetProperty("xp").GetInt32(),
+            target=info.GetProperty("target").GetInt32(), next=info.GetProperty("next").GetInt32()
+        }:null;
+        Account=new {maxlev=MaxLev,rank,cash=Money("cash"),nav=Money("nav"),floating=Money("float"),invested=Money("invested"),
             locked=Money("locked"),holding=Num("holding"),orders=Num("orders")};
         Snapshot=new {session,rev=Rev,minute=Minute,red=Flag(root,"red"),account=Account,selected=Selected,
             items=Items,regions=Regions,positions=Positions,fills=Fills,news=News};

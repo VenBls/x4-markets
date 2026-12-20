@@ -2,6 +2,10 @@
 
 [玩法设计](player-exchange.md) · [扩展说明](../extension/README.md) · [打包脚本](../tools/package-exchange.ps1) · [本机基础证据](evidence.md) · [v1.11 数据、定价与信用口径](market-111.md)
 
+## v1.16 交易员等级与开盘采样
+
+[规则、复现实验与验收](playtest-116.md)涵盖交易员成长、账户额度、首盘价格、银行输入和原版控件。等级在每个已观测的游戏分钟结算一次。`TradingResult` 使用结算实际入账的净结果，`RankRate` 计算当前速度，`AdvanceRank` 只在行情结算推进。交易命令和挂单触发都由 MD 核对权限。
+
 ## 实现分层
 
 - [市场脚本](../extension/x4m_exchange/md/x4m_exchange.xml)在 Mission Director 的 `Exchange` 根 cue 下维护时间、标的、持仓、逐仓保证金、条件单、贷款、企业发行、K 线和事件。独立维护账户信用历史，使用 `X4M_Area` 和 `X4M_Exchange_Snapshot` 向界面提供区域与市场快照。仅在玩家确认出入金后请求游戏钱包划转。游戏脚本无需扫描存档、进程注入、联网或外部交易软件。
@@ -10,7 +14,7 @@
 - 请求经 `AddUITriggeredEvent` 发送命令名、标的、数量、杠杆、价格条件、仓位编号和行情版本。`event_ui_triggered` 检查版本和选项白名单，确认后从脚本账本取数量、价格及杠杆。不能由 UI 指定成交价、现金或盈亏。换标的、改数量、新报价都会使原确认失效。脚本把精简快照写入 `player.entity.$X4M_Exchange_Snapshot`，以 `raise_lua_event` 唤醒窗口。菜单读取后重新排版。只有选中标的附带 72 个有效分时价和各周期最近 32 根 K 线。3、6、15、30 分钟分别聚合。先计算均线和 MACD，再截取最近 24 根 K 线用于绘制。通信方式可参照[官方说明](https://wiki.egosoft.com/X4%20Foundations%20Wiki/Modding%20Support/UI%20Modding%20support/Talking%20with%20MD%20and%20AI%20scripts/)。
 - [桌面离线试盘](../lite/index.html)是独立交互实验。[企业研究室](../universe/index.html)是根据两个独立快照做的敏感度比较。两个文件内嵌各自数据，打开后不会加载用户电脑上的其他文件。
 - [三栏交易终端](../desk/README.md)提供全市场存档回放和补仓练习。v1.10 已将主要交互迁入原生控件。网页有回放时钟和历史样本，游戏内按本局时间推进。
-- [战局推演室](../lab/README.md)用 Worker 解释 v1.15 的市场动作树，在同一背景中比较受冲击与无干预的两条路径。可按游戏分钟重放战争、缺料、交易和强平。推演室独立运行，不与网页助手通信。
+- [战局推演室](../lab/README.md)用 Worker 解释 v1.16 的市场动作树，在同一背景中比较受冲击与无干预的两条路径。可按游戏分钟重放战争、缺料、交易和强平。推演室独立运行，不与网页助手通信。
 
 ## 本机 9.00 的脚本依据
 

@@ -55,11 +55,14 @@ export function runPlayer(native,prefix){
     assert.equal(s.$nav,cash+s.$invested+s.$float+s.$locked+s.$frozen-s.$debt,'NAV '+cmd);
     assert.equal(s.$holding,s.$positions.length);
     assert.equal(s.$orders,s.$items.filter(p=>p.$order).length);
+    assert.ok(s.$access.$xp>=(records.at(-1)?.xp??0));
+    assert.equal(s.$maxlev,Math.min(s.$access.$owned,s.$access.$cap));
     assert.ok(s.$wallet.$available>=0&&s.$wallet.$available<=cash);
     assert.equal(wallet,start+w.world.transfers.reduce((a,v)=>a+v,0));
     records.push({minute:s.$minute,cmd,op:key,code:s.$items[s.$selected-1].$code,rev:s.$rev,
       cash,nav:s.$nav,debt:s.$debt,wallet,available:s.$wallet.$available,exposure:s.$invested,
       pnl:s.$float,reserved:s.$locked+s.$frozen,holdings:s.$holding,orders:s.$orders,
+      xp:s.$access.$xp,level:s.$access.$tier,net:s.$access.$net,maxlev:s.$maxlev,
       score:s.$bank.$score,limit:s.$bank.$limit,pending:s.$pending,message:s.$message});
     previousWallet=wallet;previousCash=cash;previousDebt=s.$debt;previousCommand=s.$pending||'';
   };

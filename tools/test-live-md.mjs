@@ -35,6 +35,10 @@ assert.equal(quote.$selected,symbol);
 assert.equal(state(),original);
 assert.equal(native.$selected,1);
 assert.equal(quote.$rev,native.$rev);
+assert.equal(quote.$maxlev,5);
+assert.equal(quote.$rank.$tier,1);assert.equal(quote.$rank.$next,10);
+assert.ok(!('$access' in quote));
+for(const op of ['license','levcap','long','short','limitlong','limitshort'])deny(op,{$lev:op.startsWith('limit')?1000:6,$value:10});
 assert.equal(quote.$items[1].$price,native.$items[1].$price);
 assert.ok(quote.$items[1].$bars.length>0);
 assert.ok(!['$wallet','$bank','$founder','$message','$due','$apply','$pending'].some(k=>k in quote));
@@ -77,7 +81,7 @@ ok('buy');ok('ask',{$limit:item.$price+10,$trigger:1});assert.equal(item.$order,
 w.cmd('leave');
 assert.equal(w.packet(),undefined);
 for(const op of ['long','short']){
-  const p=ok(op,{$lev:20,$autocap:200000}).$positions[0];
+  const p=ok(op,{$lev:5,$autocap:200000}).$positions[0];
   assert.equal(p.$side,op==='long'?1:-1);
   const key={$ticket:p.$ticket};
   ok('increase',key);ok('reduce',key);ok('guard',key);ok('fund',{...key,$amount:1000});

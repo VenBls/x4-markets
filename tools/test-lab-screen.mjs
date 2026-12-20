@@ -48,6 +48,9 @@ try{
   await seek(-1);assert.equal(await page.locator('.trialleg').count(),0);
   await seek(14);await order('reset');assert.match(await val('#sheet'),/100,000.00/);await click('[data-view=board]');
   await click('#trialTab');await seek(0);await choose('#tradeWhen','-1');
+  await choose('#tradeStep','10');await click('#sheet [data-size="100"]');await click('[data-qty-step="1"]');
+  assert.equal(await page.locator('#tradeQty').inputValue(),'110');await click('[data-qty-step="-1"]');
+  assert.equal(await page.locator('#tradeQty').inputValue(),'100');
   await page.locator('#tradeAt').fill('156');await page.locator('#tradeLev').fill('5');await page.locator('#tradeCap').fill('1500');
   await order('limitshort');assert.match(await val('#sheet'),/3,135.60/);assert.match(await val('#riskStrip'),/1 笔委托/);
   await seek(3);assert.match(await val('.trialleg'),/153.62/);assert.match(await val('.trialleg'),/1,500.00/);

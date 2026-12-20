@@ -13,6 +13,7 @@ export function fixture(){
   const {makeWorld}=createSandbox(xml,assert);
   const tape=JSON.parse(readFileSync('evidence/desk-replay.json','utf8')).tapes[2];
   const world=makeWorld(tape,false,111,machineFixture);
+  world.x.$Access.$tier=5;world.x.$Access.$xp=2160;world.cmd("open"); // Prequalified 100x account.
   assert.equal(world.x.$Cash,0);
   world.request('deposit',{$amount:10000000});
   world.request('confirm',{$confirmop:'deposit',$confirmamount:10000000});

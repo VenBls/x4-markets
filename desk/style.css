@@ -164,6 +164,11 @@ footer{flex:none;height:var(--foot);background:var(--header);border-top:1px soli
 .field.readonly{background:#111b29;border-color:#213043}.readonly input{color:#c8dbef}
 #qty-box label{margin-right:auto}#qty-box input{text-align:center;max-width:115px;min-width:70px}
 .proportions,.lev-buttons{display:flex;gap:6px;margin:10px 0 var(--gap)}
+.size-tools{margin-bottom:6px}
+.size-tools select{max-width:38%;min-width:0;font-size:12px;padding:3px}
+.size-tools button{white-space:nowrap;padding:0}
+.adjust-input label{white-space:nowrap}
+.adjust-input input{min-width:0}
 .proportions button,.lev-buttons button{font-size:12px;height:27px;flex:1;min-width:0;color:#a9bed4;background:#162233;border-radius:4px;border:1px solid transparent}
 .proportions .active,.proportions button:hover,.lev-buttons .active,.lev-buttons button:hover{color:var(--accent);background:#133049;border-color:#315a78}
 .lev-head{justify-content:space-between;color:#a5b8d0}
@@ -295,7 +300,7 @@ dialog::backdrop{background:#020812ae;backdrop-filter:blur(3px)}
  .right:has(#leverage:not([hidden])) .local-main b{font-size:17px}
  .right:has(#leverage:not([hidden])) .local-main em{font-size:12px}
 }
-@media(min-width:901px) and (max-height:940px){
+@media(min-width:901px) and (max-height:1050px){
  .right:has(#leverage:not([hidden])) #order-symbol{display:none}
  .right:has(#leverage:not([hidden])) .order-head{height:42px}
  .right:has(#leverage:not([hidden])) :is(.product,.trade-type){height:34px}
@@ -310,7 +315,7 @@ dialog::backdrop{background:#020812ae;backdrop-filter:blur(3px)}
  .right:has(#leverage:not([hidden])) .close-b{margin-top:8px;height:27px}
  .right:has(#leverage:not([hidden])) .type-note{display:none}
 }
-@media(min-width:901px) and (max-height:805px){
+@media(min-width:901px) and (max-height:875px){
  .right:has(#leverage:not([hidden])){--gap:8px}
  .right:has(#leverage:not([hidden])) .order-head{height:38px}
  .right:has(#leverage:not([hidden])) :is(.product,.trade-type){height:31px}
@@ -356,13 +361,13 @@ td .row-actions button.link{font-size:12px;padding:5px 4px}
 #adjust-detail .error{color:#ff9a9a}
 #adjust-detail i{color:#9cb1c9}#adjust-detail em{margin:0 4px;color:var(--accent)}
 #adjust-detail .breakdown{gap:10px}
-@media(min-width:901px) and (max-height:830px){
+@media(min-width:901px) and (max-height:885px){
  .manage{margin-top:6px}.manage button{font-size:12px;min-height:28px}.right:has(#leverage:not([hidden])) .local-pos{padding-bottom:4px}
  .right:has(#leverage:not([hidden])) .order{padding-bottom:6px}
 }
 @media(min-width:901px) and (max-height:749px){.right:has(#leverage:not([hidden])) .manage{margin-top:4px}}
 @media(max-width:470px){#adjust-detail .breakdown>div{font-size:12px}#adjust-detail em{margin:0 1px}}
-@media(min-width:901px) and (max-height:805px){
+@media(min-width:901px) and (max-height:875px){
  .right:has(#leverage:not([hidden])) .order-head{height:37px;float:left;margin-right:5px;gap:4px}
  .right:has(#leverage:not([hidden])) .order-head h2{font-size:15px}
  .right:has(#leverage:not([hidden])) .product{height:37px;gap:14px;justify-content:flex-end;border-bottom:0;font-size:13px}
@@ -370,15 +375,21 @@ td .row-actions button.link{font-size:12px;padding:5px 4px}
  .right:has(#leverage:not([hidden])) .local-info{display:grid;gap:10px;margin:3px 0}
  .right:has(#leverage:not([hidden])) .local-main div{margin:0}
 }
-@media(min-width:901px) and (max-width:1020px) and (max-height:805px){
+@media(min-width:901px) and (max-width:1020px) and (max-height:875px){
  .right:has(#leverage:not([hidden])) .order-head .minor{display:none}
 }
-@media(min-width:901px) and (max-height:805px) and (min-height:750px){
+@media(min-width:901px) and (max-height:875px) and (min-height:750px){
  .right:has(#leverage:not([hidden])) .local-info{margin:5px 0}
 }
 @media(min-width:901px) and (max-height:762px){
  .right:has(#leverage:not([hidden])) .section-title{display:none}
 }
-@media(min-width:901px) and (max-height:830px){
+@media(min-width:901px) and (max-height:885px){
  .right:has(#leverage:not([hidden])) .local-main b{font-size:16px}
+}
+@media(min-width:901px) and (max-height:805px){
+ .right:has(#leverage:not([hidden])) .field{height:35px}
+ .right:has(#leverage:not([hidden])) .proportions{margin:4px 0}
+ .right:has(#leverage:not([hidden])) #estimate{margin:6px 0}
+ .right:has(#leverage:not([hidden])) .direction{margin-top:5px}
 }

@@ -20,7 +20,8 @@ internal sealed record Order(string Op, int Symbol, int Price, int Rev, int Qty 
         if (Op is not ("buy" or "sell" or "long" or "short" or "bid" or "ask" or "limitlong" or "limitshort"
             or "cancel" or "increase" or "reduce" or "close" or "fund" or "guard" or "autofund" or "stopfund" or "atexit" or "noexit"))
             throw new Error(403, "仅接受证券交易。出入金、借贷与上市请在游戏内办理。");
-        if (Qty is <1 or >1000000 || Lev is <2 or >100 || Symbol is <1 or >100000 || Price is <1 or >2000000000 ||
+        if (Lev>quotes.MaxLev) throw new Error(400, $"当前上限 {quotes.MaxLev}×，请在游戏银行调整。");
+        if (Qty is <1 or >1000000 || Lev is <2 or >1000 || Symbol is <1 or >100000 || Price is <1 or >2000000000 ||
             Ticket is <0 or >2000000000 || Limit is <0 or >10000000 || Trigger is <-1 or >1 ||
             Amount is <0 or >1000000000 || Autocap is <0 or >1000000000 || HasTicket != (Ticket!=0) ||
             HasLimit != (Limit!=0) || (Trigger!=0 && !HasLimit) || (Op=="atexit" && Trigger==0) ||
@@ -42,6 +43,8 @@ internal sealed record Order(string Op, int Symbol, int Price, int Rev, int Qty 
             var p=quotes.Positions.FirstOrDefault(p=>p.GetProperty("ticket").GetInt32()==Ticket &&
                 p.GetProperty("symbol").GetInt32()==Symbol);
             if (p.ValueKind!=JsonValueKind.Object) throw new Error(409, "未找到这笔持仓，请刷新。");
+            if (Op=="increase" && p.GetProperty("lev").GetInt32()>quotes.MaxLev)
+                throw new Error(400, $"本笔超出当前 {quotes.MaxLev}× 上限，可以追保、减仓或平仓。");
             if (Op is "fund" or "guard" or "autofund" or "stopfund" or "atexit" or "noexit" && p.GetProperty("side").GetInt32()==0)
                 throw new Error(400, "请先选中合约仓位。");
             if (Op=="reduce" && Qty>p.GetProperty("qty").GetInt32()) throw new Error(400, "减仓数量超过现有持仓。");

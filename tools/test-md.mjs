@@ -18,6 +18,7 @@ function priorAccount(tape,legacy,seed,prepare){
   delete w.x.$Wallet.$opening;
   w.x.$Cash=10000000;
   w.x.$CreditFile.$window=[10000000];
+  w.x.$Access.$tier=5;w.x.$Access.$xp=2160; // Prequalified account for legacy 100x regression tickets.
   w.cmd('open');
   assert.equal(w.packet().$wallet.$gift,10000000);
   return w;
@@ -191,6 +192,105 @@ function moveMoney(w,op,amount){
   assert.equal(w.x.$Pending,'');
   return w.packet();
 }
+test('unfunded account, refresh spam, unconfirmed funds, wrong tiers and leverage over 5x cannot create experience or trades',()=>{
+  const w=makeWorld(),x=w.x,a=x.$Access;
+  w.step(2);w.cmd('levcap',1000);
+  for(const op of ['long','short','limitlong','limitshort']){
+    w.request(op,{$lev:6,$qty:1,$limit:10000});assert.equal(x.$Pending,'');assert.match(x.$Message,/最高 5/);
+  }
+  for(const cap of [0,4,5.5,1001,'20']){w.cmd('levcap',cap);assert.equal(a.$cap,1000)}
+  w.cmd('license',10);assert.equal(x.$Pending,'');
+  w.request('deposit',{$amount:10000000});w.request('dismiss');
+  assert.deepEqual([a.$xp,a.$tier,a.$minutes,a.$rate,a.$allowed,x.$Positions.length,x.$Cash],[0,1,0,0,5,0,0]);
+  moveMoney(w,'deposit',10000000);
+  for(let i=0;i<4;i++){w.cmd('open');w.cmd('select',1);w.runCue('AdvanceRank')}
+  assert.equal(a.$xp,0);fastForward(w,720);
+  assert.deepEqual([a.$xp,a.$minutes,a.$stable],[2,1,0]);
+  w.runCue('SettlePortfolio');w.cmd('open');assert.equal(a.$xp,2);
+  moveMoney(w,'withdraw',10000000);w.step();assert.equal(a.$xp,2);assert.equal(a.$rate,0);
+});
+test('sustained player capital, credit, tickets and risk capital change only the rate, with no charge for promotion',()=>{
+  const w=makeWorld(),x=w.x,a=x.$Access;
+  moveMoney(w,'deposit',150000000);
+  assert.equal(a.$capital,0);w.step(14);assert.equal(a.$capital,0);
+  w.step();assert.equal(a.$capital,2);assert.equal(a.$rate,4);assert.equal(a.$xp,32);
+  for(let i=0;i<3;i++)w.trade('buy',{$qty:400});
+  w.step(4);assert.equal(a.$volume,0);w.step();assert.equal(a.$volume,1);
+  assert.ok(x.$CreditFile.$tickets===3&&x.$CreditFile.$turnover>=10000000);
+  const cash=x.$Cash,wallet=w.player.money;
+  w.step(16);assert.equal(a.$tier,2);assert.equal(a.$owned,10);
+  assert.equal(x.$Cash,cash);assert.equal(w.player.money,wallet);
+  const xp=a.$xp; x.$Bank.$score=30;w.cmd('open');
+  assert.equal(a.$credit,0);assert.equal(a.$tier,2);assert.equal(a.$xp,xp);
+  w.step();assert.ok(a.$xp>xp);assert.equal(a.$tier,2);
+});
+test('every free tier is reachable with time alone, including 1000x and the independent default 100x personal ceiling',()=>{
+  const w=makeWorld(),x=w.x,a=x.$Access;
+  moveMoney(w,'deposit',100);
+  const cash=x.$Cash,wallet=w.player.money,milestones=[];
+  // Exercise the actual rank clock for 200 hours without running unrelated
+  // sector scans 12000 times. The prior case verifies the normal clock path.
+  for(let minute=1;minute<=12001;minute++){
+    x.$Minute=minute;const start=a.$tier;w.runCue('AdvanceRank');
+    if(a.$tier!==start)milestones.push([minute,a.$owned,a.$allowed]);
+  }
+  assert.deepEqual(milestones,[[60,10,10],[180,20,20],[450,50,50],[1080,100,100],[2700,200,100],[6000,500,100],[12000,1000,100]]);
+  assert.equal(a.$xp,24000);assert.equal(a.$tier,8);assert.equal(a.$rate,0);
+  assert.equal(x.$Cash,cash);assert.equal(w.player.money,wallet);
+  assert.equal(x.$History.filter(n=>n.$text.startsWith('晋升 Lv.')).length,7);
+  assert.equal(x.$History.at(-1).$category,4);
+  moveMoney(w,'withdraw',100);w.cmd('leave');w.cmd('open');assert.equal(a.$tier,8);
+  moveMoney(w,'deposit',10000000);
+  w.request('long',{$qty:1000,$lev:101});assert.equal(x.$Pending,'');
+  w.cmd('levcap',1000);w.request('long',{$qty:1000,$lev:1001});assert.equal(x.$Pending,'');
+  w.trade('long',{$qty:1000,$lev:1000});
+  const p=x.$Positions[0];assert.equal(p.$lev,1000);assert.equal(p.$margin,p.$paid);
+  assert.equal(p.$margin,w.book()[0].$price);w.trade('close',{$ticket:p.$ticket});
+  assert.equal(a.$net,-2*p.$paid);assert.equal(x.$Cash,10000000+a.$net);
+});
+test('realized contest records aggregate exits within a minute and account for FIFO sales, partial fees and liquidations',()=>{
+  const w=benchmark(),x=w.x,a=x.$Access,s=w.book()[0],cash=x.$Cash;
+  w.trade('buy',{$qty:10});w.trade('buy',{$qty:20});s.$price=10200;
+  w.trade('sell',{$qty:15});assert.deepEqual([a.$rounds,a.$wins,a.$net],[1,1,2697]);
+  s.$price=9700;w.trade('reduce',{$ticket:x.$Positions[0].$ticket,$qty:15});
+  assert.deepEqual([a.$rounds,a.$wins,a.$losses,a.$record],[1,0,1,-1]);
+  assert.equal(a.$net,x.$Cash-cash);
+  s.$price=10000;w.trade('long',{$qty:100,$lev:100});externalPrint(s,9700);w.step();
+  assert.equal(x.$Positions.length,0);assert.equal(a.$forced,1);
+  assert.equal(a.$rounds,2);assert.equal(a.$net,x.$Cash-cash);
+  const net=a.$net;w.cmd('open');w.cmd('leave');w.cmd('open');assert.equal(a.$net,net);
+});
+test('a profitable record is cumulative across history rotation and affects the score without re-awarding or demoting',()=>{
+  const w=benchmark(),x=w.x,a=x.$Access,s=w.book()[0];
+  const start=x.$Cash;
+  for(let i=0;i<32;i++){
+    w.step();s.$price=10000;w.trade('long',{$qty:1000,$lev:5});s.$price=10500;
+    w.trade('close',{$ticket:x.$Positions[0].$ticket});s.$price=10000;
+    if(i===0)assert.equal(a.$record,1);
+    if(i===4)assert.equal(a.$record,2);
+  }
+  assert.equal(a.$rounds,32);assert.equal(a.$wins,32);assert.equal(a.$losses,0);
+  assert.equal(x.$Fills.length,60);assert.equal(a.$net,x.$Cash-start);
+  assert.equal(a.$record,3);assert.equal(a.$tier,5);
+});
+test('1.15 save adoption leaves positions intact, pauses high pending orders and permits reductions, funding and cancellation',()=>{
+  const w=benchmark(),x=w.x,s=w.book()[0];
+  w.trade('long',{$qty:100,$lev:100});
+  w.trade('limitlong',{$qty:10,$lev:50,$trigger:1,$limit:9980});
+  const p=x.$Positions[0],ticket={$ticket:p.$ticket},before=JSON.stringify(p),cash=x.$Cash,locked=s.$locked;
+  delete x.$Access;w.cmd('open');assert.equal(x.$Access.$allowed,5);
+  assert.equal(JSON.stringify(p),before);w.step();
+  assert.equal(s.$order,2);assert.equal(s.$locked,locked);assert.equal(x.$Cash,cash);
+  w.trade('increase',{...ticket,$qty:20,$lev:2});assert.equal(p.$qty,100);assert.equal(x.$Cash,cash);
+  w.trade('fund',{...ticket,$amount:5000});assert.equal(p.$extra,5000);
+  w.trade('reduce',{...ticket,$qty:20});assert.equal(p.$qty,80);
+  w.trade('close',ticket);assert.equal(x.$Positions.length,0);
+  const available=x.$Cash;w.trade('cancel');assert.equal(x.$Cash,available+locked);
+  x.$Access.$tier=3;x.$Access.$xp=360;w.cmd('open');
+  w.trade('limitshort',{$qty:10,$lev:20,$trigger:1,$limit:9980});
+  w.cmd('levcap',5);w.step();assert.equal(s.$order,-2);
+  w.cmd('levcap',20);w.step();assert.equal(s.$order,0);assert.equal(x.$Positions[0].$lev,20);
+});
 function deniedLoan(w,args,why){
   const x=w.x;
   const state=()=>[x.$Cash,x.$Debt,x.$Due,x.$Bank.$log.length,x.$Bank.$score,w.player.money,w.world.transfers.length];
@@ -273,7 +373,7 @@ test('default XEN board trades all five instruments without issuing a grant or f
       assert.ok(q.$valuation.$fair>0);assert.equal(q.$valuation.$base,q.$valuation.$fair);
     }
     w.trade('buy',{$qty:1});assert.equal(s.$qty,1);w.trade('sell',{$qty:1});
-    w.trade('short',{$qty:2,$lev:20});assert.equal(x.$Positions[0].$symbol,s.$id);
+    w.trade('short',{$qty:2,$lev:5});assert.equal(x.$Positions[0].$symbol,s.$id);
     w.trade('close',{$ticket:x.$Positions[0].$ticket});assert.equal(x.$Positions.length,0);
   }
   const grid=listed[0];assert.equal(grid.$front,0);assert.equal(grid.$lastN,3);
@@ -677,7 +777,7 @@ test('new 1.14 account: zero grant, no credit before funding and no hidden barri
       assert.equal(w.player.money,start);assert.deepEqual(w.world.transfers,[]);
     };
     checkEmpty();
-    w.trade('buy',{$qty:1});w.trade('long',{$qty:1,$lev:100});
+    w.trade('buy',{$qty:1});w.trade('long',{$qty:1,$lev:5});
     deniedLoan(w,{$amount:100,$term:2},/尚无可借额度/);moveMoney(w,'withdraw',1);
     assert.equal(x.$Positions.length,0);assert.equal(x.$Debt,0);
     w.cmd('leave');w.step();w.cmd('open');checkEmpty();
@@ -1268,8 +1368,9 @@ for(const [i,tape] of replay.entries())test('catalogue built from '+tape.id+' re
 });
 // Feed only the recorded aggregate offers and cargo to the production expressions.
 // These are reconstructed tick fixtures, never live reads of a game or player save.
-function observeTape(tape){
-  const w=makeWorld(tape),x=w.x;
+function observeTape(tape,opening=false){
+  const w=makeWorld(tape,false,111,c=>{if(opening)c.player.age=0}),x=w.x;
+  const initial=w.book().map(s=>s.$active?s.$price:0),windows=[];
   const companies=tape.firms.flatMap(f=>w.book().filter(s=>s.$kind===1&&s.$code.startsWith(f.code)).map(s=>({f,s,i:0})));
   const steps=Math.floor(tape.end*tape.step/60);
   let moves=0,up=0,down=0,printed=new Set();
@@ -1285,6 +1386,24 @@ function observeTape(tape){
     }
     const old=w.book().map(s=>s.$price);
     w.step();
+    if(opening){
+      const weight=Math.max(0,Math.min(1,(45-minute)/30));
+      assert.ok(Math.abs(x.$Discovery-weight)<1e-6);
+      if([1,5,10,15,30,44,45,46,52].includes(minute)){
+        for(const kind of [1,4]){
+          const pool=w.book().filter(s=>s.$kind===kind&&s.$active&&initial[s.$id-1]);
+          const returns=pool.map(s=>{
+            // At a size of 1000 the per-side 0.1% fee is an exact number
+            // of cents. Equal weight the individual unlevered returns.
+            const start=initial[s.$id-1],end=s.$price;
+            return {pct:(end-start)*100/start,cost:(start+end)*0.1/start};
+          });
+          const mean=f=>returns.reduce((a,b)=>a+f(b),0)/returns.length;
+          windows.push({minute,kind,count:pool.length,up:returns.filter(r=>r.pct>0).length,down:returns.filter(r=>r.pct<0).length,
+            long:mean(r=>r.pct-r.cost),short:mean(r=>-r.pct-r.cost)});
+        }
+      }
+    }
     for(const {s} of companies){
       const change=s.$price-old[s.$id-1];
       if(change){
@@ -1294,9 +1413,48 @@ function observeTape(tape){
       }
     }
   }
-  return {w,moves,up,down,printed,steps};
+  return {w,moves,up,down,printed,steps,windows};
 }
-const historicalRuns=replay.map(observeTape);
+const historicalRuns=replay.map(tape=>observeTape(tape));
+for(const tape of replay)test(tape.id+' new-universe discovery has no profitable blind 5/10 minute basket in either direction',()=>{
+  const {w,windows}=observeTape(tape,true);
+  for(const r of windows){
+    assert.ok(r.count>20&&Number.isFinite(r.long)&&Number.isFinite(r.short));
+    if(r.minute>10)continue;
+    if(r.minute>=5)assert.ok(r.up>=r.count*0.2&&r.down>=r.count*0.2);
+    assert.ok(r.long<0&&r.short<0,JSON.stringify(r));
+    if(r.minute===5)console.log('Discovery',tape.id,r.kind===1?'stock':'future',r.up,'up',r.down,'down /',r.count,
+      'net long',r.long.toFixed(3)+'%','net short',r.short.toFixed(3)+'%');
+  }
+  if(tape.id==='8L'){
+    assert.equal(w.x.$Discovery,0);
+    assert.ok(w.book().some(s=>s.$kind===4&&s.$unitFactor!==1));
+    const futures=w.book().filter(s=>s.$kind===4&&s.$active);
+    const quotes=()=>futures.map(s=>[s.$price,s.$unitFactor]);
+    const before=quotes();w.step();assert.deepEqual(quotes(),before);
+  }
+});
+test('opening normalization preserves local price discovery, real damage and a continuous handoff at 45 game minutes',()=>{
+  const w=makeWorld(replay[0],false,111,c=>{c.player.age=0});
+  const f=w.book().find(s=>s.$kind===4&&s.$valid&&s.$lastDen>=3);
+  const suppliers=w.book().filter(s=>s.$kind===1&&s.$ware===f.$ware&&s.$ok);
+  const still=w.book().filter(s=>s.$kind===4&&s.$valid&&s.$id!==f.$id);
+  const untouched=still.map(s=>s.$price);
+  const quote=f.$price;
+  for(const s of suppliers)for(const station of s.$sites)station.sellprice[f.$ware.id]=Math.round(station.sellprice[f.$ware.id]*1.06);
+  w.step();assert.ok(f.$price>quote&&f.$price<f.$lastRaw);
+  assert.deepEqual(still.map(s=>s.$price),untouched);
+  const hit=suppliers.find(s=>s.$active);
+  for(const station of hit.$sites){station.hullpercentage=50;station.lastattacktime=w.player.age}
+  w.step();assert.ok(hit.$drivers.$attack<0&&hit.$delta<0);
+  const converted=f.$price;w.player.age=44*60;w.runCue('Clock');
+  assert.ok(w.x.$Discovery>0);assert.equal(f.$price,converted);
+  w.step();assert.equal(w.x.$Discovery,0);assert.equal(f.$price,converted);
+  const factor=f.$unitFactor;
+  for(const s of suppliers)for(const station of s.$sites)station.sellprice[f.$ware.id]=Math.round(station.sellprice[f.$ware.id]*0.95);
+  w.step();assert.equal(f.$unitFactor,factor);
+  assert.equal(f.$price,Math.round(f.$lastRaw*factor));assert.ok(f.$price<converted);
+});
 for(const [i,sample] of historicalRuns.entries()){
   const {w,moves,up,down,printed,steps}=sample;
   test('observed '+replay[i].id+' offers + cargo, '+steps+' minutes, '+printed.size+' issuers changed, '+up+' up / '+down+' down',()=>{
@@ -1401,6 +1559,13 @@ if(process.argv.includes('--fixture')){
   const emit=(file,w)=>writeFileSync(new URL(file+'.lua',out),'return '+lua(w.packet())+'\n');
   const position=picture();
   emit('empty-account',makeWorld());
+  const top=makeWorld();
+  moveMoney(top,'deposit',10000000);
+  Object.assign(top.x.$Access,{$tier:8,$xp:24000});
+  top.cmd('levcap',1000);
+  top.trade('limitshort',{$lev:1000,$qty:100,$limit:top.book()[0].$price+1000,$trigger:1});
+  emit('max-rank',top);
+  top.cmd('levcap',5);emit('paused-order',top);
   const machine=makeWorld(null,false,111,machineFixture);
   machine.world.machine.yard.cargo.ore.count=100;machine.step(4);
   machine.cmd('select',machine.book().find(s=>s.$code==='XEN-S').$id);
@@ -1423,6 +1588,7 @@ if(process.argv.includes('--fixture')){
   emit('full',full);
   const historic=historicalRuns[2].w;
   moveMoney(historic,'deposit',10000000);
+  historic.x.$Access.$tier=5;historic.x.$Access.$xp=2160;historic.cmd('open');
   historic.cmd('select',5);historic.trade('long',{$lev:100,$qty:1000});
   emit('historic',historic);
 }

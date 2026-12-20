@@ -321,6 +321,7 @@ export function scenarioLab(createSandbox,b){
     // The separate practice sandbox has no wallet or transfer action. Its
     // advertised demo budget is local to this replay, never to a game save.
     x.$Cash=10000000;
+    x.$Access.$tier=5;x.$Access.$xp=2160;w.runCue('LeverageAccess'); // Practice-only 100x sandbox.
     assert.ok(orders.length<=150,'本次推演最多保存 150 条操作');
     for(const frame of frames){
       const prices=frame.prices,ordersNow=orders.filter(o=>o.t===frame.t);

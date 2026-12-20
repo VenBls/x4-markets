@@ -158,7 +158,7 @@ local function message(line,t)
   end
   if v[1]~="ORDER" or #v~=15 or not trades[v[4]] then return end
   local q={cmd=v[4],symbol=id,receipt=int(v[5],1,2000000000),rev=int(v[6],0,2000000000),price=int(v[7],1,2000000000),
-    qty=int(v[8],1,1000000),lev=int(v[9],2,100),ticket=int(v[10],0,2000000000),limit=int(v[11],0,10000000),
+    qty=int(v[8],1,1000000),lev=int(v[9],2,1000),ticket=int(v[10],0,2000000000),limit=int(v[11],0,10000000),
     trigger=int(v[12],-1,1),amount=int(v[13],0,1000000000),autocap=int(v[14],0,1000000000)}
   local expiry=int(v[15],0,999999999999)
   if not (id and q.receipt and q.rev and q.price and q.qty and q.lev and q.ticket and q.limit and q.trigger and q.amount and q.autocap and expiry) then return end

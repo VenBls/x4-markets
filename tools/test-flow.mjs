@@ -64,6 +64,7 @@ export function runDeskSession(world,prefix,script,advance,observe=()=>{}){
   } finally {lua.lua_close(L)}
 }
 export function runFlow(world,prefix){
+  world.x.$Access.$tier=5;world.x.$Access.$xp=2160; // Established 100x account.
   const {x,packet}=world;
   Object.assign(world.book()[4],{$price:10745,$ref:10745,$ceiling:11820,$bottom:9671,$band:0});
   const advance=()=>{

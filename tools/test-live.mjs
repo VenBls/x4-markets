@@ -99,7 +99,7 @@ async function realtime(){
   await req('/session',code,{},401);
   await req('/trade/review',readKey,{op:'buy'},403);
   await req('/trade/confirm',readKey,{id:'a'},403);
-  for(const op of ['deposit','withdraw','confirm','loan','issue','repay','subscribe','open','fav','guard;withdraw']){
+  for(const op of ['deposit','withdraw','confirm','loan','issue','repay','subscribe','open','fav','guard;withdraw','levcap','license','rank']){
     await req('/trade/review',auth,{op,symbol:key(),price:w.book()[key()-1].$price,rev:b.rev},403);
   }
   const order={op:'buy',symbol:key(),rev:b.rev,price:w.book()[key()-1].$price,qty:1};
@@ -115,6 +115,9 @@ async function realtime(){
   await req('/trade/confirm',auth,{id:pending.id},409);
   assert.equal(w.x.$Positions.length,2);
   const view=await req('/api/v1/portfolio');
+  assert.equal(view.account.maxlev,100);assert.equal(view.account.rank.tier,5);
+  assert.equal(view.account.rank.name,'基金经理');assert.equal(view.account.rank.next,200);
+  assert.ok(!('bank' in view.account)&&!('access'in view.account)&&!('credit'in view.account.rank));
   assert.equal(view.account.cash,w.x.$Cash);assert.equal(view.positions.length,2);
   assert.equal(view.symbols[0].id,key());
   const rev=w.x.$Revision;
@@ -212,7 +215,10 @@ async function analyze(){
     const data=JSON.parse(result.result.content[0].text);
     if(t.name==='game_status')assert.equal(data.status.state,'running');
     else {assert.equal(data.rev,w.x.$Revision);assert.equal(data.session,session)}
-    if(t.name==='get_portfolio')assert.equal(data.positions.length,w.x.$Positions.length);
+    if(t.name==='get_portfolio'){
+      assert.equal(data.positions.length,w.x.$Positions.length);
+      assert.equal(data.account.maxlev,100);assert.equal(data.account.rank.tier,5);
+    }
   }
   assert.ok((await rpc('tools/call',{name:'place_order',arguments:{}})).error);
   const ship=w.book().find(s=>s.$code==='XEN-IX');
@@ -316,6 +322,18 @@ async function website(browserPrefix){
     await click('[data-position="1"]');
     await click('[data-period="1"]');
     await click('[data-contract="1"]');await click('[data-side="-1"]');await click('[data-lev="20"]');
+    assert.equal(await page.getAttribute('#leverage','max'),'100');
+    assert.match(await text('#leverageNote'),/Lv.5 基金经理/);
+    assert.equal(await page.locator('[data-lev="1000"]').isVisible(),false);
+    for(const n of [10,100,1000]){
+      await click('#quantityTools [data-size="'+n+'"]');
+      assert.equal(await page.inputValue('#quantity'),String(n));
+    }
+    await page.selectOption('#quantityStep','10');
+    await click('[data-step="1"]');assert.equal(await page.inputValue('#quantity'),'1010');
+    await click('[data-step="-1"]');assert.equal(await page.inputValue('#quantity'),'1000');
+    await page.fill('#quantity','7');await click('[data-step="1"]');assert.equal(await page.inputValue('#quantity'),'17');
+    await shot('quick-order');
     await page.fill('#quantity','12');await page.selectOption('#method','down');
     await page.fill('#price','21.23');await page.check('#auto');await page.fill('#cap','300');
     await confirm('#submit');
@@ -327,8 +345,15 @@ async function website(browserPrefix){
     const p=w.x.$Positions.at(-1);
     assert.equal(p.$side,-1);assert.equal(p.$autoCap,30000);
     await selectTab(0);await click('[data-position="'+p.$ticket+'"]');
-    await click('[data-manage="increase"]');await page.fill('#adjust','2');await confirm('[data-policy="increase"]');
+    await click('[data-manage="increase"]');
+    assert.equal(await page.inputValue('#adjustStep'),'10');
+    await click('[data-input="adjust"][data-size="100"]');await click('[data-input="adjust"][data-step="-1"]');
+    assert.equal(await page.inputValue('#adjust'),'90');assert.equal(await page.inputValue('#quantity'),'12');
+    await page.selectOption('#adjustStep','1');assert.equal(await page.inputValue('#quantityStep'),'1');
+    await page.fill('#adjust','1');await click('[data-input="adjust"][data-step="1"]');await confirm('[data-policy="increase"]');
     assert.equal(p.$qty,14);
+    await click('[data-manage="reduce"]');await click('[data-input="adjust"][data-size="10"]');
+    await confirm('[data-policy="reduce"]');assert.equal(p.$qty,4);
     await click('[data-manage="policy"]');await page.fill('#autoLimit','450');await confirm('[data-policy="autofund"]');
     assert.equal(p.$autoCap,45000);
     await click('[data-manage="policy"]');await page.fill('#exitPrice','88.80');await confirm('[data-policy="atexit"]');
@@ -337,7 +362,25 @@ async function website(browserPrefix){
     assert.equal(p.$extra,12345);
     await confirm('[data-manage="close"]');
     assert.ok(!w.x.$Positions.includes(p));
+    // Native controls remain authoritative. Lower the personal limit, then
+    // simulate reaching the top grade and send a real 1000x bridge order.
+    w.cmd('levcap',5);script.changed();
+    await until(async()=>await page.getAttribute('#leverage','max')==='5','ceiling lowered');
+    assert.ok(await page.locator('[data-lev="10"]').isHidden());
+    assert.equal(await page.inputValue('#leverage'),'5');
+    Object.assign(w.x.$Access,{$tier:8,$xp:24000});w.cmd('levcap',1000);script.changed();
+    await until(async()=>await page.getAttribute('#leverage','max')==='1000','ceiling raised');
+    await click('[data-lev="1000"]');await click('#quantityTools [data-size="100"]');
+    await page.uncheck('#auto');assert.match(await text('#risk'),/0\.075%/);
+    await confirm('#submit');const high=w.x.$Positions.at(-1);assert.equal(high.$lev,1000);
+    await selectTab(0);await click('[data-position="'+high.$ticket+'"]');
+    w.cmd('levcap',100);script.changed();
+    await until(async()=>await page.locator('[data-manage="increase"]').isDisabled(),'over-limit additions blocked');
+    assert.ok(await page.locator('[data-manage="close"]').isEnabled());
+    await confirm('[data-manage="close"]');assert.ok(!w.x.$Positions.includes(high));
     await click('[data-contract="0"]');await click('[data-side="1"]');
+    await click('#sellSide');await click('[data-size="100"]');assert.equal(await page.inputValue('#quantity'),'100');
+    await click('#buySide');
     await page.fill('#quantity','15');await click('#submit');await page.waitForSelector('#confirm');
     const count=w.x.$Positions.length;
     w.step();script.changed();
@@ -349,6 +392,7 @@ async function website(browserPrefix){
     await page.getByText('游戏运行中',{exact:true}).waitFor();
     await click('[data-type="3"]');await click('#list .asset');
     await until(async()=>/\.\d{4}/.test(await text('.latest strong')),'four decimals on forex');
+    assert.equal(await text('#quantityTools [data-size="100"]'),'100手');
     await click('[data-type="4"]');await click('#list .asset');
     assert.ok(await page.locator('[data-contract="0"]').isDisabled());
     await click('[data-type="1"]');await click('[data-position="1"]');

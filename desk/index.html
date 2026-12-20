@@ -171,6 +171,11 @@ footer{flex:none;height:var(--foot);background:var(--header);border-top:1px soli
 .field.readonly{background:#111b29;border-color:#213043}.readonly input{color:#c8dbef}
 #qty-box label{margin-right:auto}#qty-box input{text-align:center;max-width:115px;min-width:70px}
 .proportions,.lev-buttons{display:flex;gap:6px;margin:10px 0 var(--gap)}
+.size-tools{margin-bottom:6px}
+.size-tools select{max-width:38%;min-width:0;font-size:12px;padding:3px}
+.size-tools button{white-space:nowrap;padding:0}
+.adjust-input label{white-space:nowrap}
+.adjust-input input{min-width:0}
 .proportions button,.lev-buttons button{font-size:12px;height:27px;flex:1;min-width:0;color:#a9bed4;background:#162233;border-radius:4px;border:1px solid transparent}
 .proportions .active,.proportions button:hover,.lev-buttons .active,.lev-buttons button:hover{color:var(--accent);background:#133049;border-color:#315a78}
 .lev-head{justify-content:space-between;color:#a5b8d0}
@@ -302,7 +307,7 @@ dialog::backdrop{background:#020812ae;backdrop-filter:blur(3px)}
  .right:has(#leverage:not([hidden])) .local-main b{font-size:17px}
  .right:has(#leverage:not([hidden])) .local-main em{font-size:12px}
 }
-@media(min-width:901px) and (max-height:940px){
+@media(min-width:901px) and (max-height:1050px){
  .right:has(#leverage:not([hidden])) #order-symbol{display:none}
  .right:has(#leverage:not([hidden])) .order-head{height:42px}
  .right:has(#leverage:not([hidden])) :is(.product,.trade-type){height:34px}
@@ -317,7 +322,7 @@ dialog::backdrop{background:#020812ae;backdrop-filter:blur(3px)}
  .right:has(#leverage:not([hidden])) .close-b{margin-top:8px;height:27px}
  .right:has(#leverage:not([hidden])) .type-note{display:none}
 }
-@media(min-width:901px) and (max-height:805px){
+@media(min-width:901px) and (max-height:875px){
  .right:has(#leverage:not([hidden])){--gap:8px}
  .right:has(#leverage:not([hidden])) .order-head{height:38px}
  .right:has(#leverage:not([hidden])) :is(.product,.trade-type){height:31px}
@@ -363,13 +368,13 @@ td .row-actions button.link{font-size:12px;padding:5px 4px}
 #adjust-detail .error{color:#ff9a9a}
 #adjust-detail i{color:#9cb1c9}#adjust-detail em{margin:0 4px;color:var(--accent)}
 #adjust-detail .breakdown{gap:10px}
-@media(min-width:901px) and (max-height:830px){
+@media(min-width:901px) and (max-height:885px){
  .manage{margin-top:6px}.manage button{font-size:12px;min-height:28px}.right:has(#leverage:not([hidden])) .local-pos{padding-bottom:4px}
  .right:has(#leverage:not([hidden])) .order{padding-bottom:6px}
 }
 @media(min-width:901px) and (max-height:749px){.right:has(#leverage:not([hidden])) .manage{margin-top:4px}}
 @media(max-width:470px){#adjust-detail .breakdown>div{font-size:12px}#adjust-detail em{margin:0 1px}}
-@media(min-width:901px) and (max-height:805px){
+@media(min-width:901px) and (max-height:875px){
  .right:has(#leverage:not([hidden])) .order-head{height:37px;float:left;margin-right:5px;gap:4px}
  .right:has(#leverage:not([hidden])) .order-head h2{font-size:15px}
  .right:has(#leverage:not([hidden])) .product{height:37px;gap:14px;justify-content:flex-end;border-bottom:0;font-size:13px}
@@ -377,17 +382,23 @@ td .row-actions button.link{font-size:12px;padding:5px 4px}
  .right:has(#leverage:not([hidden])) .local-info{display:grid;gap:10px;margin:3px 0}
  .right:has(#leverage:not([hidden])) .local-main div{margin:0}
 }
-@media(min-width:901px) and (max-width:1020px) and (max-height:805px){
+@media(min-width:901px) and (max-width:1020px) and (max-height:875px){
  .right:has(#leverage:not([hidden])) .order-head .minor{display:none}
 }
-@media(min-width:901px) and (max-height:805px) and (min-height:750px){
+@media(min-width:901px) and (max-height:875px) and (min-height:750px){
  .right:has(#leverage:not([hidden])) .local-info{margin:5px 0}
 }
 @media(min-width:901px) and (max-height:762px){
  .right:has(#leverage:not([hidden])) .section-title{display:none}
 }
-@media(min-width:901px) and (max-height:830px){
+@media(min-width:901px) and (max-height:885px){
  .right:has(#leverage:not([hidden])) .local-main b{font-size:16px}
+}
+@media(min-width:901px) and (max-height:805px){
+ .right:has(#leverage:not([hidden])) .field{height:35px}
+ .right:has(#leverage:not([hidden])) .proportions{margin:4px 0}
+ .right:has(#leverage:not([hidden])) #estimate{margin:6px 0}
+ .right:has(#leverage:not([hidden])) .direction{margin-top:5px}
 }
 </style>
 </head>
@@ -490,6 +501,7 @@ td .row-actions button.link{font-size:12px;padding:5px 4px}
       </div>
       <label class="field" id="price-box"><span>价格</span><input type="text" inputmode="decimal" id="limit" aria-label="委托价格" readonly><em id="price-unit">Cr</em></label>
       <div class="field" id="qty-box"><label for="qty">数量</label><button data-a="qty" data-v="-1" title="减少数量" data-i="minus"></button><input type="text" id="qty" inputmode="numeric" autocomplete="off" aria-label="交易数量" value="100"><em id="unit">股</em><button data-a="qty" data-v="1" title="增加数量" data-i="plus"></button></div>
+      <div class="proportions size-tools" id="quantity-tools"></div>
       <div class="proportions"><button data-a="pct" data-v="10">10%</button><button data-a="pct" data-v="25">25%</button><button data-a="pct" data-v="50">50%</button><button data-a="pct" data-v="75">75%</button><button data-a="pct" data-v="100">全部</button></div>
       <div id="estimate"></div><div id="issue" hidden></div>
       <button id="trade" class="cta" data-a="trade"></button>
@@ -1231,6 +1243,12 @@ function makeChart({price,stamp}){
     $('trade').innerHTML=book.ended?'选择其他回放':(type==='limit'?'限价':'')+verb+' '+s.title+(separate?'（新仓）':'');
     tabs('pct',lastRatio);
   }
+  let orderStep=1;
+  function quickSizes(unit,adjust=false){
+    const cmd=adjust?'adjust-qty':'fixed-qty';
+    return [10,100,1000].map(n=>`<button data-a="${cmd}" data-v="${n}">${qty(n)}${unit}</button>`).join('')+
+      `<select aria-label="${adjust?'调仓':''}数量步长" data-step-picker>${[1,10,100,1000].map(n=>`<option value="${n}"${n===orderStep?' selected':''}>步长 ${qty(n)}</option>`).join('')}</select>`;
+  }
   function paintOrder(){
     tabs('product',product);tabs('side',bias);tabs('type',type);
     const lev=product==='margin';
@@ -1239,6 +1257,10 @@ function makeChart({price,stamp}){
     $('buy').innerHTML=icon('rise',15)+(lev?'做多':'买入');
     $('sell').innerHTML=icon('fall',15)+(lev?'做空':'卖出');
     $('unit').textContent=s.unit;$('leverage').hidden=!lev;
+    if($('quantity-tools').dataset.unit!==s.unit){
+      $('quantity-tools').dataset.unit=s.unit;
+      $('quantity-tools').innerHTML=quickSizes(s.unit);
+    }
     $('limit').readOnly=type==='market';
     $('price-unit').textContent=kind==='fx'?'CR':kind==='index'?'点':'Cr';
     if(type==='market')$('limit').value=price(s,here());
@@ -1391,7 +1413,11 @@ function makeChart({price,stamp}){
     let choice=0;
     show(f.title+' · '+labelPos(p),`<div class="manage-tabs">${tabItems.map(k=>`<button data-a="choose-position" data-v="${id}" data-mode="${k}" class="${k===mode?'chosen':''}">${actions[k]}</button>`).join('')}</div>
       <div class="adjust-top"><span>现价 <b>${price(f,v)}</b></span><span>可用 <b>${money(book.cash)} Cr</b></span></div>
-      <label class="field adjust-input"><span>${fund?'追加金额':operation+'数量'}</span><input id="adjust-amount" aria-label="${fund?'追加金额':operation+'数量'}" autocomplete="off" inputmode="${fund?'decimal':'numeric'}" value="${renderAmount(initialSize)}"><em>${unit}</em></label>
+      <div class="field adjust-input"><label for="adjust-amount">${fund?'追加金额':operation+'数量'}</label>
+        ${fund?'':'<button data-a="adjust-step" data-v="-1" aria-label="减少调仓数量">−</button>'}
+        <input id="adjust-amount" aria-label="${fund?'追加金额':operation+'数量'}" autocomplete="off" inputmode="${fund?'decimal':'numeric'}" value="${renderAmount(initialSize)}"><em>${unit}</em>
+        ${fund?'':'<button data-a="adjust-step" data-v="1" aria-label="增加调仓数量">+</button>'}</div>
+      ${fund?'':'<div class="proportions size-tools">'+quickSizes(unit,true)+'</div>'}
       <div class="proportions">${choices.map((n,i)=>`<button data-a="adjust-qty" data-v="${renderAmount(n)}" ${n>available||n<1?'disabled':''}>${fund?qty(n/100):[10,25,50,100][i]+'%'}</button>`).join('')}
         ${add?`<button data-a="adjust-qty" data-v="${available}" title="按可用资金补到上限">最大</button>`:''}
       </div>
@@ -1528,7 +1554,9 @@ function makeChart({price,stamp}){
       case 'type':type=v;lastRatio=0;paintOrder();if(type==='limit'){$('limit').focus();$('limit').select()}return;
       case 'lev':return lev(v);
       case 'pct':lastRatio=Number(v);return estimate();
-      case 'qty':lastRatio=0;$('qty').value=clamp((Number($('qty').value)||0)+Number(v),1,Exchange.maximum);return estimate();
+      case 'qty':lastRatio=0;$('qty').value=clamp((Number($('qty').value)||0)+orderStep*Number(v),1,Exchange.maximum);return estimate();
+      case 'fixed-qty':lastRatio=0;$('qty').value=v;return estimate();
+      case 'adjust-step':$('adjust-amount').value=clamp((Number($('adjust-amount').value)||0)+orderStep*Number(v),1,Exchange.maximum);return $('adjust-amount').dispatchEvent(new Event('input'));
       case 'trade':return trade();
       case 'cancel':book.cancel(+v);paint();return toast('已撤单，冻结的资金或数量已释放');
       case 'manage':return manage(v);
@@ -1558,6 +1586,11 @@ function makeChart({price,stamp}){
     catch(error){toast(error.message,'warn');console.error(error)}
   });
   $('search').addEventListener('input',search);
+  document.addEventListener('change',e=>{
+    if(!e.target.matches('[data-step-picker]'))return;
+    orderStep=+e.target.value;
+    document.querySelectorAll('[data-step-picker]').forEach(el=>el.value=String(orderStep));
+  });
   $('search').addEventListener('keydown',e=>{if(e.key==='Enter'&&currentRows[0]&&!e.isComposing){action('select',currentRows[0].code);$('search').blur()}});
   for(const id of ['per','industry','faction'])$(id).addEventListener('change',()=>search(id!=='per'));
   $('page').addEventListener('change',e=>goPage(+e.target.value));

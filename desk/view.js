@@ -205,6 +205,12 @@
     $('trade').innerHTML=book.ended?'选择其他回放':(type==='limit'?'限价':'')+verb+' '+s.title+(separate?'（新仓）':'');
     tabs('pct',lastRatio);
   }
+  let orderStep=1;
+  function quickSizes(unit,adjust=false){
+    const cmd=adjust?'adjust-qty':'fixed-qty';
+    return [10,100,1000].map(n=>`<button data-a="${cmd}" data-v="${n}">${qty(n)}${unit}</button>`).join('')+
+      `<select aria-label="${adjust?'调仓':''}数量步长" data-step-picker>${[1,10,100,1000].map(n=>`<option value="${n}"${n===orderStep?' selected':''}>步长 ${qty(n)}</option>`).join('')}</select>`;
+  }
   function paintOrder(){
     tabs('product',product);tabs('side',bias);tabs('type',type);
     const lev=product==='margin';
@@ -213,6 +219,10 @@
     $('buy').innerHTML=icon('rise',15)+(lev?'做多':'买入');
     $('sell').innerHTML=icon('fall',15)+(lev?'做空':'卖出');
     $('unit').textContent=s.unit;$('leverage').hidden=!lev;
+    if($('quantity-tools').dataset.unit!==s.unit){
+      $('quantity-tools').dataset.unit=s.unit;
+      $('quantity-tools').innerHTML=quickSizes(s.unit);
+    }
     $('limit').readOnly=type==='market';
     $('price-unit').textContent=kind==='fx'?'CR':kind==='index'?'点':'Cr';
     if(type==='market')$('limit').value=price(s,here());
@@ -365,7 +375,11 @@
     let choice=0;
     show(f.title+' · '+labelPos(p),`<div class="manage-tabs">${tabItems.map(k=>`<button data-a="choose-position" data-v="${id}" data-mode="${k}" class="${k===mode?'chosen':''}">${actions[k]}</button>`).join('')}</div>
       <div class="adjust-top"><span>现价 <b>${price(f,v)}</b></span><span>可用 <b>${money(book.cash)} Cr</b></span></div>
-      <label class="field adjust-input"><span>${fund?'追加金额':operation+'数量'}</span><input id="adjust-amount" aria-label="${fund?'追加金额':operation+'数量'}" autocomplete="off" inputmode="${fund?'decimal':'numeric'}" value="${renderAmount(initialSize)}"><em>${unit}</em></label>
+      <div class="field adjust-input"><label for="adjust-amount">${fund?'追加金额':operation+'数量'}</label>
+        ${fund?'':'<button data-a="adjust-step" data-v="-1" aria-label="减少调仓数量">−</button>'}
+        <input id="adjust-amount" aria-label="${fund?'追加金额':operation+'数量'}" autocomplete="off" inputmode="${fund?'decimal':'numeric'}" value="${renderAmount(initialSize)}"><em>${unit}</em>
+        ${fund?'':'<button data-a="adjust-step" data-v="1" aria-label="增加调仓数量">+</button>'}</div>
+      ${fund?'':'<div class="proportions size-tools">'+quickSizes(unit,true)+'</div>'}
       <div class="proportions">${choices.map((n,i)=>`<button data-a="adjust-qty" data-v="${renderAmount(n)}" ${n>available||n<1?'disabled':''}>${fund?qty(n/100):[10,25,50,100][i]+'%'}</button>`).join('')}
         ${add?`<button data-a="adjust-qty" data-v="${available}" title="按可用资金补到上限">最大</button>`:''}
       </div>
@@ -502,7 +516,9 @@
       case 'type':type=v;lastRatio=0;paintOrder();if(type==='limit'){$('limit').focus();$('limit').select()}return;
       case 'lev':return lev(v);
       case 'pct':lastRatio=Number(v);return estimate();
-      case 'qty':lastRatio=0;$('qty').value=clamp((Number($('qty').value)||0)+Number(v),1,Exchange.maximum);return estimate();
+      case 'qty':lastRatio=0;$('qty').value=clamp((Number($('qty').value)||0)+orderStep*Number(v),1,Exchange.maximum);return estimate();
+      case 'fixed-qty':lastRatio=0;$('qty').value=v;return estimate();
+      case 'adjust-step':$('adjust-amount').value=clamp((Number($('adjust-amount').value)||0)+orderStep*Number(v),1,Exchange.maximum);return $('adjust-amount').dispatchEvent(new Event('input'));
       case 'trade':return trade();
       case 'cancel':book.cancel(+v);paint();return toast('已撤单，冻结的资金或数量已释放');
       case 'manage':return manage(v);
@@ -532,6 +548,11 @@
     catch(error){toast(error.message,'warn');console.error(error)}
   });
   $('search').addEventListener('input',search);
+  document.addEventListener('change',e=>{
+    if(!e.target.matches('[data-step-picker]'))return;
+    orderStep=+e.target.value;
+    document.querySelectorAll('[data-step-picker]').forEach(el=>el.value=String(orderStep));
+  });
   $('search').addEventListener('keydown',e=>{if(e.key==='Enter'&&currentRows[0]&&!e.isComposing){action('select',currentRows[0].code);$('search').blur()}});
   for(const id of ['per','industry','faction'])$(id).addEventListener('change',()=>search(id!=='per'));
   $('page').addEventListener('change',e=>goPage(+e.target.value));

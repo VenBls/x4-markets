@@ -169,6 +169,7 @@ function widgetPrototypes.frame:display()
     for _,r in ipairs(t.rows) do
       for _,c in ipairs(r) do
         if c.handlers and c.handlers.onEditBoxActivated then edits[c.properties.description]=c.handlers end
+        if c.handlers and c.handlers.onDropDownConfirmed then edits[c.properties.mouseOverText]=c.handlers end
         if c.type=="button" and c.properties.active then
           local label=c.properties.text.text
           clicks[label]=c.handlers.onClick;clicks[j.."/"..label]=c.handlers.onClick
@@ -303,6 +304,18 @@ for _,m in ipairs({{1280,720,1},{1920,1080,1.25},{3840,2160,2}}) do
   click("返回资料");click("返回交易台")
   assert(not ui.simple and not ui.drawFailure)
 end
+receive("max-rank")
+click("合约")
+for _,m in ipairs({{1280,720,1},{1920,1080,1.25},{3840,2160,2}}) do
+  Helper.viewWidth=m[1];Helper.viewHeight=m[2];zoom=m[3]
+  click("200×");click("500×");click("1000×");assert(ui.draft.lev==1000)
+  click("4/上限 1000×");assert(ui.page==4 and ui.banking==5)
+  click("返回交易台");assert(ui.page==1 and not ui.simple and not ui.drawFailure)
+end
+receive("paused-order")
+assert(ui.draft.lev<=5 and not clicks["1000×"] and clicks["4/撤单"])
+click("持仓委托");click("交易台")
+assert(not ui.simple and not ui.drawFailure)
 assert(graphs>10 and panes>100 and descriptors>800)
 print(string.format("X4 9.00 offline Helper passed: top tabs with SETA and lock, actual axis labels, %d frames, %d panes, %d widget descriptors, %d graphs. No game runtime.",frames,panes,descriptors,graphs))
 `;

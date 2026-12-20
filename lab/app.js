@@ -28,7 +28,7 @@ Object.assign(drivers,{network:'运营规模',territory:'XEN 扩张',supply:'矿
 let tab='board',kind='focus',country='',page=1,sort='focus',asc=false,topic='related',siteKey='',completed=false,alertHandle,drawnWire='';
 // The worker replays all actions against the recorded public timeline with
 // the same MD account logic as the game. Seeking never duplicates an action.
-let tickets=[],statements=[],waiting=false,quantity=100,leverage=5,requestedAt=null;
+let tickets=[],statements=[],waiting=false,quantity=100,leverage=5,requestedAt=null,qtyStep=1;
 let trialMode=0,trialTarget='',trialCap=0;
 const fresh=()=>({cash:1e7,nav:1e7,float:0,open:0,positions:[],fills:[],queued:[],credit:5e6,grade:'AAA',frozen:0,last:''});
 const statement=()=>statements[at+7]||fresh();
@@ -122,7 +122,10 @@ function orderSheet(p){
     '<div class="operations"><select id="tradeWhen" aria-label="成交条件"><option value="0" '+(!trialMode?'selected':'')+'>市价成交</option><option value="1" '+(trialMode===1?'selected':'')+'>涨至 ≥</option><option value="-1" '+(trialMode===-1?'selected':'')+'>跌至 ≤</option></select>'+
     (trialMode?'<label>触发价 <input type="number" id="tradeAt" value="'+esc(trialTarget)+'" step="'+1/pxFactor(p)+'"/></label>':'')+
     '<label title="仅供多空合约，0 表示关闭。每笔独立累计。">自动追保上限 <input type="number" min="0" step=".01" id="tradeCap" value="'+esc(trialCap)+'"/> Cr</label></div>'+
-    '<div class="operations"><label>数量 <input aria-label="试单数量" type="number" min="1" max="1000000" step="1" id="tradeQty" value="'+esc(quantity)+'"/> '+unit(p)+'</label><label>杠杆 <input aria-label="试单杠杆" type="number" min="2" max="100" step="1" id="tradeLev" value="'+esc(leverage)+'"/> ×</label>'+
+    '<div class="operations"><button data-qty-step="-1" aria-label="减少数量">−</button><label>数量 <input aria-label="试单数量" type="number" min="1" max="1000000" step="1" id="tradeQty" value="'+esc(quantity)+'"/> '+unit(p)+'</label><button data-qty-step="1" aria-label="增加数量">+</button>'+
+    [10,100,1000].map(n=>'<button data-size="'+n+'">'+n.toLocaleString('en-US')+unit(p)+'</button>').join('')+
+    '<select aria-label="数量步长" id="tradeStep">'+[1,10,100,1000].map(n=>'<option value="'+n+'"'+(n===qtyStep?' selected':'')+'>步长 '+n+'</option>').join('')+'</select></div>'+
+    '<div class="operations"><label>练习杠杆 <input aria-label="试单杠杆" type="number" min="2" max="100" step="1" id="tradeLev" value="'+esc(leverage)+'"/> ×</label>'+
     (p.type!==4?btn(trialMode?'bid':'buy',trialMode?'条件买入':'现货买入',0,disabled||!trialMode&&p.band>0):'')+
     (trialMode&&held?btn('ask','条件卖出',0,disabled):'')+
     btn(trialMode?'limitlong':'long',trialMode?'条件做多':'做多',0,disabled||!trialMode&&p.band>0,'long')+
@@ -136,6 +139,7 @@ function unit(p){return p.type===1?'股':p.type===3?'手':'份'}
 on('sheet',e=>{const el=e.target.closest('[data-order]');if(el)submitMove(el.dataset.order,+el.dataset.ticket||0,+el.dataset.stock||0)});
 $('sheet').addEventListener('focusin',e=>{if(e.target.matches('input,select,summary'))pause()});
 $('sheet').addEventListener('change',e=>{
+  if(e.target.id==='tradeStep')qtyStep=+e.target.value;
   if(e.target.id==='tradeWhen'){
     trialMode=+e.target.value;
     const p=current();trialTarget=Math.max(1,Math.round(p.px*(1+.01*trialMode)))/pxFactor(p);
@@ -148,6 +152,13 @@ $('sheet').addEventListener('input',e=>{
   if(e.target.id==='tradeAt')trialTarget=e.target.value;
   if(e.target.id==='tradeCap')trialCap=e.target.value;
   if(e.target.matches('#tradeQty,#tradeLev,#tradeAt'))estimate();
+});
+$('sheet').addEventListener('click',e=>{
+  const el=e.target.closest('[data-size],[data-qty-step]');if(!el)return;
+  pause();
+  const target=el.dataset.size?+el.dataset.size:(Number(quantity)||0)+Number(el.dataset.qtyStep)*qtyStep;
+  $('tradeQty').value=String(Math.min(1000000,Math.max(1,target)));
+  $('tradeQty').dispatchEvent(new Event('input',{bubbles:true}));
 });
 let lastEventT=NaN,justStarted=false;
 const now=()=>frames[at+7]||frames.at(-1),reg=cc=>now()?.regs.find(r=>r.cc===cc);

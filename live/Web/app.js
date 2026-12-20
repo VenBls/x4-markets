@@ -41,6 +41,18 @@ function decimal(value,base=100,max=1e9){
 const getPref=(k,d)=>{try{return localStorage.getItem('x4m.'+k)??d}catch{return d}};
 const setPref=(k,v)=>{try{localStorage.setItem('x4m.'+k,v)}catch{}};
 const favorites=new Set(getPref('fav','').split(',').filter(Boolean));
+const steps=[1,10,100,1000],storedStep=+getPref('qtyStep','1');
+let quantityStep=steps.includes(storedStep)?storedStep:1;
+const maxLev=()=>book?.account?.maxlev??5;
+const paused=s=>Math.abs(s.order)===2&&s.orderlev>maxLev();
+function sizeTools(s,id){
+  return steps.slice(1).map(n=>`<button data-input="${id}" data-size="${n}">${whole(n)}${unit(s)}</button>`).join('')+
+    `<select id="${id}Step" data-qty-step aria-label="${id==='quantity'?'数量':'调仓数量'}步长">${steps.map(n=>`<option value="${n}"${n===quantityStep?' selected':''}>步长 ${whole(n)}</option>`).join('')}</select>`;
+}
+function markSize(id){
+  const value=integer($(id).value);
+  document.querySelectorAll('[data-input="'+id+'"][data-size]').forEach(el=>el.classList.toggle('on',+el.dataset.size===value));
+}
 let token=sessionStorage.getItem('x4m.browser')||'';
 let state={},book=null,items=new Map(),symbol=0,ticket=0,kind=1,tab=0,channel=0,sort='',ascending=false,
   page=1,pageSize=10,favOnly=false,period=1,ma=true,marks=true,contract=false,side=1,reload=false;
@@ -302,7 +314,7 @@ function renderLedger(){
     }).join(''));
   }else if(tab===1&&orders.length){
     html=table(['标的','方向','触发 / 限价','数量','冻结 Cr','操作'],orders.map(s=>`<tr><td>${stockLink(s)}</td>
-      <td>${orderName[s.order]}${Math.abs(s.order)===2?' '+s.orderlev+'×':''}</td>
+      <td>${orderName[s.order]}${Math.abs(s.order)===2?' '+s.orderlev+'×':''}${paused(s)?' · 超上限暂停':''}</td>
       <td>${s.trigger===1?'≥ ':s.trigger===-1?'≤ ':''}${price(s,s.limit)}</td><td>${whole(s.size)}</td><td>${cash(s.locked)}</td>
       <td><button class="danger" data-cancel="${s.id}" ${state.canTrade?'':'disabled'}>撤单</button></td></tr>`).join(''));
   }else if(tab===2){
@@ -321,7 +333,7 @@ function renderLedger(){
     const driverNames={hq:'总部',war:'战局',input:'原料成本',clients:'下游',peers:'同业',freight:'航运',news:'消息',trend:'趋势',maker:'流动性',value:'估值回归',
       flag:'属地变化',mood:'情绪',yard:'造船缺料',fair:'经营',bid:'出厂报价',inventory:'库存',run:'开工缺料',fleet:'造舰军需',construction:'建站',
       front:'战线',diplomacy:'外交商路',competition:'玩家竞争',energy:'电价',attack:'舰队与受袭',operations:'劳力与仓储',
-      network:'运营规模',territory:'XEN 扩张',supply:'矿硅补给'};
+      network:'运营规模',territory:'XEN 扩张',supply:'矿硅补给',opening:'开盘校正'};
     const effects=Object.entries(s.drivers||{}).filter(([,v])=>typeof v==='number'&&v!==0).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
     const line=(k,v)=>v==null||v===''?'':`<p><span class="muted">${esc(k)}　</span>${esc(v)}</p>`;
     html=`<div class="report"><p><b>${esc([s.code,s.name,s.industry||kinds[s.kind]].filter(Boolean).join(' · '))}</b></p>`;
@@ -375,7 +387,7 @@ function buildOrder(){
   }
   const liq=contract&&qty&&quote?(side===1?Math.floor((gross-Math.ceil(gross*3/(4*lev)))/qty):Math.ceil((gross+Math.ceil(gross*3/(4*lev)))/qty)):0;
   const error=!state.canTrade?'等待游戏恢复交易':!s.valid?'暂无有效报价':!limit&&!s.open?flag(s):limit&&s.order?'已有挂单，请先撤单':
-    limit&&!level?'请输入有效价格':!qty?'请输入 1 至 1,000,000 的整数数量':!limit&&blocked?'封板方向暂不可开仓':
+    contract&&lev>maxLev()?'超过本局杠杆上限':limit&&!level?'请输入有效价格':!qty?'请输入 1 至 1,000,000 的整数数量':!limit&&blocked?'封板方向暂不可开仓':
     automated&&!autocap?'请填写自动追保累计上限':!selling&&book.account.cash===0?'可用资金为 0 Cr。请在游戏内「银行上市 → 资金划转」入金。':
     qty>max?(selling?'可卖数量不足':'资金不足或超过持仓上限'):'';
   return {q:{op,symbol:s.id,price:s.price,rev:book.rev,qty,lev:contract?lev:2,limit:level,trigger,autocap},
@@ -387,11 +399,22 @@ function estimate(){
   $('nav').textContent=cash(account.nav);$('cash').textContent=cash(account.cash);
   $('profit').textContent=signed(account.floating);$('profit').className=pos(account.floating);
   $('orderCode').textContent=s.code;$('unit').textContent=unit(s);
+  const tools=$('quantityTools');
+  if(tools.dataset.unit!==unit(s)){tools.dataset.unit=unit(s);tools.innerHTML=sizeTools(s,'quantity')}
+  markSize('quantity');
   chosen('product','contract',contract?1:0);chosen('side','side',side);
   $('product').firstElementChild.disabled=s.kind===4;
   $('buySide').textContent=contract?'做多':'买入';$('sellSide').textContent=contract?'做空':'卖出';
   $('leverageBox').hidden=$('autoBox').hidden=!contract;
   $('autoValue').hidden=!$('auto').checked;
+  const top=maxLev();
+  $('leverage').max=String(top);
+  if(+$('leverage').value>top)$('leverage').value=String(top);
+  const rank=account.rank;
+  $('leverageNote').textContent=(rank?'Lv.'+rank.tier+' '+rank.name+' · ':'')+'当前上限 '+top+'×'+
+    (rank?.target?' · '+whole(rank.xp)+' / '+whole(rank.target)+' XP 升至 '+rank.next+'×':'')+
+    (rank?.owned>top?' · 个人上限可在游戏银行调整':'');
+  for(const button of $('leverageSteps').children)button.hidden=+button.dataset.lev>top;
   $('multiplier').textContent=$('leverage').value+'×';
   chosen('leverageSteps','lev',$('leverage').value);
   const method=$('method').value;
@@ -407,7 +430,8 @@ function estimate(){
     row(selling?'预计卖出到账':q.limit&&!immediate?'预计冻结':'预计占用',cash(selling?gross-fee:cost)+' Cr','accent');
   $('estimate').lastElementChild.classList.add('total');
   $('risk').textContent=error||[q.trigger?'满足后按当期报价成交，跳价可能越过目标。':immediate?'限价已满足，会按当前报价成交。':'',
-    contract?'逆向约 '+amount(75/lev)+'% 可能触及强平线。':'',s.kind===3?'每手 100 单位。':''].join('');
+    contract?'逆向约 '+amount(75/lev,lev>100?3:2)+'% 可能触及强平线。':'',
+    contract&&lev>100?'开仓费约占初始保证金的 '+amount(lev/10,1)+'%。':'',s.kind===3?'每手 100 单位。':''].join('');
   $('submit').disabled=!!error||sending;
   $('submit').textContent='预览'+titles[q.op]+' · '+s.code;
   $('submit').classList.toggle('sell',side===-1);
@@ -427,7 +451,8 @@ function renderCurrent(){
       row('自动追保',p.autoCap?cash(p.autoUsed)+' / '+cash(p.autoCap)+' Cr':'已关闭')+
       (p.exitWhen?row('到价平仓',(p.exitWhen>0?'≥ ':'≤ ')+price(s,p.exitPrice)):''):'')+
     '<div class="quick">'+['increase','reduce','close',...(p.side===0?[]:['fund','policy'])].map(op=>
-      `<button data-manage="${op}" ${state.canTrade?'':'disabled'}>${titles[op]||'自动管理'}</button>`).join('')+'</div>');
+      `<button data-manage="${op}" ${state.canTrade&&!(op==='increase'&&p.lev>maxLev())?'':'disabled'}>${titles[op]||'自动管理'}</button>`).join('')+'</div>'+
+    (p.lev>maxLev()?'<small class="gold">此仓位超过当前上限，可追保、减仓或平仓。</small>':''));
 }
 function manage(op){
   const p=activePosition(),s=current();if(!p||!state.canTrade)return;
@@ -447,11 +472,13 @@ function manage(op){
       '<div class="subhead">固定止盈止损</div><button class="wide" data-policy="guard">'+(p.guard?'关闭':'开启')+'止盈 5% / 止损 3%</button>';
   }else{
     html+=op==='fund'?row('当前保证金',cash(p.margin)+' Cr')+input('adjust','追加保证金','500'):
-      input('adjust',titles[op]+'数量',Math.min(10,p.qty),unit(s));
+      `<div class="number"><label for="adjust">${titles[op]}数量</label><button data-input="adjust" data-step="-1" aria-label="减少调仓数量">−</button><input id="adjust" inputmode="numeric" value="${Math.min(10,p.qty)}"><span>${unit(s)}</span><button data-input="adjust" data-step="1" aria-label="增加调仓数量">+</button></div>`+
+      '<div class="presets sizes">'+sizeTools(s,'adjust')+'</div>';
     html+='<div class="actions"><button data-act="back">取消</button><button class="primary" data-policy="'+op+'">预览'+titles[op]+'</button></div>';
   }
   html+='<p id="adjustError" class="gold"></p>';
   modal(op==='policy'?'自动管理':titles[op],html);
+  if(op==='increase'||op==='reduce')markSize('adjust');
   if($('exitWhen'))$('exitWhen').value=String(p.exitWhen||(p.side===1?-1:1));
 }
 
@@ -549,7 +576,7 @@ function apiHelp(){
     <div class="actions"><button class="primary" data-act="back">关闭</button></div>`);
 }
 
-$('leverageSteps').innerHTML=[2,5,10,20,50,100].map(n=>`<button data-lev="${n}">${n}×</button>`).join('');
+$('leverageSteps').innerHTML=[2,5,10,20,50,100,200,500,1000].map(n=>`<button data-lev="${n}">${n}×</button>`).join('');
 $('portions').innerHTML=[10,25,50,75,100].map(n=>`<button data-portion="${n}">${n===100?'全部':n+'%'}</button>`).join('');
 function handle(event){
   const button=event.target.closest('button,[data-symbol]');if(!button||button.disabled)return;
@@ -610,11 +637,25 @@ function handle(event){
   if(data.contract){contract=data.contract==='1';side=1}
   if(data.side)side=+data.side;
   if(data.lev)$('leverage').value=data.lev;
-  if(data.step)$('quantity').value=String(Math.max(1,Math.min(1000000,integer($('quantity').value)+Number(data.step))));
+  if(data.step||data.size){
+    const id=data.input||'quantity',field=$(id);
+    const target=data.size?+data.size:integer(field.value)+Number(data.step)*quantityStep;
+    field.value=String(Math.max(1,Math.min(1000000,target)));
+    field.dispatchEvent(new Event('input',{bubbles:true}));return;
+  }
   if(data.portion)$('quantity').value=String(Math.floor(buildOrder().max*Number(data.portion)/100));
   estimate();
 }
 document.addEventListener('click',handle);
+document.addEventListener('change',event=>{
+  const e=event.target;
+  if(!e.matches('[data-qty-step]')||!steps.includes(+e.value))return;
+  quantityStep=+e.value;setPref('qtyStep',String(quantityStep));
+  document.querySelectorAll('[data-qty-step]').forEach(el=>el.value=String(quantityStep));
+});
+document.addEventListener('input',event=>{
+  if(event.target.id==='adjust'&&$('adjustStep')){markSize('adjust');$('adjustError').textContent=''}
+});
 document.addEventListener('keydown',e=>{
   if($('modal').open||!book||/INPUT|SELECT/.test(e.target.tagName))return;
   if(e.key==='/'){e.preventDefault();if(compact())screen('list');$('search').focus()}

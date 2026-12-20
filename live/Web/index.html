@@ -90,11 +90,13 @@
     <div class="switch" id="side"><button data-side="1" id="buySide" class="on">买入</button><button data-side="-1" id="sellSide">卖出</button></div>
     <div class="inputRow"><label for="method">委托方式</label><select id="method"><option value="market">市价</option><option value="limit">限价</option><option value="up">条件 · 涨至 ≥</option><option value="down">条件 · 跌至 ≤</option></select></div>
     <div id="leverageBox" hidden>
-      <div class="inputRow"><label for="leverage">合约杠杆</label><input id="leverage" type="range" min="2" max="100" value="5" step="1"><strong id="multiplier">5×</strong></div>
+      <div class="inputRow"><label for="leverage">合约杠杆</label><input id="leverage" type="range" min="2" max="5" value="5" step="1"><strong id="multiplier">5×</strong></div>
       <div class="presets" id="leverageSteps"></div>
+      <small id="leverageNote" class="muted"></small>
     </div>
     <div class="number"><label id="priceLabel" for="price">市价</label><input id="price" inputmode="decimal" readonly><span id="priceUnit">Cr</span></div>
     <div class="number"><label for="quantity">数量</label><button data-step="-1" aria-label="减少数量">−</button><input id="quantity" inputmode="numeric" value="10"><span id="unit">股</span><button data-step="1" aria-label="增加数量">+</button></div>
+    <div id="quantityTools" class="presets sizes"></div>
     <div class="presets" id="portions"></div>
     <div id="autoBox" hidden>
       <label class="check"><input id="auto" type="checkbox">开仓后自动追保</label>
