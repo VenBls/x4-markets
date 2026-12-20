@@ -578,6 +578,7 @@
             <set_value name="$S.$proposed" exact="if $ChangeOwner then $OwnerKey else $Host"/>
             <set_value name="$S.$stable" exact="0"/>
             <set_value name="$FlagShock" exact="if $ChangeOwner or $Area.iscontested or ($Area.owner and $R.$f.ishostileto.{$Area.owner}) then -165 else -45"/>
+            <set_value name="$Bulletin" exact="'relocate'"/>
             <set_value name="$Category" exact="3"/>
             <set_value name="$StoryID" exact="$I"/>
             <set_value name="$Story" exact="'%s 总部变更 · 属地 %s，站主 %s。复核上市地。'.[$S.$name,$S.$hostName,$S.$ownerName]"/>
@@ -598,6 +599,7 @@
                 <!-- Carry the old reference and bands across the transfer. Only the
                 next normal local session may reset the limit, never the code change. -->
                 <set_value name="$S.$session" exact="$Destination.$session"/>
+                <set_value name="$Bulletin" exact="'transfer'"/>
                 <set_value name="$Category" exact="1"/>
                 <set_value name="$StoryID" exact="$I"/>
                 <set_value name="$S.$transfer" exact="'%s 转板 %s · %s，持仓与委托保留。'.[$BeforeCode,$S.$code,$Destination.$info.$venue]"/>
@@ -717,6 +719,7 @@
               <set_value name="$Record.$claimed" exact="true"/>
               <set_value name="$SeenAt" exact="$Record.$stamp"/>
               <set_value name="$SourceText" exact="Exchange.$Codes.{$Record.$enemy} + ' 单方战报'"/>
+              <set_value name="$Bulletin" exact="'claim'"/>
               <set_value name="$Story" exact="'对 %s 目标取得战果。该方未披露自身损失，等待独立核验。'.[$R.$info.$code]"/>
               <set_value name="$StoryID" exact="$R.$indexid"/>
               <set_value name="$Category" exact="2"/>
@@ -743,6 +746,7 @@
         <do_if value="($R.$lostNow or $R.$haulNow) and ($Lost15 ge 500000000.0 or $Capital15 gt 0 or $Freight15 ge 4)">
           <set_value name="$SeenAt" exact="[0,Exchange.$Minute - Exchange.$NewsLag].max"/>
           <set_value name="$SourceText" exact="'战损核验'"/>
+          <set_value name="$Bulletin" exact="if $Capital15 gt 0 and $Freight15 gt 0 then 'mixed_losses' else if $Capital15 gt 0 then 'capital_losses' else 'freight_losses'"/>
           <set_value name="$Story" exact="'%s 近 15 分钟已核实主力舰战损 %s 艘、运输及采矿船 %s 艘。损失估值约 %s 万 Cr。'.[$R.$info.$code,$Capital15,$Freight15,($Lost15 / 1000000.0)i]"/>
           <set_value name="$StoryID" exact="$R.$indexid"/>
           <set_value name="$Category" exact="3"/>
@@ -895,7 +899,12 @@
           <set_value name="$Subject" exact="Exchange.$Book.{$StoryID}"/>
           <set_value name="$StoryMarket" exact="if @$Subject.$venue gt 0 then $Subject.$venue else $Subject.$country"/>
         </do_if>
-        <append_to_list name="Exchange.$History" exact="table[$minute=Exchange.$Minute,$asof=$SeenAt,$source=$SourceText,$key=$KeyText,$category=$Category,$text=$Story,$id=$StoryID,$market=$StoryMarket]"/>
+        <!-- Only the observation is saved. A direction belongs to a viewer's instrument, never to the entire headline. -->
+        <append_to_list name="Exchange.$History" exact="table[$minute=Exchange.$Minute,$asof=$SeenAt,$source=$SourceText,$key=$KeyText,$category=$Category,$text=$Story,$id=$StoryID,$market=$StoryMarket,$event=(if $Bulletin? then $Bulletin else 'notice')]"/>
+        <do_if value="@$Bulletin == 'tight' and $StoryID gt 0 and (@$Subject.$stalled or @$Subject.$stress ge 2)">
+          <set_value name="Exchange.$History.{Exchange.$History.count}.$impaired" exact="true"/>
+        </do_if>
+        <set_value name="$Bulletin" exact="'notice'"/>
         <do_if value="Exchange.$History.count gt 90"><remove_value name="Exchange.$History.{1}"/></do_if>
         <do_if value="$Category == 3"><set_value name="Exchange.$Report" exact="$Story"/></do_if>
       </actions>
@@ -912,6 +921,8 @@
           <set_value name="$KeyText" exact="'%s-%s-%s'.[$R.$info.$code,$Topic,$SeenAt]"/>
           <include_actions ref="Dispatch"/>
         </do_if>
+        <!-- Also clear events discarded by the topic cooldown. -->
+        <set_value name="$Bulletin" exact="'notice'"/>
       </actions>
     </library>
     <library name="ReportHQ" purpose="include_actions">
@@ -937,6 +948,7 @@
                 <set_value name="$StoryID" exact="$I"/>
                 <set_value name="$Category" exact="2"/>
                 <set_value name="$SourceText" exact="'雷达直报'"/>
+                <set_value name="$Bulletin" exact="'damage'"/>
                 <set_value name="$Story" exact="'%s 总部受到攻击或受损，结构 %s/100。预计 %s 分钟后公开复核。'.[$S.$code,$Hull,$SeenAt + Exchange.$NewsLag - Exchange.$Minute]"/>
                 <include_actions ref="Dispatch"/>
                 <set_value name="$S.$flash" exact="true"/>
@@ -952,6 +964,7 @@
                 <set_value name="$StoryID" exact="$I"/>
                 <set_value name="$Category" exact="5"/>
                 <set_value name="$SourceText" exact="'核验台'"/>
+                <set_value name="$Bulletin" exact="'relief'"/>
                 <set_value name="$Story" exact="$S.$code + ' 总部风险已回到此前等级。'"/>
                 <include_actions ref="Dispatch"/>
               </do_if>
@@ -983,6 +996,7 @@
             <do_if value="($Observed gt 0 and $Wire.$known == 0) or ($Observed ge 4 and $Wire.$known lt 4) or ($Observed == 0 and ($Wire.$live or $Wire.$known gt 0))">
               <set_value name="$SourceText" exact="'星区通讯'"/>
               <set_value name="$Category" exact="if $Observed gt 0 then 3 else 5"/>
+              <set_value name="$Bulletin" exact="if $Observed gt 0 then 'invasion' else 'clear'"/>
               <set_value name="$Story" exact="'%s 工业区%s · 复核时仍有 %s 艘敌方主力舰。'.[$R.$info.$code,(if @$Hotspot.isknown then $Hotspot.name else ''),$Observed]"/>
               <set_value name="$Rank" exact="if $Observed ge 4 then 2 else 1"/>
               <set_value name="$Topic" exact="if $Observed gt 0 then 'invasion' else 'clear'"/>
@@ -995,6 +1009,7 @@
             <set_value name="$Wire.$live" exact="true"/>
             <set_value name="$SourceText" exact="'雷达直报'"/>
             <set_value name="$Category" exact="2"/>
+            <set_value name="$Bulletin" exact="'invasion'"/>
             <set_value name="$Story" exact="'%s 的玩家雷达发现 %s 艘敌方主力舰，公开战报尚未到达。'.[$Hotspot.name,$Sight]"/>
             <set_value name="$Rank" exact="if $Sight ge 4 then 2 else 1"/>
             <set_value name="$Topic" exact="'sensor'"/>
@@ -1022,6 +1037,7 @@
             <set_value name="$S.$lowRank" exact="$Rank"/>
             <set_value name="$SourceText" exact="'产业监测'"/>
             <set_value name="$Category" exact="1"/>
+            <set_value name="$Bulletin" exact="if $Modules gt 0 and $Running == 0 then 'outage' else 'tight'"/>
             <set_value name="$Story" exact="'%s %s 连续 %s 次低于目标库存的 15/100，最新为 %s/100。开工 %s/%s，缺料 %s。'.[$S.$code,$S.$meta.$name,Exchange.$Minute - $SeenAt + 1,($S.$ratio * 100)i,$Running,$Modules,$Blocked]"/>
             <include_actions ref="Headline"/>
           </do_if>
@@ -1038,6 +1054,7 @@
           <set_value name="$SourceText" exact="'船厂采购'"/>
           <set_value name="$Topic" exact="'orders'"/>
           <set_value name="$Rank" exact="if $R.$queued ge 25 then 2 else 1"/>
+          <set_value name="$Bulletin" exact="'orders'"/>
           <set_value name="$Story" exact="'%s 船厂排队 %s 艘，在建 %s 艘。%s'.[$R.$info.$code,$R.$queued,$R.$building,(if $R.$parts gt 0 then '造船原料目标缺口约 %s/100。'.[($R.$shortage * 100)i] else '暂无可比物资目标。')]"/>
           <include_actions ref="Headline"/>
         </do_if>
@@ -1062,6 +1079,7 @@
           <set_value name="$KeyText" exact="'ops-' + $R.$info.$code"/>
           <set_value name="$Operating" exact="($R.$working)f / $R.$capacity"/>
           <set_value name="$Diff" exact="if $R.$lastReport? then '，较上期变化 %s 基点'.[(10000.0 * ($Operating - $R.$lastReport))i] else ''"/>
+          <set_value name="$Bulletin" exact="if not $R.$lastReport? then 'notice' else if $Operating gt $R.$lastReport + 0.0001 then 'activity_up' else if $Operating lt $R.$lastReport - 0.0001 then 'activity_down' else 'notice'"/>
           <set_value name="$Story" exact="'%s 在岗 %s 人，模块开工 %s/%s%s。交付同类船 %s 艘。'.[$R.$info.$code,$R.$staff,$R.$working,$R.$capacity,$Diff,$R.$deliveries]"/>
           <include_actions ref="Dispatch"/>
           <set_value name="$R.$lastReport" exact="$Operating"/>
@@ -1297,6 +1315,7 @@
                 <set_value name="$KeyText" exact="'INT-DIP-%s-%s-%s'.[$DomesticID,$RivalID,Exchange.$Minute]"/>
                 <set_value name="$SeenAt" exact="Exchange.$Minute"/>
                 <set_value name="$Category" exact="1"/>
+                <set_value name="$Bulletin" exact="if $Enemy then 'conflict' else 'truce'"/>
                 <set_value name="$Story" exact="if $Enemy then '%s 对 %s 转为敌对，市场此前警戒值 %s/100。尚无胜负结论。'.[$Nation.$info.$code,$Opponent.$info.$code,($OldForecast.$alert * 100)i] else '%s 对 %s 解除敌对，复航与产能恢复仍待观察。'.[$Nation.$info.$code,$Opponent.$info.$code]"/>
                 <include_actions ref="Dispatch"/>
                 <set_value name="Exchange.$History.{Exchange.$History.count}.$other" exact="if $Nation.$indexid gt 0 then $RivalID else $DomesticID"/>
@@ -1498,6 +1517,7 @@
               <do_if value="Exchange.$Minute gt 0">
                 <set_value name="$Category" exact="1"/>
                 <set_value name="$StoryID" exact="$BI"/>
+                <set_value name="$Bulletin" exact="'listing'"/>
                 <set_value name="$Story" exact="$ListName + ' 新增挂牌，样本达到三站'"/>
                 <include_actions ref="Publish"/>
               </do_if>
@@ -1588,6 +1608,7 @@
         </do_elseif>
         <do_if value="$State != $S.$stress and $S.$stress ge 0">
           <set_value name="$Category" exact="if $State gt $S.$stress then 3 else 1"/>
+          <set_value name="$Bulletin" exact="if $State gt $S.$stress then 'damage' else 'relief'"/>
           <set_value name="$Story" exact="$S.$name + (if $State == 3 then ' 总部停运或易主，等待重选' else if $State == 2 then ' 总部重创，结构低于四成' else if $State == 1 then ' 总部受损或三分钟内遇袭' else ' 总部风险回落')"/>
           <do_if value="$S.$network?">
             <set_value name="$Story" exact="$S.$name + (if $State == 3 then ' 缺少可运营样本' else if $State == 2 then ' 船厂平均结构不足四成' else if $State == 1 then ' 船厂平均结构不足七成半' else ' 运营风险回落')"/>
@@ -1614,6 +1635,7 @@
             <set_value name="$S.$tape" exact="[]"/>
             <do_if value="@$S.$periods != null"><remove_value name="$S.$periods"/></do_if>
             <set_value name="$Category" exact="1"/>
+            <set_value name="$Bulletin" exact="'resume'"/>
             <set_value name="$Story" exact="$S.$name + ' 连续三次符合要求，恢复挂牌'"/>
             <include_actions ref="Publish"/>
           </do_if>
@@ -1623,6 +1645,7 @@
           <do_if value="$S.$since lt 0">
             <set_value name="$S.$since" exact="Exchange.$Minute"/>
             <set_value name="$Category" exact="3"/>
+            <set_value name="$Bulletin" exact="'suspend'"/>
             <set_value name="$Story" exact="$S.$name + (if $S.$network? then ' 运营样本不足，暂停交易' else ' 工厂有效报价不足，暂停交易')"/>
             <include_actions ref="Publish"/>
           </do_if>
@@ -1633,8 +1656,10 @@
         </do_if>
         <do_if value="$S.$rumour gt 0 and Exchange.$Minute ge $S.$rumour">
           <set_value name="$Category" exact="5"/>
-          <set_value name="$Story" exact="$S.$name + (if $S.$ok and $N == $S.$rumourN and $Stock lt $S.$rumourStock and $Ask ge $S.$rumourPrice then ' 库存继续下降，紧俏迹象延续' else ' 缺货传闻未获证实')"/>
+          <set_value name="$Bulletin" exact="if $S.$ok and $N == $S.$rumourN and $Stock lt $S.$rumourStock and $Ask ge $S.$rumourPrice then 'tight' else 'unconfirmed'"/>
+          <set_value name="$Story" exact="$S.$name + (if $Bulletin == 'tight' then ' 库存继续下降，紧俏迹象延续' else ' 缺货传闻未获证实')"/>
           <include_actions ref="Publish"/>
+          <set_value name="Exchange.$History.{Exchange.$History.count}.$reviewOf" exact="$S.$rumour - 5"/>
           <set_value name="$S.$rumour" exact="0"/>
         </do_if>
         <do_if value="$S.$ok and not $S.$retired and ($I != 10 or Exchange.$IPO) and $S.$rumour == 0 and $S.$nextRumour le Exchange.$Minute and $Comparable and $S.$stock gt 0 and $Stock lt $S.$stock * 0.97 and $Ask ge $S.$ask">
@@ -1644,6 +1669,7 @@
           <set_value name="$S.$rumourStock" exact="$Stock"/>
           <set_value name="$S.$rumourPrice" exact="$Ask"/>
           <set_value name="$Category" exact="2"/>
+          <set_value name="$Bulletin" exact="'tight'"/>
           <set_value name="$Story" exact="$S.$name + ' 货商称货源吃紧，五分钟后核验'"/>
           <include_actions ref="Publish"/>
         </do_if>
@@ -1709,6 +1735,7 @@
             <set_value name="$Topic" exact="$S.$network"/>
             <set_value name="$Rank" exact="if abs($S.$raw) ge 150.0 then 2 else 1"/>
             <set_value name="$Category" exact="if $S.$raw le -100.0 then 3 else 1"/>
+            <set_value name="$Bulletin" exact="if $S.$raw gt 0.0 then 'network_up' else if $S.$raw lt 0.0 then 'network_down' else 'notice'"/>
             <set_value name="$Story" exact="$S.$code + ' ' + $S.$why + '。' + $S.$details"/>
             <include_actions ref="Headline"/>
           </do_if>
@@ -1822,6 +1849,7 @@
         <do_if value="$Power != Exchange.$Xlast">
           <set_value name="$Category" exact="1"/>
           <set_value name="$StoryID" exact="Exchange.$Regions.{Exchange.$MachineBoard}.$indexid"/>
+          <set_value name="$Bulletin" exact="if $Power gt Exchange.$Xlast then 'expansion' else 'retreat'"/>
           <set_value name="$Story" exact="Exchange.$Xnews"/>
           <include_actions ref="Publish"/>
         </do_if>
@@ -1906,6 +1934,7 @@
             <set_value name="$R.$halt" exact="-1"/>
             <set_value name="$StoryID" exact="$R.$indexid"/>
             <set_value name="$Category" exact="1"/>
+            <set_value name="$Bulletin" exact="'reopen'"/>
             <set_value name="$Story" exact="Exchange.$Codes.{$RI} + '　熔断结束，按交易时段恢复。'"/>
             <include_actions ref="Publish"/>
           </do_if>
@@ -2217,6 +2246,7 @@
              that would otherwise benefit. Never add a return for identity alone. -->
         <set_value name="$Weights" exact="$R.$lens"/>
         <set_value name="$Response" exact="$Beta * (if $Beta gt 0.0 then $Weights.$arms else $Weights.$routes) - 160.0 * ($Weights.$alarm - 1.0)"/>
+        <set_value name="$S.$warTilt" exact="($Response)i"/>
         <set_value name="$WarMove" exact="$R.$panic * $Response"/>
         <do_if value="$WarMove gt 0.0"><set_value name="$WarMove" exact="$WarMove * $Making"/></do_if>
         <set_value name="$Shipping" exact="[[1200.0 * ($R.$haulNow)f / [$R.$tradeCount,10].max,100.0].min,0.0].max"/>
@@ -2454,6 +2484,7 @@
               <do_if value="$Band != 0 and $Band != $S.$band">
                 <set_value name="$StoryID" exact="$I"/>
                 <set_value name="$Category" exact="3"/>
+                <set_value name="$Bulletin" exact="if $Band gt 0 then 'limit_up' else 'limit_down'"/>
                 <set_value name="$Story" exact="$S.$name + (if $Band gt 0 then ' 触及涨停，暂停追多。' else ' 触及跌停，暂停追空。')"/>
                 <include_actions ref="Publish"/>
               </do_if>
@@ -2507,6 +2538,7 @@
                   <set_value name="$R.$halt" exact="[Exchange.$Minute + 5,$R.$session + 45].min"/>
                   <set_value name="$StoryID" exact="$R.$indexid"/>
                   <set_value name="$Category" exact="3"/>
+                  <set_value name="$Bulletin" exact="'breaker'"/>
                   <set_value name="$Story" exact="Exchange.$Codes.{$RI} + '　股指较前收下跌 7% 以上，本所股票与股指熔断，至多 5 游戏分钟。'"/>
                   <include_actions ref="Publish"/>
                 </do_if>
@@ -3701,6 +3733,7 @@
             <set_value name="$SourceText" exact="'模拟政策'"/>
             <set_value name="$KeyText" exact="'INT-EXIT-%s-%s'.[$Country,$SeenAt]"/>
             <set_value name="$Category" exact="1"/>
+            <set_value name="$Bulletin" exact="'drain'"/>
             <set_value name="$Story" exact="'%s 临时流动性额度到期，平准基金开始回收资金。'.[$Country]"/>
             <include_actions ref="Dispatch"/>
           </do_if>
@@ -3716,14 +3749,17 @@
             <set_value name="$Polity.$issueUntil" exact="Exchange.$Minute + 30"/>
             <set_value name="$Polity.$nextIssue" exact="Exchange.$Minute + 90"/>
             <set_value name="$Polity.$dilution" exact="10.0 + 15.0 * $Polity.$heat"/>
+            <set_value name="$Bulletin" exact="'easing'"/>
             <set_value name="$Story" exact="'%s 模拟央行临时增发，平准额度增加常规预算的 5/100，30 分钟后收回。币值面临稀释。'.[$Country]"/>
           </do_if>
           <do_else>
             <set_value name="$Polity.$nextIssue" exact="Exchange.$Minute + 30"/>
+            <set_value name="$Bulletin" exact="'unconfirmed'"/>
             <set_value name="$Story" exact="'%s 增发传闻未获证实，复核时已不满足预算或压力条件。'.[$Country]"/>
           </do_else>
           <set_value name="$Polity.$proposal" exact="-1"/>
           <include_actions ref="Dispatch"/>
+          <set_value name="Exchange.$History.{Exchange.$History.count}.$reviewOf" exact="$SeenAt"/>
         </do_elseif>
         <do_elseif value="$Need and Exchange.$Minute ge $Polity.$nextIssue">
           <set_value name="$Polity.$proposal" exact="$SeenAt"/>
@@ -3731,6 +3767,7 @@
           <set_value name="$KeyText" exact="'INT-EASE-%s-%s'.[$Country,$SeenAt]"/>
           <set_value name="$Category" exact="2"/>
           <set_value name="$Flavor" min="1" max="2"/>
+          <set_value name="$Bulletin" exact="'easing'"/>
           <set_value name="$Story" exact="if $Flavor == 1 then '%s 交易员猜测央行将增发。财政席位尚未确认，等待下次复核。'.[$Country] else '%s 盘房传出放水风声。有人押注救市，也有人担心稀释。尚无决议。'.[$Country]"/>
           <include_actions ref="Dispatch"/>
         </do_elseif>
@@ -3740,6 +3777,7 @@
           <set_value name="$SourceText" exact="'产业观察'"/>
           <set_value name="$KeyText" exact="'ECO-CORE-%s-%s'.[$Country,Exchange.$Minute]"/>
           <set_value name="$Category" exact="1"/>
+          <set_value name="$Bulletin" exact="'leadership'"/>
           <set_value name="$Story" exact="'%s 优势产业由%s转向%s。领先样本 %s，按开工、结构与行业权重估算。'.[$Country,Exchange.$Profiles.{$Polity.$oldCore}.$name,Exchange.$Profiles.{$Polity.$leading}.$name,Exchange.$Book.{$StoryID}.$code]"/>
           <set_value name="$SeenAt" exact="Exchange.$Minute"/>
           <include_actions ref="Dispatch"/>
@@ -3992,6 +4030,7 @@
           <set_value name="$KeyText" exact="'TAPE-%s-%s'.[$TopHome,$SeenAt]"/>
           <set_value name="$Category" exact="1"/>
           <set_value name="$Column" exact="['仓位不菲特','车间股东会','一路长虹货运','矿里有股','护航值班室'].{$TopDesk.$role - 3}"/>
+          <set_value name="$Bulletin" exact="if $TopDesk.$move gt 0 then 'accumulation' else 'reduction'"/>
           <set_value name="$Story" exact="'%s「%s」对 %s %s %s 份，现持 %s 份。'.[Exchange.$Codes.{$TopHome},$Column,Exchange.$Book.{$StoryID}.$code,(if $TopDesk.$move gt 0 then '增持' else '减持'),abs($TopDesk.$move),$TopDesk.$qty]"/>
           <include_actions ref="Dispatch"/>
           <set_value name="Exchange.$History.{Exchange.$History.count}.$seat" exact="10 * $TopHome + $TopDesk.$role"/>
@@ -4115,6 +4154,7 @@
             <set_value name="$Rank" exact="$Case.$severity"/>
             <set_value name="$Topic" exact="'LANE'"/>
             <set_value name="$EvidenceText" exact="if $Rank == 4 then '遇袭后易主，疑似被劫' else if $Rank == 3 then '船员弃船，原因待查' else if $Rank == 2 then '放出求救无人机' else '遭到攻击'"/>
+            <set_value name="$Bulletin" exact="'lane'"/>
             <set_value name="$Story" exact="'%s 运输与采矿船遇险 %s 艘，其中矿船 %s 艘。重点个案 %s %s %s。'.[$Tag,$Case.$n,$Case.$miners,$Case.$area,$Case.$ship,$EvidenceText]"/>
             <include_actions ref="Headline"/>
             <remove_value name="$R.$incident"/>
@@ -4149,6 +4189,7 @@
               <set_value name="$Topic" exact="'BUILD'"/>
               <set_value name="$Rank" exact="if $Peak.$work ge 80.0 then 3 else if $Peak.$work ge 24.0 then 2 else 1"/>
               <set_value name="$SourceText" exact="'船坞交付'"/>
+              <set_value name="$Bulletin" exact="'deliveries'"/>
               <set_value name="$Story" exact="'%s 船厂 %s 在 %s 分钟内实际交付 S %s、M %s、L %s、XL %s 艘。'.[$Tag,$Peak.$name,Exchange.$Minute - $SeenAt,$Peak.$s,$Peak.$m,$Peak.$l,$Peak.$xl]"/>
               <include_actions ref="Headline"/>
             </do_if>
@@ -4245,6 +4286,7 @@
             <set_value name="$Leg.$active" exact="false"/>
             <set_value name="$Leg.$valid" exact="false"/>
             <set_value name="$Category" exact="3"/>
+            <set_value name="$Bulletin" exact="'delist'"/>
             <set_value name="$Story" exact="$Leg.$name + ' 连续一小时缺样，退市并按末次有效价清算'"/>
             <include_actions ref="Publish"/>
           </do_if>
@@ -4536,6 +4578,7 @@
             <set_value name="$Mark.$band" exact="@$Leg.$band"/>
             <set_value name="$Mark.$inputKeys" exact="@$Leg.$inputKeys"/>
             <set_value name="$Mark.$network" exact="@$Leg.$network"/>
+            <set_value name="$Mark.$warTilt" exact="@$Leg.$warTilt"/>
             <set_value name="$Mark.$bottom" exact="@$Leg.$bottom"/>
             <set_value name="$Mark.$ceiling" exact="@$Leg.$ceiling"/>
             <set_value name="$Mark.$analogy" exact="if $Leg.$network? then $Leg.$meta.$analogy else Exchange.$Glossary.{Exchange.$ProductIDs.indexof.{$Leg.$ware.id}}.$analogy"/>
@@ -4712,7 +4755,7 @@
         <include_actions ref="Targets"/>
         <include_actions ref="ProcessTick"/>
         <set_value name="Exchange.$Quotes113" exact="true"/>
-        <debug_text filter="general" chance="100" context="false" text="'X4M|READY|game=%s|assets=%s|version=118'.[player.age,Exchange.$Book.count]"/>
+        <debug_text filter="general" chance="100" context="false" text="'X4M|READY|game=%s|assets=%s|version=119'.[player.age,Exchange.$Book.count]"/>
       </actions>
       <cues>
         <cue name="Observers" namespace="this" checktime="1s" checkinterval="5s">

@@ -57,6 +57,7 @@ $publicZip = Join-Path $root 'dist/x4m_exchange-research.zip'
 [void][IO.Directory]::CreateDirectory($stage)
 foreach ($language in $copy.Keys) {
     $entry = $copy[$language]
+    if ($utf8.GetByteCount($entry[0]) -gt 128 -or [string]::IsNullOrWhiteSpace($entry[0])) { throw "$language 标题为空或超过 128 字节" }
     $n = $utf8.GetByteCount($entry[1])
     if ($n -ge 8000) { throw "$language 介绍过长，共 $n 字节" }
     [IO.File]::WriteAllText((Join-Path $stage "title-$language.txt"), $entry[0], $utf8)
@@ -75,6 +76,9 @@ if ($xml.content.id -cne 'x4m_exchange' -or $ui.Contains('live.lua') -or !$ui.Co
     throw '只能从游戏内公开版准备首发'
 }
 if (($xml.content.text.language -join ',') -ne '44,86') { throw '缺少英文或简中扩展说明' }
+if ($xml.content.text[0].name -cne $copy.english[0] -or $xml.content.text[1].name -cne $copy.schinese[0]) {
+    throw '请保持游戏内的中英文名称和工坊各语言的标题一致'
+}
 function Invoke-CatalogCheck {
     param([string]$InputPath,[string]$OutputPath)
     & $catTool -in $InputPath -out $OutputPath -exclude '^content\.xml$' | Out-Null
@@ -109,12 +113,13 @@ foreach ($part in $files) {
     if ((Get-FileHash -LiteralPath $from).Hash -ne (Get-FileHash -LiteralPath $to).Hash) { throw "暂存文件不完整 $part" }
 }
 
-# Use the unmodified in-game screenshot. Keep prior-version shots out of the game package.
+# One language-independent cover. Keep actual in-game screenshots in the gallery.
 $gallery = Join-Path $stage 'gallery'
 [void][IO.Directory]::CreateDirectory($gallery)
-$cover = Join-Path $root 'docs/gallery/entry.jpg'
+$cover = Join-Path $root 'docs/gallery/cover-gate.jpg'
+if ((Get-Item -LiteralPath $cover).Length -ge 1MB) { throw '请为工坊准备小于 1 MiB 的封面' }
 Copy-Item -LiteralPath $cover -Destination (Join-Path $stage 'preview.jpg')
-Copy-Item -LiteralPath $cover -Destination (Join-Path $gallery '01-entry.jpg')
+Copy-Item -LiteralPath (Join-Path $root 'docs/gallery/entry.jpg') -Destination (Join-Path $gallery '01-entry.jpg')
 Copy-Item -LiteralPath (Join-Path $root 'docs/gallery/trading-117.jpg') -Destination (Join-Path $gallery '02-trading-117.jpg')
 $notes = @'
 01 · 入口 / Open X4 Markets
@@ -122,9 +127,9 @@ $notes = @'
 Use the bar chart beside Map or the blue button in Docked Interaction.
 
 02 · 交易台 1.17 / Trade desk 1.17
-左侧选股票，中间看走势图，右侧下单。1.18 公开版的网页按钮换为资金排行和势力档案。
+左侧选股票，中间看走势图，右侧下单。自 1.18 起，公开版将网页按钮换成了资金排行和势力档案。
 Find an instrument on the left, inspect the chart in the centre and place orders on the right.
-In the public 1.18 build, Rankings and Factions replace the web button shown here.
+Since 1.18, Rankings and Factions have replaced the web button in the public build.
 '@
 [IO.File]::WriteAllText((Join-Path $gallery 'captions.txt'), $notes, $utf8)
 $resolvedStage = (Resolve-Path -LiteralPath $stage).ProviderPath

@@ -492,6 +492,7 @@ test('the same hit reaches the public at +3, only live sensors see the early not
   assert.ok(a.$price<ref);assert.equal(q.$price,a.$price);
   assert.equal(a.$stress,2);assert.match(a.$hqline,/25\/100/);
   const late=far.x.$History.find(z=>z.$source==='上市核验');
+  assert.equal(late.$event,'damage');
   assert.equal(late.$minute,4);assert.equal(late.$asof,1);assert.equal(late.$key,early[0].$key);
   near.step(5);assert.equal(near.x.$History.filter(z=>z.$key===late.$key).length,2);
 });
@@ -1083,6 +1084,21 @@ test('verified and unverified news resolve without duplicate impulses',()=>{
   assert.equal(w.x.$History.filter(n=>n.$category===2).length,1);
   const px=h.$price;w.step(5);
   assert.equal(w.x.$History.filter(n=>n.$category===5).length,1);assert.ok(h.$price<px&&h.$price>=10000);assert.equal(h.$valuation.$pulse,0);
+  const [tip,review]=w.x.$History.filter(n=>n.$id===h.$id&&[2,5].includes(n.$category));
+  assert.equal(tip.$event,'tight');assert.equal(review.$event,'unconfirmed');
+  assert.equal(review.$reviewOf,tip.$minute);
+});
+test('same issuer shortage and later confirmation carry independent display facts',()=>{
+  const w=benchmark(),h=w.book()[0];
+  h.$sites[0].cargo.hullparts.count=300;w.step();
+  h.$sites[0].cargo.hullparts.count=180;w.step(5);
+  const [tip,check]=w.x.$History.filter(n=>n.$id===h.$id&&[2,5].includes(n.$category));
+  assert.equal(tip.$event,'tight');assert.equal(check.$event,'tight');
+  assert.equal(check.$reviewOf,tip.$minute);assert.match(check.$text,/库存继续下降/);
+  w.cmd('open');
+  assert.ok(w.packet().$news.some(n=>n.$reviewOf===tip.$minute&&n.$event==='tight'));
+  assert.equal(w.packet().$items[0].$warTilt,h.$warTilt);
+  assert.equal(typeof h.$warTilt,'number');
 });
 test('three independent exchange hours, foreign exchange while closed',()=>{
   const w=benchmark();w.step(5);

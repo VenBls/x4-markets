@@ -51,6 +51,8 @@ try{
   assert.equal((await finished)[0],0);
   assert.equal(result.length,4);
   assert.equal(result[0].serverInfo.name,'x4-markets');
+  assert.equal(result[0].serverInfo.version.split('.').slice(0,2).join('.'),status.status.version);
+  assert.ok(String(line[0]).includes(status.status.version));
   assert.equal(result[1].tools.length,7);
   assert.ok(result[1].tools.every(t=>t.annotations.readOnlyHint));
   assert.equal(JSON.parse(result[2].content[0].text).status.state,'offline');

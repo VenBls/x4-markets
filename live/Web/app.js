@@ -25,6 +25,21 @@ let newsScope='related';
 const relevance=(n,id=symbol)=>n.links?.['s'+id]??(n.links==null&&!n.personal&&n.category!==4&&n.id===id?'直接':'');
 const relatedNews=()=>book.news.filter(n=>relevance(n)).reverse();
 const sources=['全部','已核实','传闻','风险','账户','复核'];
+const newsStates=new Map(Object.entries({
+  verified:['已核实','accent'],confirmed:['已证实','accent'],rumour:['传闻','gold'],claim:['单方','review'],
+  early:['待核','gold'],warning:['预警','warning'],unresolved:['未证实','review'],review:['复核','review'],
+  account:['账户','muted'],notice:['公告','muted'],position:['披露','muted'],cleared:['已缓解','accent']
+}));
+function newsStatus(n){
+  const [label,tone]=newsStates.get(n.status)||[sources[n.category]||'公告','muted'];
+  return `<strong class="status ${tone}">${esc(label)}</strong>`;
+}
+function newsImpact(n){
+  const effect=n.effects?.['s'+symbol];
+  if(!effect||![-1,0,1].includes(effect.side))return '';
+  const label=effect.side>0?'利好':effect.side<0?'利空':'中性';
+  return `<strong class="impact ${pos(effect.side)||'neutral'}">${label} · ${esc(effect.why)}</strong>`;
+}
 function matchesChannel(n,k){
   if(!k)return true;
   if(k===2)return n.category===2&&!n.rumour;
@@ -293,7 +308,7 @@ function renderQuote(){
   const related=relatedNews(),lead=related[0],preview=$('leadNews');
   preview.hidden=!lead;
   preview.title=lead?.text||'';
-  preview.innerHTML=lead?`<b>相关消息 · ${related.length}</b><span>${stamp(lead.minute)}　${esc(relevance(lead))} · ${esc(lead.text)}</span>›`:'';
+  preview.innerHTML=lead?`<b>相关消息 · ${related.length}</b><span>${newsStatus(lead)} ${newsImpact(lead)}　${stamp(lead.minute)}　${esc(relevance(lead))} · ${esc(lead.text)}</span>›`:'';
 }
 function render(){
   if(!book)return;
@@ -334,8 +349,8 @@ function renderLedger(){
       `<button class="${newsScope===key?'scope':''}" data-scope="${key}">${esc(label)}</button>`).join('')+
       channels.map(({name,hint},i)=>scoped&&i===4?'':`<button class="${i===channel?'on':''}" data-channel="${i}" title="${esc(hint||'')}">${esc(name)}</button>`).join('')+'</div>';
     if(channels[channel]?.hint)html+='<p class="newsHint muted">'+esc(channels[channel].hint)+'</p>';
-    html+=data.map(n=>`<div class="story"><time>${stamp(n.minute)}</time><span class="source ${['','accent','gold','danger','muted','accent'][n.category]||'muted'}">${esc(n.source||sources[n.category]||'交易所')}</span>
-      <p>${scoped?'<span class="relation">'+esc(relevance(n))+'</span>':''}${esc(n.text)}${n.asof<n.minute?'<small>发生于 '+stamp(n.asof)+' · 延迟 '+(n.minute-n.asof)+' 游戏分钟</small>':''}</p>${items.has(n.id)?`<button class="newsLink" data-symbol="${n.id}">${esc(items.get(n.id).code)} ›</button>`:''}</div>`).join('')||empty(scoped?'该标的暂无符合条件的消息。可切换到全市场查看。':no[tab]);
+    html+=data.map(n=>`<div class="story"><time>${stamp(n.minute)}</time>${newsStatus(n)}<span class="source">${esc(n.source||sources[n.category]||'交易所')}</span>
+      <p>${scoped?newsImpact(n)+'<span class="relation">'+esc(relevance(n))+'</span>':''}${esc(n.text)}${n.asof<n.minute?'<small>发生于 '+stamp(n.asof)+' · 延迟 '+(n.minute-n.asof)+' 游戏分钟</small>':''}</p>${items.has(n.id)?`<button class="newsLink" data-symbol="${n.id}">${esc(items.get(n.id).code)} ›</button>`:''}</div>`).join('')||empty(scoped?'该标的暂无符合条件的消息。可切换到全市场查看。':no[tab]);
   }else if(tab===4){
     const s=detail?.id===symbol?detail:current(),region=regionOf(s);
     const driverNames={hq:'总部',war:'战局',input:'原料成本',clients:'下游',peers:'同业',freight:'航运',news:'消息',trend:'趋势',maker:'流动性',value:'估值回归',

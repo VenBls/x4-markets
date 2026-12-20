@@ -111,6 +111,7 @@ function audit(w){
   w.step();assert.equal(r.$lastShips.$s,100);
   assert.equal(r.$deliveries,0,'small hulls must not distort capital replacement costs');
   const stories=w.x.$History.filter(n=>n.$key?.includes('-BUILD-'));
+  assert.equal(stories[0].$event,'deliveries');
   assert.equal(stories.length,1);assert.ok(stories[0].$text.includes('S 100'));
   assert.ok(w.book()[0].$drivers.$launch>w.book()[2].$drivers.$launch);
   const pulse=w.book()[0].$drivers.$launch;
@@ -131,6 +132,7 @@ function audit(w){
   w.step(2);assert.ok(!w.x.$History.some(n=>n.$source==='航路通报'));
   w.step();
   const news=w.x.$History.filter(n=>n.$source==='航路通报');
+  assert.equal(news[0].$event,'lane');
   assert.equal(news.length,1);assert.match(news[0].$text,/矿船 1 艘.*Miner-1.*疑似被劫/);
   assert.equal(news[0].$category,2);
   assert.ok(w.book()[1].$drivers.$lanes<0);
@@ -159,6 +161,7 @@ function audit(w){
   assert.equal(news().length,1);assert.equal(news()[0].$other,2);assert.equal(news()[0].$id,11);
   assert.ok(r.$rivals.includes(2));w.step(10);assert.notEqual(r.$friend,2);
   hostility(false);assert.equal(news().length,2);
+  assert.deepEqual(news().map(n=>n.$event),['conflict','truce']);
   assert.match(news()[1].$text,/解除敌对/);assert.ok(!r.$rivals.includes(2));
   console.log('Diplomacy OK: both markets linked to one report per bilateral change.');
 }
@@ -174,6 +177,8 @@ function audit(w){
     w.step(10);
     const follow=w.x.$History.filter(n=>n.$key===rumour.$key);
     assert.equal(follow.length,2);assert.equal(follow[1].$category,5);
+    assert.equal(rumour.$event,'easing');assert.equal(follow[1].$reviewOf,rumour.$minute);
+    assert.equal(follow[1].$event,sustain?'easing':'unconfirmed');
     assert.equal(r.$liquidity>0,sustain);
     if(sustain){
       assert.equal(r.$liquidity,Math.trunc(.05*r.$budget));
@@ -217,6 +222,7 @@ function audit(w){
       for(const n of w.x.$History.filter(n=>n.$minute===t&&n.$key.startsWith('TAPE-'))){
         const trader=w.x.$League.find(q=>q.$home*10+q.$role===n.$seat);
         assert.ok(trader&&trader.$role>=4&&trader.$move!==0);
+        assert.equal(n.$event,trader.$move>0?'accumulation':'reduction');
         assert.equal(n.$id,trader.$id);
         assert.match(n.$text,/「(仓位不菲特|车间股东会|一路长虹货运|矿里有股|护航值班室)」/);
         news++;

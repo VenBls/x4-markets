@@ -92,6 +92,7 @@ async function realtime(){
   }
   const rumour=await req('/api/v1/news?feed=9&id='+b.selected+'&related=1&limit=1');
   assert.equal(rumour.news[0].source,'商会传闻');
+  assert.equal(rumour.news[0].status,'rumour');
   await req('/api/v1/news?feed=11',readKey,undefined,400);
   await req('/api/v1/news?feed=-1',readKey,undefined,400);
   await req('/api/v1/news?feed=7','',undefined,403);
@@ -103,6 +104,10 @@ async function realtime(){
     const related=await req('/api/v1/news?id='+s.id+'&related=1');
     const row=related.news.find(n=>n.text.includes('XEN-K 自动造舰'));
     assert.equal(row?.links?.['s'+s.id],reason,s.code);
+    const view=row.effects['s'+s.id];
+    assert.ok([-1,0,1].includes(view.side)&&view.why.length);
+    if(s===builder)assert.equal(view.side,row.event==='network_up'?1:-1);
+    if(s===xenFx)assert.equal(view.side,0);
     assert.ok(related.news.every(n=>n.id>0&&n.category!==4&&!n.personal));
   }
   assert.ok(!(await req('/api/v1/news?id='+haul.id)).news.some(n=>n.id===builder.id));
@@ -303,8 +308,11 @@ async function website(browserPrefix){
     assert.equal(await text('[data-channel="10"]'),'股海名舰');
     await click('[data-channel="2"]');assert.doesNotMatch(await text('#history'),/商会传闻/);
     await click('[data-channel="9"]');assert.ok((await text('#history')).includes('商会传闻'));
+    assert.ok(await page.locator('#history .story .impact').count());
+    assert.equal(await text('#history .story .status'),'传闻');
     await shot('news');
     await click('#history [data-scope="all"]');
+    assert.equal(await page.locator('#history .story .impact').count(),0);
     assert.ok((await text('#history')).includes('历史快讯缺少标的编号'));
     await click('#facts [data-tab="4"]');
     const profile=await text('#history');

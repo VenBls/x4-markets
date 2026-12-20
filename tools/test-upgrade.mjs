@@ -81,3 +81,46 @@ for(const zeroEqualsNull of [false,true]){
   }
 }
 console.log('1.17 upgrade OK · real previous script, menu-first and timer-first, both null modes, debt, 2 positions, frozen order, refunds and rankings.');
+
+// Compare two identical 1.18 saves. Only one is resumed by the new script.
+// Adding metadata to the news tape must not change a single price or trade.
+const v118='4dceceb0fe82d5d6e585793246930d18a3ab2627';
+let last;
+try {
+  last=execFileSync('git',['show',v118+':'+file],{cwd:root,encoding:'utf8',stdio:['ignore','pipe','pipe']});
+} catch {
+  console.log('Skipped 1.18 price comparison. Release history unavailable.');
+}
+if(last){
+  assert.ok(last.includes('version=118'));
+  for(const zeroEqualsNull of [false,true]){
+    const old=createSandbox(last,assert,{zeroEqualsNull});
+    const current=createSandbox(source,assert,{zeroEqualsNull});
+    function replay(script){
+      const w=old.makeWorld();
+      w.request('deposit',{$amount:10000000});
+      w.request('confirm',{$confirmop:'deposit',$confirmamount:10000000});
+      assert.equal(w.x.$Cash,10000000);
+      w.trade('loan',{$amount:2000000,$term:4});
+      w.trade('buy',{$qty:20});
+      w.trade('long',{$qty:10,$lev:2});
+      w.step(3);
+      w.trade('limitshort',{$qty:10,$lev:2,$trigger:1,$limit:w.book()[0].$price-200});
+      const before=snapshot(w);
+      const v=script.resumeWorld(w);
+      v.runCue('WebReload');v.cmd('open');
+      assert.deepEqual(snapshot(v),before);
+      assert.ok(v.packet().$news.length>0);
+      v.trade('cancel');
+      const history=[];
+      for(let i=0;i<30;i++){
+        v.step();
+        history.push(v.book().map(s=>s.$price));
+      }
+      v.cmd('open');
+      return {history,account:snapshot(v),nav:v.packet().$nav};
+    }
+    assert.deepEqual(replay(current),replay(old));
+  }
+  console.log('1.18 upgrade OK · saved news, orders, loan, cash, NAV and every quote across 30 minutes in both null modes.');
+}

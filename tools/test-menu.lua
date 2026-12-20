@@ -444,6 +444,69 @@ do
   l=links(11);assert(l[1]=="成分股" and l[11]=="直接" and not l[4] and not l[12])
   l=links(15);assert(l[11]=="基准币" and l[12]=="计价币" and not l[13])
   l=links(18);assert(l[1]=="生产商" and l[4]=="生产商" and not l[2])
+  -- A single public observation changes meaning across the supply chain.
+  -- No current quote or private player operation is used to score a headline.
+  local red=packet["$red"]
+  local function report(subject,kind,cat,when,body)
+    return {["$minute"]=when or 1,["$id"]=subject,["$event"]=kind,["$category"]=cat or 1,["$text"]=body or "同一条消息"}
+  end
+  local function inspect(id,expected,why,status)
+    links(id)
+    local n=assert(ui.data.related[1],id)
+    assert(n.impact==expected and n.why==why and n.status==status,table.concat({id,n.impact,n.why,n.status},"/"))
+    return n
+  end
+  local function ink(label)
+    for _,r in ipairs(current.panels[5].rows) do
+      for _,c in ipairs(r) do if c.label==label then return c.opts.color end end
+    end
+    error("Missing news label "..label)
+  end
+  local tip=report(2,"tight",2,2)
+  packet["$red"]=true;packet["$news"]={tip}
+  inspect(2,1,"议价增强","rumour");assert(ink("利好").r==255)
+  inspect(1,-1,"原料承压","rumour");assert(ink("利空").g==224)
+  packet["$red"]=false;inspect(1,-1,"原料承压","rumour");assert(ink("利空").r==255)
+  inspect(2,1,"议价增强","rumour");assert(ink("利好").g==224)
+  inspect(11,0,"传导不明","rumour");assert(ink("中性").r==189)
+  local review=report(2,"unconfirmed",5,7)
+  review["$reviewOf"]=2;packet["$news"]={tip,review}
+  inspect(1,0,"证据不足","unresolved")
+  assert(ui.data.related[2].superseded and ui.data.related[2].impact==0 and has("以复核为准"))
+  review["$event"]="tight";inspect(1,-1,"原料承压","confirmed")
+  inspect(2,1,"议价增强","confirmed")
+  review["$impaired"]=true;inspect(2,-1,"交付受阻","confirmed")
+  packet["$news"]={report(2,"outage")};inspect(2,-1,"交付受阻","verified")
+  packet["$news"]={report(1,"damage",3)};inspect(1,-1,"运营受损","warning")
+  inspect(2,-1,"订单风险","warning");inspect(18,1,"供给收紧","warning")
+  packet["$news"]={report(1,"limit_up",3)};inspect(1,1,"触及涨停","warning")
+  inspect(2,0,"个股消息","warning")
+  packet["$news"]={report(1,nil,5,3,"ARG 船材 缺货传闻未获证实")}
+  inspect(1,0,"证据不足","unresolved")
+  packet["$news"]={report(1,nil,2,3,"ARG 船材 货商称货源吃紧，五分钟后核验")}
+  inspect(1,1,"议价增强","rumour")
+  packet["$news"]={report(1,"tight",4),report(1,"damage",3)}
+  packet["$news"][2]["$personal"]=true;links(1);assert(#ui.data.related==0)
+  local policy=report(11,"easing",5)
+  packet["$news"]={policy}
+  inspect(1,1,"流动性支持","confirmed")
+  inspect(15,-1,"本币稀释","confirmed")
+  policy["$id"]=12;inspect(15,1,"计价币承压","confirmed")
+  local war=report(11,"conflict")
+  war["$other"]=2;packet["$news"]={war}
+  inspect(15,0,"双方受影响","verified")
+  local tilt=items[1]["$warTilt"]
+  items[1]["$warTilt"]=120;inspect(1,1,"军需预期","verified")
+  items[1]["$warTilt"]=-120;inspect(1,-1,"贸易受阻","verified")
+  items[1]["$warTilt"]=tilt
+  packet["$news"]={report(11,"claim",2)};inspect(1,0,"战果待核","claim")
+  packet["$news"]={report(2,"tight",2),report(1,"damage",3),report(1,"unconfirmed",5)}
+  links(1);trace("news-119")
+  click("5/全市场");assert(not has("利空") and not has("利好") and has("传闻") and has("未证实"))
+  click("5/当前标的 "..#ui.data.related);click("5/展开关联")
+  assert(has("利空") and has("中性") and has("原料承压") and has("未证实"))
+  click("返回交易台")
+  packet["$red"]=red
   items[1]["$inputKeys"]=before;links(1)
 end
 packet["$news"]=oldnews;show()

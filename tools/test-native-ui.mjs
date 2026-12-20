@@ -161,6 +161,14 @@ local guideHeight=0
 -- builds the descriptors. A slider must be the only interactive cell.
 local controls={button=true,editbox=true,dropdown=true,checkbox=true,slidercell=true}
 local function checkSliderRow(row,pane,index)
+  if pane==4 and row[6].type=="editbox" and row[4].type=="button" and row[11].type=="button" then
+    assert(row[4].properties.text.text=="-" and row[11].properties.text.text=="+","Non-ASCII +/- control")
+    for _,i in ipairs({4,6,11}) do
+      local p=row[i].properties
+      assert(p.text.halign=="center" and p.text.x==0 and p.text.y==0,"Stepper alignment")
+      assert(p.height==row[4].properties.height,"Stepper control height")
+    end
+  end
   local slider,count=nil,0
   for col,cell in ipairs(row) do
     if controls[cell.type] then count=count+1 end

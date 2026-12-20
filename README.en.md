@@ -1,6 +1,6 @@
 # X4 Markets - Exchange
 
-[简体中文](README.md) · **English** · 1.18 beta
+[简体中文](README.md) · **English** · 1.19 beta
 
 <!-- workshop:start -->
 A shipyard has twenty hulls on order and no Hull Parts. Do you back the supplier, short the shipyard or deliver the missing cargo yourself?
@@ -16,7 +16,8 @@ A shipyard has twenty hulls on order and no Hull Parts. Do you back the supplier
 ## Follow the money
 
 - **Trace the supply chain.** Switch from candles, moving averages and open profit to station records. Check inventory, inputs and customers. Use HQ map to locate a headquarters you have discovered.
-- **Hear both sides.** In He Said, She Fired both sides can claim victory. Wait for Fact Frigates to check the claims. Hull Street Journal tracks yards and supplies. The Rumour Mill carries tips. Use Related to follow one instrument and its supply chain.
+- **Hear both sides.** In He Said, She Fired both sides can claim victory. Wait for Fact Frigates to check the claims. Hull Street Journal tracks yards and supplies. The Rumour Mill carries tips.
+- **See who benefits.** An Energy Cell shortage can give a power plant with stock to sell more bargaining power while raising costs for its customers. Open Related to see why the same story reads as bullish, bearish or neutral for each instrument. Red and green follow your price colours. Grey means neutral or unclear.
 - **See who's buying.** Open Factions for local industries and market preferences. Every ten game minutes, Rankings reveals the positions and results of simulated retail traders, specialists and institutions. You can join the table too.
 - **Set your terms.** Buy spot, go long or short, place limit or trigger orders and cap automatic margin top-ups. Trader Rank unlocks leverage from a 5× ceiling to 1,000× for free. At high leverage a small move against you can liquidate your position.
 - **Raise capital.** Take out a loan, repay it, subscribe to an IPO or list your own business. Late payments cost you fees and credit. Repayments draw only on available trading cash.
@@ -34,13 +35,13 @@ In Docked Interaction, choose the wide blue button below the icons. The small ba
 
 ![Opening the exchange while docked](docs/gallery/entry.jpg)
 
-The instruments are on the left, chart and research in the middle, and the order ticket on the right. This screenshot shows 1.17. In the public 1.18 build, Rankings and Factions replace the web button.
+The instruments are on the left, chart and research in the middle, and the order ticket on the right. This screenshot shows 1.17. In the standalone 1.19 build, Rankings and Factions replace the web button.
 
 ![Three-column trading desk in X4 1.17](docs/gallery/trading-117.jpg)
 
 ## Installing from source
 
-With X4 closed, run `./tools/package-exchange.ps1` in PowerShell 7.2 or later. Unzip `dist/x4m_exchange-research.zip` into the game's `extensions` directory. The file `extensions/x4m_exchange/content.xml` should sit one level below `extensions`. Enable **X4 Markets - Exchange** in Extensions, restart X4 and check for **1.18** on the trading desk. Use only one copy of the exchange per installation.
+With X4 closed, run `./tools/package-exchange.ps1` in PowerShell 7.2 or later. Unzip `dist/x4m_exchange-research.zip` into the game's `extensions` directory. The file `extensions/x4m_exchange/content.xml` should sit one level below `extensions`. Enable **X4 Markets - Exchange** in Extensions, restart X4 and check for **1.19** on the trading desk. Use only one copy of the exchange per installation.
 
 The [player guide](extension/README.md) and [model notes](docs/market-118.md) cover trading hours, settlement, credit and the simulation in Chinese. [Release preparation](docs/release-workshop.md) explains how the Workshop text is generated from these two READMEs.
 

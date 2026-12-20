@@ -1,6 +1,6 @@
 # 星海交易所 · GitHub 与 Steam 创意工坊发布预案
 
-当前为 1.18 本地测试版，已准备首发材料。上传和更新指令仅供发布者使用。离线准备不会分配工坊 ID、提交作品或配置网页助手自动运行。
+1.19 测试版沿用现有工坊条目。更新期间保持仅自己可见，公开发布另行决定。离线准备不会分配工坊 ID、提交作品或配置网页助手自动运行。
 
 ## 费用与账号
 
@@ -22,16 +22,16 @@
 
 ```powershell
 .\tools\verify.ps1 -GamePath 'D:\Steam\steamapps\common\X4 Foundations'
-.\tools\prepare-workshop.ps1 -ToolsPath 'D:\Steam\steamapps\common\X Tools'
+.\tools\prepare-workshop.ps1 -ToolsPath 'D:\Steam\steamapps\common\X Tools' -StageName workshop-119
 ```
 
-输出在 `local/workshop`。只有下面表格第一行的目录是游戏上传源。其他材料留在外面。
+输出在 `local/workshop-119`。每版使用独立目录。表格第一行是未签发的游戏文件。更新既有条目时先按下文合并到保留原 ID 的作者副本。其他材料留在外面。
 
 | 文件或目录 | 用途 |
 |---|---|
 | `x4m_exchange/` | 独立首发副本。只有 content.xml、ui.xml、md/x4m_exchange.xml、ui/locale.lua 和 ui/market.lua |
-| `preview.jpg` | 1920 × 1080 实机入口图。用作首发预览 |
-| `gallery/` | 两张 F12 原图和中英图注。手动补充至作品页面。1.17 交易台有旧网页按钮，发售前优先用 1.18 同角度画面替换 |
+| `preview.jpg` | [星门与 K 线](gallery/cover-gate.jpg)，1254 × 1254 无文字封面，两种语言共用 |
+| `gallery/` | 两张 F12 原图和中英图注，独立于封面。1.17 交易台仍有旧网页按钮，公开前建议换成新版实机画面 |
 | `title-english.txt`、`description-english.txt` | 英文页标题与正文 |
 | `title-schinese.txt`、`description-schinese.txt` | 简体中文页标题与正文 |
 | `title-bilingual.txt`、`description-bilingual.txt` | 工具首次上传时使用的双语默认标题和说明 |
@@ -42,19 +42,19 @@
 
 游戏菜单用游戏语言，简体中文为 86，英文为 44，其他已识别语言暂回退到英文。扩展清单里有两份短说明。派系介绍直接读取游戏本局提供的百科文本，真实人物、玩家自定义名称和站名按原样显示。
 
-Steam 商店语言与游戏语言各自独立。Steam 支持按语言提交作品标题和描述，未指定语言时按英文处理。见 [Steamworks 的 SetItemUpdateLanguage](https://partner.steamgames.com/doc/api/ISteamUGC?l=schinese#SetItemUpdateLanguage)。本机的 X Workshop Tool 1.15 只有 `-namedesc up|down`，没有逐语言上传开关。因此首发副本用同页中英双语作保底。选择英文或中文查看网页本身不会自动生成另一份文案。
+Steam 工坊语言和游戏语言各自独立。默认英文标题用 `X4 Markets - Exchange`，简体中文用「星海交易所」。X Workshop Tool 1.15 的 `-namedesc up|down` 没有逐语言选项。先准备英文默认说明，用同一作品的 [Steamworks SetItemUpdateLanguage](https://partner.steamgames.com/doc/api/ISteamUGC#SetItemUpdateLanguage) 指定 `schinese`，再提交对应标题与正文。每次更新只处理一个语言。
 
-建立条目后，用作者账号检查「编辑标题与描述」。若可以选择语言，分别填入上述 `english`、`schinese` 文件并保存。若界面未提供此选项，保留同页双语，或使用支持逐语言提交的官方 UGC 集成。仅在使用同一个物品号，分别以 `&l=english` 和 `&l=schinese` 打开作品页，确认标题与正文各自变化后，才可宣称工坊页面会按语言切换。
+分别用 `english` 和 `schinese` 查询同一作品，读取完整说明并与暂存文本比对。确认原作品编号、封面、可见性和游戏文件保持预期。网页可在同一作品 URL 后加 `&l=english` 和 `&l=schinese` 检查。
 
-## 首次发布
+## 首次发布（仅适用于尚无工坊 ID 的项目）
 
 先用测试槽实测开新局、已有档升级、首笔入金与出金、点击使用说明、切到合约、持仓和新闻、总部定位、排行榜以及存读档。准备新 F12 画面时，建议顺序为交易台、入口、新闻、席位详情。请避开其他 Mod 菜单和私人信息。预览图和工坊简介由发布者最后核对。
 
-下列命令会向 Steam 提交内容，只在决定发布时执行。参数依据 [Egosoft 的 X4 工坊指南](https://wiki.egosoft.com/X%20Rebirth%20Wiki/Modding%20support/Steam%20Workshop%20for%20X%20Rebirth%20and%20X4/?language=en) 和本机 X Tools 1.15 帮助。保持 Steam 登录正确账号，检查工具的确认提示。
+下列命令会向 Steam 提交内容，已有作品请直接看「后续更新」。参数依据 [Egosoft 的 X4 工坊指南](https://wiki.egosoft.com/X%20Rebirth%20Wiki/Modding%20support/Steam%20Workshop%20for%20X%20Rebirth%20and%20X4/?language=en) 和本机 X Tools 1.15 帮助。保持 Steam 登录正确账号，检查工具的确认提示。
 
 ```powershell
 Set-Location -LiteralPath 'D:\Steam\steamapps\common\X Tools'
-.\WorkshopTool.exe publishx4 -path "E:\x4-markets\local\workshop\x4m_exchange" -preview "E:\x4-markets\local\workshop\preview.jpg" -buildcat
+.\WorkshopTool.exe publishx4 -path "E:\x4-markets\local\workshop-119\x4m_exchange" -preview "E:\x4-markets\local\workshop-119\preview.jpg" -buildcat
 ```
 
 1. 成功后立即备份工具写回的 `content.xml`，记下工坊 ID 和作品网址。若上传结果不明确，先查看自己的工坊作品，避免重复创建。
@@ -70,4 +70,4 @@ Set-Location -LiteralPath 'D:\Steam\steamapps\common\X Tools'
 .\WorkshopTool.exe update -path "E:\x4-markets\local\workshop\x4m_exchange" -buildcat -changenote "Updated market news and trading controls"
 ```
 
-普通更新默认保留作品页面标题和描述。更新双语内容时单独核对，避免 `-namedesc up` 把已编辑的页面覆盖。更新后核验订阅目录版本、游戏界面版本和存档数据。若需要回退，先退出游戏并取消订阅，再恢复配套的手装版与原存档副本。
+普通更新默认保留作品页面标题和描述。只在确认默认文案后使用 `-namedesc up`。封面变更时提供 `-preview`，并用作者账号复核回读的文件。核对两种语言、作品可见性和游戏版本。若需要回退，先退出游戏，再恢复对应手装版和存档副本。

@@ -20,7 +20,7 @@ shade.sell = {r=19,g=94,b=84,a=100}
 shade.buy = {r=151,g=53,b=73,a=100}
 local tabs = {L("交易台"),L("持仓委托"),L("星海新闻"),L("银行上市"),L("使用说明")}
 local streams = {L("已核实"),L("传闻"),L("风险"),L("账户"),L("复核")}
-local colors = {shade.aqua, shade.gold, shade.alert, shade.confirm, shade.mute}
+local wire={}
 local kinds = {L("企业股票"),L("派系股指"),L("模拟外汇"),L("商品期货")}
 local shortKinds = {L("股票"),L("指数"),L("外汇"),L("期货")}
 local aim = {
@@ -191,10 +191,10 @@ end
 local function row(t,selectable,bg)
   return t:addRow(selectable or false,bg and {bgColor=bg} or {})
 end
-local function text(r,x,len,v,col,align,tip,bold)
+local function text(r,x,len,v,col,align,tip,bold,height)
   local value=type(v)=="function" and v or tostring(v or "")
   local opts={color=col or shade.normal,halign=align or "left",mouseOverText=tip or (type(v)=="string" and v or ""),
-    fontsize=menu.fs,height=menu.th}
+    fontsize=menu.fs,height=height or menu.th}
   if bold then opts.font=Helper.standardFontBold end
   r[x]:setColSpan(len):createText(value,opts)
 end
@@ -204,16 +204,24 @@ end
 local function field(t,key,value,col,tip)
   local r=row(t);text(r,1,5,key,shade.soft,"left",tip);text(r,6,7,value,col,"right",tip)
 end
-local function button(r,x,len,label,fn,active,chosen,hint,col,align)
+local function button(r,x,len,label,fn,active,chosen,hint,col,align,stepKey)
   local props={active=active~=false and not menu.locked,mouseOverText=hint or label,height=menu.bh}
   if chosen then props.bgColor=type(chosen)=="table" and chosen or shade.focus end
-  r[x]:setColSpan(len):createButton(props):setText(label,{halign=align or "center",color=col or shade.normal,fontsize=menu.fs})
+  local style={halign=align or "center",color=col or shade.normal,fontsize=menu.fs}
+  if stepKey then
+    style.x,style.y=0,0
+    style.font,style.fontsize=Helper.standardFontBold,menu.fs+2
+  end
+  r[x]:setColSpan(len):createButton(props):setText(label,style)
   r[x].handlers.onClick=fn
 end
-local function edit(r,x,len,key,value,placeholder,fn)
-  if menu.locked then text(r,x,len,value,shade.soft);return end
+local function edit(r,x,len,key,value,placeholder,fn,centered)
+  local align=centered and "center" or "left"
+  if menu.locked then text(r,x,len,value,shade.soft,align,nil,false,menu.bh);return end
+  local style={halign=align,fontsize=menu.fs}
+  if centered then style.x,style.y=0,0 end
   r[x]:setColSpan(len):createEditBox({description=key,defaultText=placeholder,height=menu.bh,
-    mouseOverText=placeholder,selectTextOnActivation=true}):setText(tostring(value),{halign="left",fontsize=menu.fs})
+    mouseOverText=placeholder,selectTextOnActivation=true}):setText(tostring(value),style)
   local handlers=r[x].handlers
   handlers.onEditBoxActivated=function() menu.editing=key end
   handlers.onEditBoxDeactivated=function(_,str,changed)
@@ -346,7 +354,7 @@ local function board(d,region,seat)
 end
 local function header(t,d)
   local r=row(t,true,shade.low)
-  text(r,1,2,L("星海交易所  1.18"),shade.aqua,"center",nil,true)
+  text(r,1,2,L("星海交易所  1.19"),shade.aqua,"center",nil,true)
   for i,label in ipairs(tabs) do
     local index=i
     local x=3+(i-1)*2
@@ -784,7 +792,8 @@ local function openRelated()
 end
 local function headline(n)
   if not n then return L("暂时没有相关消息") end
-  return stamp(n.minute).."  "..n.reason.."  "..n.text
+  local impact=wire.impact(n,menu.data)
+  return stamp(n.minute).."  "..wire.status(n).."  "..impact.." · "..n.why.."  ["..n.reason.."] "..n.text
 end
 local function hqButton(r,x,width,d)
   local state=d.mapstate
@@ -989,7 +998,7 @@ local function estimate(s,d,q,p)
   end
   return e
 end
-local function numeric(r,x,len,key,value,mult,high,fn)
+local function numeric(r,x,len,key,value,mult,high,fn,centered)
   local q=menu.draft
   local digits=mult==10000 and 4 or mult==100 and 2 or 0
   local shown=fmt("%."..digits.."f",value/mult)
@@ -1003,16 +1012,18 @@ local function numeric(r,x,len,key,value,mult,high,fn)
     else
       q.error=nil;fn(floor(n*mult+0.5));touch()
     end
-  end)
+  end,centered)
 end
 local function stepper(t,key,value,mult,high,fn)
   local r=row(t,true)
-  text(r,1,3,key,shade.soft)
+  text(r,1,3,key,shade.soft,"left",nil,false,menu.bh)
   local function put(n) menu.draft.error=nil;fn(clamp(n,1,high));touch() end
   local step=key==L("数量") and (menu.qtyStep or 1) or 1
-  button(r,4,2,"−",function() put(value-step) end,value>1,false,L("减少 ")..step)
-  numeric(r,6,5,key,value,mult,high,fn)
-  button(r,11,2,"+",function() put(value+step) end,value<high,false,L("增加 ")..step)
+  -- The X4 font may omit U+2212. Keep both controls in the ASCII glyph set.
+  local tick=mult==1 and group(step) or fmt(mult==10000 and "%.4f" or "%.2f",step/mult)
+  button(r,4,2,"-",function() put(value-step) end,value>1,shade.focus,L("减少 ")..tick,nil,"center",true)
+  numeric(r,6,5,key,value,mult,high,fn,true)
+  button(r,11,2,"+",function() put(value+step) end,value<high,shade.focus,L("增加 ")..tick,nil,"center",true)
   if key==L("数量") then
     r=row(t,true)
     local units=unit(menu.data.items[menu.data.selected])
@@ -1343,7 +1354,7 @@ local function placePanel(t,d,s,h)
         send("place",clamp(v,1,a.count))
     end
     r=row(t,true,shade.low)
-    button(r,1,1,"−10",function() jump(a.number-10) end,a.number>1)
+    button(r,1,1,"-10",function() jump(a.number-10) end,a.number>1)
     button(r,2,1,L("上一站"),function() jump(a.number-1) end,a.number>1)
     text(r,3,8,a.number.." / "..a.count.."    "..a.title.."    "..a.code.."    "..a.area..(yes(a.head) and L("   [总部]") or ""),shade.aqua,"center")
     button(r,11,1,L("下一站"),function() jump(a.number+1) end,a.number<a.count)
@@ -1481,7 +1492,10 @@ local function issuerFacts(rows,s,d,region)
 end
 local function profileRows(s,d,region)
   local rows={}
-  if d.related[1] then fact(rows,headline(d.related[1]),colors[d.related[1].category] or shade.soft) end
+  if d.related[1] then
+    local _,ink=wire.impact(d.related[1],d)
+    fact(rows,headline(d.related[1]),ink)
+  end
   if s.ref then
     local band=s.ceiling and s.bottom and (L("      涨停  ")..price(s,s.ceiling)..L("      跌停  ")..price(s,s.bottom)) or ""
     if s.kind==2 and region then band=L("      指数较前收下跌 7% 时本所熔断") end
@@ -1543,52 +1557,226 @@ local function company(t,s,d,h,expanded)
     else line(t,item.label,item.col,item.bg) end
   end
 end
--- One matching policy for both the desk and the optional local bridge. A
--- linked story is context for the player. It never feeds a price a second time.
-local function relatedBy(s,topic,market)
-  if s.id==topic.id then return L("直接") end
-  local here=market>0 and market==s.region
-  local origin=market>0 and market==s.origin
-  local same=s.product and s.product==topic.product
-  local function consumes(client,good)
-    return type(good)=="string" and type(client.inputKeys)=="string" and client.inputKeys:find("|"..good.."|",1,true)
+-- Facts come from MD. Only the interpretation depends on the instrument being viewed.
+-- Codes stay independent of translated company names, article text and current returns.
+do
+  local neutral={r=189,g=197,b=207,a=100}
+  local violet={r=204,g=175,b=255,a=100}
+  local slate={r=172,g=192,b=231,a=100}
+  local statuses={
+    verified={L("已核实"),shade.aqua},confirmed={L("已证实"),shade.aqua},
+    rumour={L("传闻"),shade.gold},claim={L("单方"),violet},
+    early={L("待核"),shade.gold},warning={L("预警"),shade.alert},
+    unresolved={L("未证实"),violet},review={L("复核"),violet},
+    account={L("账户"),slate},notice={L("公告"),slate},position={L("披露"),slate},
+    cleared={L("已缓解"),shade.aqua}
+  }
+  local labels={[-1]=L("利空"),[0]=L("中性"),[1]=L("利好")}
+  function wire.status(n)
+    local status=statuses[n.status] or statuses.notice
+    return status[1],status[2]
   end
-  if s.kind==1 then
-    if topic.kind==2 then
-      if here then return L("本所") end
-      if origin then return L("原属市场") end
-      if s.sector and topic.sector==s.sector then return L("行业") end
-    elseif topic.kind==4 then
-      if same then return L("产品期货") end
-      if consumes(s,topic.product) then return L("原料期货") end
-    elseif topic.kind==1 then
-      if here or origin or (s.origin and s.origin==topic.origin) then
-        if (s.network=="yard" and topic.network=="haul") or consumes(s,topic.product) then return L("上游") end
-        if (s.network=="haul" and topic.network=="yard") or consumes(topic,s.product) then return L("下游") end
+  function wire.impact(n,d)
+    local side=n.impact or 0
+    return labels[side],side==0 and neutral or paint(side,d)
+  end
+  -- Pre-1.19 history has no event field. Only accept known event keys or
+  -- exact legacy endings. A report without evidence keeps a neutral reading.
+  local oldEndings={
+    {L(" 库存继续下降，紧俏迹象延续"),"tight"},{L(" 缺货传闻未获证实"),"unconfirmed"},
+    {L(" 货商称货源吃紧，五分钟后核验"),"tight"},
+    {L(" 触及涨停，暂停追多。"),"limit_up"},{L(" 触及跌停，暂停追空。"),"limit_down"}
+  }
+  local function legacy(n)
+    local k=n.key
+    if k:find("%-claim%-") then return "claim" end
+    -- An old damage key can mean civilian or military losses. Keep it neutral.
+    if k:find("%-damage%-") then return "notice" end
+    if k:find("%-invasion%-") or k:find("%-sensor%-") then return "invasion" end
+    if k:find("%-clear%-") then return "clear" end
+    if k:find("%-LANE%-") then return "lane" end
+    if k:find("%-BUILD%-") then return "deliveries" end
+    if k:find("%-orders%-") then return "orders" end
+    if k:find("^HQ%-") then return (n.category==5 or n.category==1) and "relief" or "damage" end
+    if k:find("^INT%-EXIT%-") then return "drain" end
+    if k:find("^INT%-EASE%-") and n.category==2 then return "easing" end
+    if k:find("^ECO%-CORE%-") then return "leadership" end
+    for _,v in ipairs(oldEndings) do if n.text:sub(-#v[1])==v[1] then return v[2] end end
+    return "notice"
+  end
+  function wire.classify(n,event)
+    n.event=type(event)=="string" and event:match("^[a-z_]+$") or legacy(n)
+    local e=n.event
+    if n.category==4 or n.personal then n.status=n.category==3 and "warning" or "account"
+    elseif e=="unconfirmed" then n.status="unresolved"
+    elseif n.category==2 then
+      if e=="tight" or e=="easing" then n.rumour=true end
+      n.status=n.rumour and "rumour" or e=="claim" and "claim" or "early"
+    elseif n.category==5 then
+      n.status=(e=="tight" or e=="easing") and "confirmed" or (e=="relief" or e=="clear") and "cleared" or "review"
+    elseif n.category==3 then n.status="warning"
+    elseif n.beat==10 then n.status="position"
+    elseif n.category==1 and (e~="notice" or n.beat) then n.status="verified"
+    else n.status="notice" end
+  end
+  local roles={
+    direct=L("直接"),venue=L("本所"),origin=L("原属市场"),industry=L("行业"),
+    output=L("产品期货"),input=L("原料期货"),supplier=L("上游"),client=L("下游"),
+    peer=L("同品种"),localfx=L("本币"),component=L("成分股"),sector=L("行业成分"),
+    market=L("市场"),base=L("基准币"),quote=L("计价币"),producer=L("生产商")
+  }
+  local function consumes(client,good)
+    return type(good)=="string" and good~="" and type(client.inputKeys)=="string" and client.inputKeys:find("|"..good.."|",1,true)
+  end
+  local function relatedBy(s,topic,market,other)
+    if s.id==topic.id then return "direct" end
+    local here=(market>0 and market==s.region) or (other>0 and other==s.region)
+    local origin=(market>0 and market==s.origin) or (other>0 and other==s.origin)
+    local same=s.product and s.product~="" and s.product==topic.product
+    if s.kind==1 then
+      if topic.kind==2 then
+        if here then return "venue" end
+        if origin then return "origin" end
+        if s.sector and topic.sector==s.sector then return "industry" end
+      elseif topic.kind==4 then
+        if same then return "output" end
+        if consumes(s,topic.product) then return "input" end
+      elseif topic.kind==1 then
+        if here or origin or (s.origin and s.origin==topic.origin) then
+          if (s.network=="yard" and topic.network=="haul") or consumes(s,topic.product) then return "supplier" end
+          if (s.network=="haul" and topic.network=="yard") or consumes(topic,s.product) then return "client" end
+        end
+        if same then return "peer" end
+      elseif topic.kind==3 and (here or topic.quoteCountry==s.region) then return "localfx" end
+    elseif s.kind==2 then
+      if s.sector then
+        if topic.kind==1 and topic.sector==s.sector then return "sector" end
+      elseif (s.region or 0)>0 then
+        if here then return topic.kind==1 and "component" or "venue" end
+      elseif s.code=="XSE-ALL" then
+        if topic.kind==1 then return "component" elseif topic.kind==2 then return "market" end
       end
-      if same then return L("同品种") end
-    elseif topic.kind==3 and (here or topic.quoteCountry==s.region) then return L("本币") end
-  elseif s.kind==2 then
-    if s.sector then
-      if topic.kind==1 and topic.sector==s.sector then return L("行业成分") end
-    elseif (s.region or 0)>0 then
-      if here then return topic.kind==1 and L("成分股") or L("本所") end
-    elseif s.code=="XSE-ALL" then
-      if topic.kind==1 then return L("成分股") elseif topic.kind==2 then return L("市场") end
+    elseif s.kind==3 and market>0 then
+      if here then return s.quoteCountry and "base" or "localfx" end
+      if s.quoteCountry==market or (other>0 and s.quoteCountry==other) then return "quote" end
+    elseif s.kind==4 and topic.kind==1 then
+      if same then return "producer" end
+      if consumes(topic,s.product) then return "client" end
     end
-  elseif s.kind==3 and market>0 then
-    if here then return s.quoteCountry and L("基准币") or L("本币") end
-    if s.quoteCountry==market then return L("计价币") end
-  elseif s.kind==4 and topic.kind==1 then
-    if same then return L("生产商") end
-    if consumes(topic,s.product) then return L("下游") end
+  end
+  function wire.role(s,topic,n)
+    local role=relatedBy(s,topic,n.market,n.other)
+    if role then return role,roles[role] end
+  end
+  -- Interpret a single observation. A neutral result is deliberate when the
+  -- report concerns a customer, another currency, or a sector with mixed exposure.
+  local fx={
+    easing={-1,L("本币稀释")},drain={1,L("流动性回收")},
+    freight_losses={-1,L("运力损失")},capital_losses={-1,L("军力受损")},mixed_losses={-1,L("军民船损失")},
+    invasion={-1,L("本土风险")},clear={1,L("本土风险缓解")},lane={-1,L("航运受阻")},
+    expansion={1,L("控制力增强")},retreat={-1,L("控制力减弱")},
+    activity_up={1,L("开工率回升")},activity_down={-1,L("开工率下滑")}
+  }
+  local flow={
+    network_up={1,L("产能改善")},network_down={-1,L("产能承压")},
+    limit_up={1,L("触及涨停")},limit_down={-1,L("触及跌停")},
+    accumulation={1,L("席位增持")},reduction={-1,L("席位减持")},
+    leadership={1,L("产业领先")},resume={1,L("恢复挂牌")},
+    delist={-1,L("退市清算")},suspend={-1,L("交易暂停")}
+  }
+  local function reading(s,role,n)
+    local e=n.event
+    if n.superseded then return 0,L("以复核为准") end
+    if e=="unconfirmed" then return 0,L("证据不足") end
+    if e=="claim" then return 0,L("战果待核") end
+    if e=="tight" or e=="outage" then
+      if role=="supplier" or role=="input" then return -1,L("原料承压") end
+      if role=="producer" or role=="output" then return 1,L("供给收紧") end
+      if role=="peer" then return 1,L("替代需求") end
+      if role=="direct" then
+        if e=="outage" or n.impaired then return -1,L("交付受阻") end
+        return 1,L("议价增强")
+      end
+      if role=="client" then
+        if e=="outage" then return -1,L("客户停工") end
+        return 0,L("补库待定")
+      end
+      return 0,L("传导不明")
+    end
+    if e=="damage" or e=="relief" then
+      local loss=e=="damage"
+      if role=="direct" or role=="component" or role=="sector" then
+        return loss and -1 or 1,loss and L("运营受损") or L("风险回落")
+      end
+      if role=="supplier" then return loss and -1 or 1,loss and L("供货风险") or L("供货恢复") end
+      if role=="client" then return loss and -1 or 1,loss and L("订单风险") or L("订单恢复") end
+      if role=="producer" then return loss and 1 or -1,loss and L("供给收紧") or L("供应回升") end
+      if role=="peer" and loss then return 1,L("替代需求") end
+    end
+    local f=flow[e]
+    if f then
+      if role=="direct" then return f[1],f[2] end
+      if (role=="component" or role=="sector") and (e=="limit_up" or e=="limit_down") then
+        return f[1],L("成分股异动")
+      end
+      if (role=="supplier" or role=="client") and (e=="network_up" or e=="network_down") then return f[1],f[2] end
+      return 0,L("个股消息")
+    end
+    if s.kind==3 then
+      -- A shock to the quoted currency reverses the direction of the pair.
+      if n.other>0 and (s.region==n.market or s.region==n.other) and (s.quoteCountry==n.market or s.quoteCountry==n.other) then
+        return 0,L("双方受影响")
+      end
+      local move=fx[e]
+      if move and (role=="base" or role=="quote" or role=="localfx") then
+        if role=="quote" then return -move[1],move[1]<0 and L("计价币承压") or L("计价币走强") end
+        return move[1],move[2]
+      end
+      return 0,L("汇率影响不明")
+    end
+    if (s.kind==1 and role=="venue") or (s.kind==2 and (role=="direct" or role=="venue")) then
+      if e=="easing" then return 1,L("流动性支持") end
+      if e=="drain" then return -1,L("流动性回收") end
+      if e=="breaker" then return -1,L("市场熔断") end
+      if e=="invasion" then return -1,L("本土风险") end
+      if e=="clear" then return 1,L("本土风险缓解") end
+      if e=="lane" or e=="freight_losses" then return -1,L("航运受阻") end
+      if e=="expansion" or e=="retreat" or e=="activity_up" or e=="activity_down" then
+        return fx[e][1],fx[e][2]
+      end
+      local ship=s.network=="yard" or s.sector==1 or s.sector==5
+      if e=="deliveries" and (ship or s.kind==2) then return 1,L("船厂交付") end
+      if e=="orders" and ship and s.network~="yard" then return 1,L("造舰需求") end
+      if e=="conflict" or e=="truce" or e=="capital_losses" or e=="mixed_losses" then
+        local war=e~="truce"
+        local loss=e=="capital_losses" or e=="mixed_losses"
+        if s.kind==2 then
+          if loss then return -1,L("军力受损") end
+          return 0,L("行业分化")
+        end
+        -- warTilt is the same faction-adjusted industry sensitivity as ClearEquity.
+        local tilt=tonumber(s.warTilt) or (ship and 125 or (s.sector==8 or s.sector==9 or s.network=="haul") and -100 or 0)
+        if tilt>=50 then return war and 1 or -1,war and L("军需预期") or L("军需降温") end
+        if tilt<=-40 or e=="mixed_losses" then return war and -1 or 1,war and L("贸易受阻") or L("通商恢复") end
+        return 0,L("影响相抵")
+      end
+    end
+    return 0,L("方向未明")
+  end
+  function wire.read(s,role,n)
+    local side,why=reading(s,role,n)
+    -- Do not advertise a demand windfall to a company with no operating capacity.
+    if side==1 and s.kind==1 and (role=="peer" or role=="venue") and (yes(s.retired) or s.ready==false or s.ready==0) then
+      return 0,L("履约待定")
+    end
+    return side,why
   end
 end
 -- History is persisted across versions. A station or instrument can vanish, and
 -- an unresolvable MD field may not even arrive in the Lua table. Decode each
 -- story once, before either the compact feed or the full page draws a row.
 local function cleanNews(d,web)
-  local feed,keys,cache={},{},{}
+  local feed,keys,cache,pendingReviews={},{},{},{}
   if not web then d.related={} end
   local source=type(d.news)=="table" and d.news or {}
   for k,v in pairs(source) do
@@ -1633,29 +1821,56 @@ local function cleanNews(d,web)
       end
     end
     if yes(n.personal) then story.personal=true end
+    story.market=integer(n.market,topic and topic.region or 0)
+    story.other=integer(n.other,0)
+    if yes(n.impaired) then story.impaired=true end
+    wire.classify(story,n.event)
+    -- Only supersede a specific earlier rumour on a public review. This is
+    -- keyed by issue time, subject and topic so distinct reports cannot merge.
     if topic and story.category~=4 and not story.personal then
-      story.market=integer(n.market,topic.region or 0)
-      if web then
-        -- A snapshot supports browsing every quote without additional pipe
-        -- traffic. Repeated reports on the same subject share a single lookup.
-      local key=story.id.."/"..story.market.."/"..integer(n.other,0)
-        if not cache[key] then
-          local links={}
-          for _,s in ipairs(d.items) do
-            local tag=relatedBy(s,topic,story.market)
-            if not tag and integer(n.other,0)>0 then tag=relatedBy(s,topic,integer(n.other,0)) end
-            if tag then links["s"..s.id]=tag end
-          end
-          cache[key]=links
-        end
-        story.links=cache[key]
-      elseif d.items[d.selected] then
-        story.reason=relatedBy(d.items[d.selected],topic,story.market)
-        if not story.reason and integer(n.other,0)>0 then story.reason=relatedBy(d.items[d.selected],topic,integer(n.other,0)) end
-        if story.reason then table.insert(d.related,1,story) end
+      local series=story.id.."/"..(story.key:find("^INT%-EASE%-") and "policy" or "inventory").."/"
+      if story.rumour then pendingReviews[series..minute]=story end
+      if story.category==5 and (story.event=="tight" or story.event=="unconfirmed" or story.event=="easing") then
+        local earlier=pendingReviews[series..integer(n.reviewOf,story.asof<minute and story.asof or minute-5)]
+        if earlier then earlier.superseded=true end
       end
     end
     feed[#feed+1]=story
+  end
+  -- Scores depend on the event as well as the relationship. Cache only the
+  -- network, so opposite news on the same issuer never reuses the first signal.
+  for _,story in ipairs(feed) do
+    local topic=d.items[story.id]
+    if topic and story.category~=4 and not story.personal then
+      if web then
+        local key=story.id.."/"..story.market.."/"..story.other
+        if not cache[key] then
+          local links,roles={},{}
+          for _,s in ipairs(d.items) do
+            local role,tag=wire.role(s,topic,story)
+            if role then
+              links["s"..s.id]=tag
+              roles[s.id]=role
+            end
+          end
+          cache[key]={links=links,roles=roles}
+        end
+        story.links=cache[key].links
+        story.effects={}
+        for id,role in pairs(cache[key].roles) do
+          local side,why=wire.read(d.items[id],role,story)
+          story.effects["s"..id]={side=side,why=why}
+        end
+      elseif d.items[d.selected] then
+        local target=d.items[d.selected]
+        local role,tag=wire.role(target,topic,story)
+        if role then
+          story.reason=tag
+          story.impact,story.why=wire.read(target,role,story)
+          table.insert(d.related,1,story)
+        end
+      end
+    end
   end
   return feed
 end
@@ -1677,7 +1892,7 @@ local function showNews(t,d,narrow,rows,expanded)
     local match
     if related then
       match=n.reason and (not expanded or menu.relationScope==0 or (menu.relationScope==1 and n.reason==L("直接")) or (menu.relationScope==2 and n.reason~=L("直接")))
-    elseif narrow then match=n.category~=4
+    elseif narrow then match=n.category~=4 and not n.personal
     else match=channelMatch(n,menu.channel) end
     if match then
       items[#items+1]=n
@@ -1691,20 +1906,36 @@ local function showNews(t,d,narrow,rows,expanded)
   for j=first,last do
     local n=items[j]
     local id=n.id
-    local c=colors[n.category] or shade.soft
-    local label=stamp(n.minute).."  "..newsSource(n)
+    local status,c=wire.status(n)
+    local direction,ink=wire.impact(n,d)
+    local source=newsSource(n)
+    local label=stamp(n.minute).."  "..(narrow and related and status or source)
     local prefix=n.asof<n.minute and (L("[发生 ")..stamp(n.asof).."] ") or ""
-    if related then prefix="["..n.reason.." · "..d.items[id].code.."]  "..prefix end
+    local assessment=""
+    if related then
+      prefix="["..n.reason.." · "..d.items[id].code.."]  "..n.why.."  "..prefix
+      assessment=d.items[d.selected].code.."  "..direction.."    "
+    end
+    local tip=stamp(n.minute).."  "..source.." · "..status.."    "..assessment..prefix..n.text
     if menu.plainNews then
-      line(t,label.."   "..prefix..n.text,c)
+      line(t,stamp(n.minute).."  "..status.."  "..(related and (direction.."  ") or "")..source.."  "..prefix..n.text,related and ink or c)
     else
       local linked=id>0 and d.items[id]~=nil and (not related or id~=d.selected)
       local focus=not narrow and n.seat or nil
       local r=row(t,linked or focus~=nil)
       if linked then
-        button(r,1,2,label,function() choose(id) end,true,false,n.key.."   "..n.text,c)
-      else text(r,1,2,label,c) end
-      text(r,3,focus and 8 or 10,prefix..n.text,c,"left",n.key.."   "..prefix..n.text)
+        button(r,1,2,label,function() choose(id) end,true,false,tip,c)
+      else text(r,1,2,label,c,"center",tip,false,menu.bh) end
+      local x=3
+      if not narrow or not related then
+        text(r,x,1,status,c,"center",tip,true,menu.bh)
+        x=x+1
+      end
+      if related then
+        text(r,x,1,direction,ink,"center",tip,true,menu.bh)
+        x=x+1
+      end
+      text(r,x,(focus and 11 or 13)-x,prefix..n.text,related and ink or shade.normal,"left",tip,false,menu.bh)
       if focus then
         button(r,11,2,L("看席位"),function() board(d,nil,focus) end,true,shade.focus,L("查看该席位最新披露，当前持仓可能已变化。"))
       end
@@ -1722,7 +1953,7 @@ local function relatedPage(t,s,d,h)
     button(r,1+channel*3,3,label,function() menu.relationScope=channel;menu.subpage=1;rerender() end,true,menu.relationScope==channel)
   end
   button(r,10,3,L("全市场新闻"),function() menu.channel=0;go(3) end)
-  line(t,L("点左侧消息来源可切换到关联品种。关联标签仅标记信息来源，传闻与战报仍需核验。"),shade.soft)
+  line(t,L("点来源切换品种。利好和利空按当前标的解读，颜色跟随涨跌设置。灰色代表中性或证据不足。"),shade.soft)
   showNews(t,d,false,max(1,floor((h-t:getFullHeight())/menu.step)-1),true)
 end
 local function positions(t,d,small,rows)
@@ -1799,7 +2030,10 @@ local function contextLines(t,s,d,h)
   end
   if s.hint and available>0 then line(t,s.hint,shade.soft);available=available-1 end
   if (s.stress or 0)>0 and s.hq and available>0 then line(t,s.hq,shade.alert);available=available-1 end
-  if d.related[2] and available>0 then line(t,headline(d.related[2]),colors[d.related[2].category]);available=available-1 end
+  if d.related[2] and available>0 then
+    local _,ink=wire.impact(d.related[2],d)
+    line(t,headline(d.related[2]),ink);available=available-1
+  end
   if available>=1 and s.detail then line(t,s.detail,shade.soft) end
 end
 local function lowerPanel(t,s,d,h,small)
@@ -1826,7 +2060,8 @@ local function lowerPanel(t,s,d,h,small)
   end
   if small and active==1 and d.related[1] then
     local n=d.related[1]
-    button(row(t,true),1,12,headline(n),openRelated,true,shade.low,newsSource(n).."  "..n.text,colors[n.category] or shade.aqua,"left")
+    local _,ink=wire.impact(n,d)
+    button(row(t,true),1,12,headline(n),openRelated,true,shade.low,newsSource(n).."  "..headline(n),ink,"left")
   elseif small and active==4 then
     r=row(t,true)
     button(r,1,5,L("当前标的 ")..#d.related,function() menu.allFeed=false;menu.feedpage=1;rerender() end,true,not menu.allFeed)
@@ -2205,7 +2440,7 @@ local function help(t,d)
     explain(L("检索"),L("输入代码、公司、商品或已发现的总部，回车搜索。点现价或涨跌可排序。"))
     explain(L("公司资料"),L("点图表上方「公司详情」查看主营、站点、库存和上下游。部分站点需要先发现。"))
     explain(L("价格依据"),L("工厂产能、船厂缺料、贸易、战损和控制区会影响估值。市场还会消化预期。"))
-    explain(L("新闻"),L("点「相关消息」查看直接报道与关联动态。传闻可能延迟或被后续调查推翻。"))
+    explain(L("新闻"),L("相关消息按当前品种标出利好、利空或中性。颜色跟随涨跌设置。传闻可能被复核推翻。"))
     explain(L("图表"),L("切换分时或 K 线。鼠标指向图表，在上方读取时间、价格和开高低收。"))
     explain(L("持仓线"),L("绿色为持仓均价，橙色为强平价，金色为委托价。点持仓编号切换。"))
     explain(L("技术指标"),L("点 MA 或 MACD 切换指标。MACD 至少需要 26 个样本。"))

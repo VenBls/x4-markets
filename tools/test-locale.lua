@@ -106,6 +106,22 @@ for _,size in ipairs({{1920,1080,1},{1280,720,1.1}})do
      ["$seat"]=14,["$minute"]=10,["$text"]="ARG「仓位不菲特」对 ARG-07 增持 23 份，现持 100 份。"}}
   show();scan();assert(buttons[L("看席位")] and has(L("仓位不菲特")))
   click(L("看席位"));assert(ui.page==11 and ui.rankFocus==14 and has(L("专业交易员")));scan()
+  -- A pre-1.19 saved headline has only its original text. Its assessment must
+  -- survive a change of UI language as well as a later, explicitly tagged review.
+  local first=report("1-10","商会传闻",2,"ARG-01 货商称货源吃紧，五分钟后核验")
+  first["$id"]=ui.data.selected
+  packet["$news"]={first};show()
+  local item=assert(ui.data.related[1])
+  assert(item.impact==1 and item.status=="rumour" and item.why==L("议价增强"),item.text)
+  local follow=report("1-15","核验台",5,"ARG-01 缺货传闻未获证实")
+  follow["$id"]=first["$id"];follow["$minute"]=15;follow["$reviewOf"]=10;follow["$event"]="unconfirmed"
+  packet["$news"][2]=follow;show()
+  item=assert(ui.data.related[1])
+  assert(item.impact==0 and item.why==L("证据不足") and ui.data.related[2].superseded)
+  if language==44 then
+    assert(L("利好")=="Bullish" and L("利空")=="Bearish" and L("中性")=="Neutral")
+    assert(item.why=="Weak evidence")
+  end
   packet["$news"]=oldnews;show()
   click(L("交易台"))
 end
