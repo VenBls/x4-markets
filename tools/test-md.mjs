@@ -191,6 +191,61 @@ function moveMoney(w,op,amount){
   assert.equal(w.x.$Pending,'');
   return w.packet();
 }
+function deniedLoan(w,args,why){
+  const x=w.x;
+  const state=()=>[x.$Cash,x.$Debt,x.$Due,x.$Bank.$log.length,x.$Bank.$score,w.player.money,w.world.transfers.length];
+  const before=state();
+  w.request('loan',args);assert.equal(x.$Pending,'');assert.match(x.$Message,why);
+  w.request('confirm');assert.deepEqual(state(),before);
+}
+test('three-minute 1,128,232 Cr player account, full 50k approval, in-game expiry, no wallet debit',()=>{
+  for(const zeroEqualsNull of [false,true]){
+    const w=createSandbox(readFileSync(target,'utf8'),assert,{zeroEqualsNull}).makeWorld();
+    const x=w.x;
+    w.request('deposit',{$wirecr:1128232,$wirect:0});
+    w.request('confirm',{$confirmop:'deposit',$wirecr:1128232,$wirect:0});
+    w.step(3);
+    const b=x.$Bank,wallet=w.player.money;
+    assert.deepEqual([x.$Minute,x.$Cash,b.$grade,b.$score,b.$available,b.$profile.$high,b.$profile.$rising],[3,112823200,'AAA',100,5000000,0,3]);
+    w.runCue('Input',{param3:{$cmd:'loan',$rev:x.$Revision,$loanhi:5,$loanlo:0,$term:2}});
+    assert.equal(x.$Pending,'loan',x.$Message);
+    assert.equal(x.$Cash,112823200);assert.equal(x.$Debt,0);
+    const quoteRev=x.$Revision;
+    w.cmd('confirm');assert.match(x.$Message,/借款到账/);
+    assert.deepEqual([x.$Cash,x.$NAV,b.$principal,b.$interest,x.$Debt,x.$Due,b.$available],[117823200,112723200,5000000,100000,5100000,123,0]);
+    assert.equal(w.packet().$wallet.$available,112723200);
+    w.cmd('confirm',0,quoteRev);assert.equal(x.$Cash,117823200);assert.equal(b.$log.length,1);
+    fastForward(w,119);assert.equal(x.$Debt,5100000);assert.equal(x.$Cash,117823200);
+    w.step();assert.equal(x.$Debt,0);assert.equal(x.$Cash,112723200);assert.equal(b.$settled,1);
+    assert.equal(w.player.money,wallet);assert.deepEqual(w.world.transfers,[-112823200]);
+  }
+});
+test('native loan encoding, malformed amounts, changing limits, issuance, term and stale quote rejection',()=>{
+  const w=priorAccount(),x=w.x,valid={$loanhi:5,$loanlo:0,$term:2};
+  for(const term of [0,1,2.5,3,9,11,'2',null])deniedLoan(w,{...valid,$term:term},/期限无效/);
+  for(const fields of [{$loanlo:1},{$loanhi:2},{$loanhi:0,$loanlo:0},{...valid,$loanhi:-1},{...valid,$loanhi:2.5},
+    {...valid,$loanlo:10000},{...valid,$loanlo:'0'},{...valid,$loanlo:0.5},{...valid,$amount:5000000},
+    {...valid,$loanhi:214748,$loanlo:3648}])deniedLoan(w,{$term:2,...fields},/金额无效/);
+  deniedLoan(w,{...valid,$loanlo:1},/超过当前可借额度/);
+  deniedLoan(w,{...valid,$qty:1},/混入/);
+  x.$Apply=60;deniedLoan(w,valid,/发行审核/);x.$Apply=-1;
+  w.request('loan',valid);const rev=x.$Revision;
+  w.step();w.cmd('confirm',0,rev);assert.equal(x.$Debt,0);assert.equal(x.$Cash,10000000);
+  w.request('loan',valid);assert.equal(x.$Pending,'loan');
+  x.$Bank.$score=70;w.request('confirm');assert.match(x.$Message,/超过当前可借额度/);assert.equal(x.$Debt,0);
+  x.$Bank.$score=39;deniedLoan(w,valid,/守约分不足/);
+});
+test('bank requests at each digit boundary preserve all whole credits through single-precision event fields',()=>{
+  for(const amount of [1,9999,10000,20000,50000,50001,16777217,30050001,2147483647]){
+    const w=makeWorld(),x=w.x;
+    x.$Cash=500000000000;x.$CreditFile.$high=x.$Cash;
+    w.cmd('open');assert.equal(x.$Bank.$limit,214748364700);
+    w.trade('loan',{$loanhi:Math.fround(Math.floor(amount/10000)),$loanlo:Math.fround(amount%10000),$term:4});
+    assert.equal(x.$Bank.$principal,amount*100);
+    assert.equal(x.$Debt,amount*100+Math.ceil(amount*360/100));assert.equal(x.$Cash,500000000000+amount*100);
+    assert.deepEqual(w.world.transfers,[]);
+  }
+});
 function vessel(ctx,owner,id,role='fight',size='l',value=500000000,sector){
   const ship={trueowner:ctx.faction[owner],id,primarypurpose:role,fight:role==='fight',class:size,
     isclass:{ship_l:size==='l',ship_m:size==='m',ship_xl:size==='xl'},sector:sector||ctx.world.sectors.find(a=>a.owner===ctx.faction[owner]),
@@ -513,7 +568,7 @@ test('large history-backed loans clear the former caps and check the personal ce
   for(let i=0;i<6;i++)moveMoney(w,'deposit',1000000000);
   w.step(15);assert.equal(b.$limit,3005000000);
   const initial=x.$Cash;
-  w.trade('loan',{$term:2,$amount:b.$limit+100});assert.equal(x.$Debt,0);
+  deniedLoan(w,{$term:2,$amount:b.$limit+100},/超过当前可借额度/);
   w.request('loan',{$term:2,$amount:214748364800});assert.equal(x.$Pending,'');
   w.request('deposit',{$amount:1000000100});assert.equal(x.$Pending,'');
   w.trade('loan',{$term:2,$amount:3005000000});
@@ -542,7 +597,7 @@ test('loan calculator, exact-cent rounding, terms and automatic settlement witho
     assert.equal(bank.$bp,rate);assert.equal(bank.$interest,fee);
     assert.equal(x.$Due,60*term);assert.equal(x.$Cash,10000000+amount);
     assert.equal(x.$Debt,amount+fee);
-    w.trade('loan',{$amount:100,$term:2});assert.equal(x.$Debt,amount+fee);
+    deniedLoan(w,{$amount:100,$term:2},/未结清/);assert.equal(x.$Debt,amount+fee);
     fastForward(w,60*term-15);assert.ok(bank.$warned&&x.$Debt>0);
     fastForward(w,15);assert.equal(x.$Debt,0);assert.equal(x.$Cash,10000000-fee);
     assert.equal(bank.$settled,1);assert.equal(bank.$misses,0);
@@ -554,7 +609,7 @@ test('invalid or over-limit borrowing rejected, partial early payment preserves 
   for(const q of [{},{$term:2},{$amount:1000},{$amount:10,$term:2},{$amount:12345,$term:2},{$amount:1000,$term:'2'},{$amount:1e9+1,$term:2},{$amount:10,$term:9}]){
     w.request('loan',q);assert.equal(x.$Pending,'');assert.equal(x.$Debt,0);
   }
-  w.trade('loan',{$amount:5000100,$term:4});assert.equal(x.$Debt,0);
+  deniedLoan(w,{$amount:5000100,$term:4},/超过当前可借额度/);
   w.trade('loan',{$amount:5000000,$term:2});
   x.$Cash=174201;w.trade('repay');assert.equal(x.$Cash,0);assert.equal(x.$Debt,5100000-174201);
   assert.equal(x.$Bank.$score,100);assert.equal(x.$Bank.$misses,0);
@@ -576,7 +631,7 @@ test('short automatic debit, retries, non-compounding fee, downgrade, credit and
   x.$Cash=x.$Debt+10000000;w.step();assert.equal(x.$Debt,0);assert.equal(b.$cured,1);
   assert.equal(b.$limit,2500000);assert.equal(x.$Cash,10000000);
   x.$Streak=100;w.trade('issue');assert.equal(x.$Apply,-1);
-  w.trade('loan',{$amount:2600000,$term:2});assert.equal(x.$Debt,0);
+  deniedLoan(w,{$amount:2600000,$term:2},/超过当前可借额度/);
   w.trade('loan',{$amount:1000000,$term:2});assert.equal(x.$Debt,1040000);
   w.trade('repay');fastForward(w,59);assert.equal(b.$score,73);
   fastForward(w,1);assert.equal(b.$score,75);assert.equal(b.$grade,'AA');
@@ -623,7 +678,7 @@ test('new 1.14 account: zero grant, no credit before funding and no hidden barri
     };
     checkEmpty();
     w.trade('buy',{$qty:1});w.trade('long',{$qty:1,$lev:100});
-    w.trade('loan',{$amount:100,$term:2});moveMoney(w,'withdraw',1);
+    deniedLoan(w,{$amount:100,$term:2},/尚无可借额度/);moveMoney(w,'withdraw',1);
     assert.equal(x.$Positions.length,0);assert.equal(x.$Debt,0);
     w.cmd('leave');w.step();w.cmd('open');checkEmpty();
     moveMoney(w,'deposit',350001);
@@ -963,7 +1018,7 @@ test('missing plants halt first, then delist and liquidate, recover only after r
 test('no credit when stock, margin, loan or permissions are invalid',()=>{
   const w=benchmark(),h=w.book()[0];w.cmd('qty',1000);w.execute('buy');assert.equal(h.$qty,0);
   w.execute('sell');w.execute('close');assert.equal(w.x.$Cash,10000000);
-  w.execute('loan50');w.execute('loan20');assert.equal(w.x.$Cash,15000000);
+  w.execute('loan50');w.cmd('loan20');assert.equal(w.x.$Pending,'');assert.match(w.x.$Message,/未结清/);assert.equal(w.x.$Cash,15000000);
   w.execute('repay');assert.equal(w.x.$Cash,9900000);
   w.cmd('select',10);w.execute('long');assert.equal(w.book()[9].$lots,0);
 });

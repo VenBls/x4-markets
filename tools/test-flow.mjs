@@ -5,14 +5,15 @@ import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 
-export function runFlow(world,prefix){
+// The same event boundary drives the lightweight UI and X4's own Helper.
+// The optional callback can change the test world between genuine UI actions.
+export function runDeskSession(world,prefix,script,advance,observe=()=>{}){
   const {lua,lauxlib,lualib,to_luastring:ls}=createRequire(resolve(prefix,'package.json'))('fengari');
   const L=lauxlib.luaL_newstate();
   lualib.luaL_openlibs(L);
   const {x,runCue,packet}=world;
   world.world.transferResult=0;
   world.cmd('leave');
-  Object.assign(world.book()[4],{$price:10745,$ref:10745,$ceiling:11820,$bottom:9671,$band:0});
   let error,events=0;
   function push(v){
     if(v==null)lua.lua_pushnil(L);
@@ -39,22 +40,39 @@ export function runFlow(world,prefix){
     lua.lua_pushnil(L);
     while(lua.lua_next(L,1)){
       const key=lua.lua_tojsstring(L,-2);
-      assert.match(key,/^(cmd|rev|symbol|ticket|qty|lev|limit|amount|term|value|confirmop|confirmamount|wirecr|wirect|trigger|autocap)$/);
+      assert.match(key,/^(cmd|rev|symbol|ticket|qty|lev|limit|amount|term|loanhi|loanlo|value|confirmop|confirmamount|wirecr|wirect|trigger|autocap)$/);
       payload['$'+key]=lua.lua_type(L,-1)===lua.LUA_TNUMBER?Math.fround(lua.lua_tonumber(L,-1)):lua.lua_tojsstring(L,-1);
       lua.lua_pop(L,1);
     }
     events++;
     runCue('Input',{param3:payload});
+    observe(payload,packet());
     push(packet());return 1;
   });
   register('nextQuote',()=>{
+    const action=lua.lua_gettop(L)?lua.lua_tojsstring(L,1):'next';
+    const minutes=lua.lua_gettop(L)>1?lua.lua_tonumber(L,2):1;
+    advance(action,minutes);
+    observe({action,minutes},packet());
+    push(packet());return 1;
+  });
+  try {
+    const result=lauxlib.luaL_dostring(L,ls(script));
+    if(error)throw error;
+    if(result!==lua.LUA_OK)throw Error(lua.lua_tojsstring(L,-1));
+    return events;
+  } finally {lua.lua_close(L)}
+}
+export function runFlow(world,prefix){
+  const {x,packet}=world;
+  Object.assign(world.book()[4],{$price:10745,$ref:10745,$ceiling:11820,$bottom:9671,$band:0});
+  const advance=()=>{
     // Pin the exogenous quote and the operating anchor for this
     // exact-cent UI test, independently of price discovery tests.
     const s=world.book()[4];s.$price=10789;
     Object.assign(s.$valuation,{$base:10789,$fair:10789,$target:10789,$premium:0});
     world.step();
-    push(packet());return 1;
-  });
+  };
   const stub=readFileSync(new URL('./test-menu.lua',import.meta.url),'utf8').split('-- Optional plain layout trace')[0];
   const script=stub+`
 dofile('extension/x4m_exchange/ui/market.lua')
@@ -163,13 +181,9 @@ action('返回资料','scope');assert(ui.page==7 and ui.data.survey==nil)
 click('返回交易台');assert(ui.page==1)
 action('关闭','leave')
 `;
-  try{
-    const result=lauxlib.luaL_dostring(L,ls(script));
-    if(error)throw error;
-    if(result!==lua.LUA_OK)throw Error(lua.lua_tojsstring(L,-1));
-    assert.equal(x.$Positions.length,0);assert.equal(x.$Cash,10000735-9000);
-    assert.deepEqual(world.world.transfers,[-392851699,392851699,-10000000,735,-735]);
-    assert.equal(x.$Visible,false);assert.equal(packet(),undefined);
-    console.log('Lua / MD offline round trip passed: '+events+' UI events. Account and window agree through trigger orders, automatic funding, custom exits, withdrawals and close.');
-  }finally{lua.lua_close(L)}
+  const events=runDeskSession(world,prefix,script,advance);
+  assert.equal(x.$Positions.length,0);assert.equal(x.$Cash,10000735-9000);
+  assert.deepEqual(world.world.transfers,[-392851699,392851699,-10000000,735,-735]);
+  assert.equal(x.$Visible,false);assert.equal(packet(),undefined);
+  console.log('Lua / MD offline round trip passed: '+events+' UI events. Account and window agree through trigger orders, automatic funding, custom exits, withdrawals and close.');
 }

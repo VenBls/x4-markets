@@ -147,7 +147,7 @@ local function review(cmd,extra)
   local d=menu.data
   if not d or pending(d) or menu.reviewSent then return end
   extra=extra or {}
-  extra.symbol=d.selected
+  if cmd~="loan" then extra.symbol=d.selected end
   menu.reviewSent=true
   menu.feedback=nil
   send(cmd,0,extra)
@@ -345,7 +345,7 @@ local function header(t,d)
     text(r,1,8,"请核对  "..reviewText(d),shade.gold)
     local transfer=d.pending=="deposit" or d.pending=="withdraw"
     button(r,9,2,"确认执行",function()
-      send("confirm",0,transfer and {confirmop=d.pending,confirmamount=d.amount,rev=d.rev} or nil)
+      send("confirm",0,transfer and {confirmop=d.pending,confirmamount=d.amount,rev=d.rev} or {rev=d.rev})
     end,true,transfer and shade.buy or shade.action,transfer and "确认后立即改变游戏钱包余额" or "按本次行情执行，下一轮报价会作废待确认操作")
     button(r,11,2,"取消",function() send("dismiss") end)
   else
@@ -1756,7 +1756,18 @@ local function submitBank(q,op,amount,term)
     touch("金额或期限已变，请核对最新预览。")
     return
   end
-  review(op,{amount=amount,term=term})
+  if op=="loan" then
+    -- Keep each part exact over a single-precision event, even for a
+    -- 2,147,483,647 Cr line of credit. The banker rebuilds cents in MD.
+    local credits=tonumber(amount)/100
+    if credits~=floor(credits) or credits<1 or credits>2147483647 then
+      touch("请重新输入整数 Cr 的借款金额。")
+      return
+    end
+    review("loan",{loanhi=floor(credits/10000),loanlo=credits%10000,term=tonumber(term)})
+  else
+    review(op,{amount=amount})
+  end
 end
 local function wireReceipt(t,w)
   local v=w.last
@@ -1847,17 +1858,20 @@ local function loans(t,d)
     text(r,5,4,d.cash<d.debt and ("还款缺口  "..cash(d.debt-d.cash).." Cr") or "股票账户余额足够",d.cash<d.debt and shade.alert or shade.confirm)
     button(r,9,4,aim.repay,function() review("repay") end,d.cash>0,shade.action,"用股票可用资金还款，不足时部分还款")
   else
-    local a=b.profile
-if a then
-line(t,"个人授信    /    资金基础  "..cash(a.base).."    操盘加成  +"..cash(a.tradePlus).."    还款加成  +"..cash(a.payPlus).."    评级比例  "..b.ratio.."%",shade.aqua,shade.low)
-line(t,"当前可借 "..group((b.available or 0)/100).." Cr    历史资金规模 "..cash(a.high).." Cr    同时限一笔，详见「信用报告」。",shade.soft)
-end
+    local a,available=b.profile,b.available or 0
+    if a then
+      line(t,"个人授信    /    资金基础  "..cash(a.base).."    操盘加成  +"..cash(a.tradePlus).."    还款加成  +"..cash(a.payPlus).."    评级比例  "..b.ratio.."%",shade.aqua,shade.low)
+      line(t,"当前可借 "..group(available/100).." Cr    历史资金规模 "..cash(a.high).." Cr    同时限一笔，详见「信用报告」。",shade.soft)
+      if a.now>a.high then
+        line(t,"净资金连续高于历史规模 "..(a.rising or 0).."/15 个游戏分钟。满 15 分钟按期间最低值更新，现有额度可先用。",shade.soft)
+      end
+    end
     local r=row(t,true)
     text(r,1,2,"借款金额  Cr",shade.normal)
     amountEdit(r,3,4,"借款金额",q,true)
-    button(r,7,2,"20,000",function() putAmount(q,2000000) end,b.limit>=2000000)
-    button(r,9,2,"50,000",function() putAmount(q,5000000) end,b.limit>=5000000)
-    button(r,11,2,"全部额度",function() putAmount(q,b.limit) end,b.limit>0)
+    button(r,7,2,"20,000",function() putAmount(q,2000000) end,available>=2000000)
+    button(r,9,2,"50,000",function() putAmount(q,5000000) end,available>=5000000)
+    button(r,11,2,"全部额度",function() putAmount(q,available) end,available>0)
     r=row(t,true)
     for i,h in ipairs(b.terms) do
       local hours=h
@@ -1867,8 +1881,10 @@ end
     local bp,interest=quoteLoan(b,amount,term)
     local why
     if d.apply>=0 then why="发行审核期间暂停借款。"
-    elseif b.limit==0 then why="当前无可用授信，请在信用报告中核对守约分和历史记录。"
-    elseif amount<=0 or amount>b.limit then why="请输入 1 至 "..group(b.limit/100).." 的整数 Cr。" end
+    elseif b.ratio==0 then why="守约分不足 40，暂停授信。"
+    elseif available<=0 then why="尚无可借额度，请先入金或查看信用报告。"
+    elseif amount<=0 or amount>available then why="请输入 1 至 "..group(available/100).." 的整数 Cr。"
+    elseif bp<=0 then why="请重新选择借款期限。" end
     line(t,"整期利率 "..percent(bp).."    利息 "..cash(interest).." Cr    本息合计 "..cash(amount+interest).." Cr    到期 "..stamp(d.minute+term*60),shade.gold,shade.panel)
     r=row(t,true)
     text(r,1,8,why or ("到账后股票可用  "..cash(d.cash+amount).." Cr    下一步在顶部核对"),why and shade.alert or shade.normal)

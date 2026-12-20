@@ -2832,6 +2832,12 @@
         <set_value name="$Bank.$available" exact="if Exchange.$Debt gt 0 or Exchange.$Apply ge 0 then 0L else $Bank.$limit"/>
         <set_value name="$Bank.$eligible" exact="$Bank.$score ge 90"/>
         <set_value name="$Bank.$profile" exact="table[$from=$Profile.$from,$high=$Profile.$high,$observed=$Profile.$window.count,$now=$CurrentCapital,$accepted=$Recognised,$base=$Base,$turnover=$Profile.$turnover,$tickets=$Profile.$tickets,$tradePlus=$TradePlus,$repaid=$Profile.$repaid,$good=$Profile.$good,$payPlus=$PayPlus]"/>
+        <!-- Leading zero samples do not count towards the first funded window. -->
+        <set_value name="$Bank.$profile.$rising" exact="0"/>
+        <do_for_each in="$Profile.$window" name="$CreditSample">
+          <do_if value="$CreditSample gt $Profile.$high"><set_value name="$Bank.$profile.$rising" operation="add"/></do_if>
+          <do_else><set_value name="$Bank.$profile.$rising" exact="0"/></do_else>
+        </do_for_each>
       </actions>
     </library>
     <library name="BankRecord" purpose="include_actions">
@@ -2840,17 +2846,80 @@
         <do_if value="Exchange.$Bank.$log.count gt 32"><remove_value name="Exchange.$Bank.$log.{1}"/></do_if>
       </actions>
     </library>
-    <library name="Originate" purpose="include_actions">
+    <!-- The normal sell/buy ticket has no bearing on a loan. Accept whole
+         credits in two small integer pieces from the native menu. Never apply
+         modulus or list indexof to raw numeric values from a Lua event. -->
+    <library name="LoanRequest" purpose="include_actions">
+      <actions>
+        <set_value name="$Principal" exact="0L"/>
+        <set_value name="$LoanHours" exact="0"/>
+        <do_if value="$Command == 'loan'">
+          <do_if value="(typeof @$Request.$term).isnumeric and $Request.$term ge 1 and $Request.$term le 10 and $Request.$term == ($Request.$term)i">
+            <set_value name="$LoanHours" exact="($Request.$term)i"/>
+          </do_if>
+          <do_if value="$Request.$loanhi? or $Request.$loanlo?">
+            <do_if value="not $Request.$amount? and (typeof @$Request.$loanhi).isnumeric and $Request.$loanhi ge 0 and $Request.$loanhi le 214748 and $Request.$loanhi == ($Request.$loanhi)i and (typeof @$Request.$loanlo).isnumeric and $Request.$loanlo ge 0 and $Request.$loanlo le 9999 and $Request.$loanlo == ($Request.$loanlo)i">
+              <set_value name="$Principal" exact="(($Request.$loanhi)L * 10000L + ($Request.$loanlo)L) * 100L"/>
+            </do_if>
+          </do_if>
+          <!-- Prior menus sent the principal as a single number of cents. -->
+          <do_elseif value="(typeof @$Request.$amount).isnumeric and $Request.$amount ge 100 and $Request.$amount le 214748364700L and $Request.$amount == ($Request.$amount)L">
+            <set_value name="$Principal" exact="($Request.$amount)L"/>
+          </do_elseif>
+        </do_if>
+        <do_else>
+          <set_value name="$LoanHours" exact="2"/>
+          <set_value name="$Principal" exact="if $Command == 'loan20' then 2000000L else 5000000L"/>
+        </do_else>
+        <include_actions ref="NetValue"/>
+        <include_actions ref="LoanTerms"/>
+        <do_if value="$Request.$wirecr? or $Request.$wirect? or $Request.$ticket? or $Request.$lev? or $Request.$qty? or $Request.$limit? or $Request.$autocap? or $Request.$trigger?">
+          <set_value name="Exchange.$Message" exact="'借款请求中混入其他操作，请重新打开星海信贷。'"/>
+        </do_if>
+        <do_elseif value="$LoanError != ''"><set_value name="Exchange.$Message" exact="$LoanError"/></do_elseif>
+        <do_else>
+          <set_value name="Exchange.$Amount" exact="$Principal"/>
+          <set_value name="Exchange.$Term" exact="$LoanHours"/>
+          <set_value name="Exchange.$Pending" exact="$Command"/>
+          <set_value name="Exchange.$Message" exact="'请在顶部核对借款金额、期限和本息。'"/>
+        </do_else>
+      </actions>
+    </library>
+    <library name="LoanTerms" purpose="include_actions">
       <actions>
         <include_actions ref="CreditTerms"/>
-        <set_value name="$Tenor" exact="$Bank.$terms.indexof.{Exchange.$Term}"/>
-        <set_value name="$Principal" exact="(Exchange.$Amount)L"/>
-        <do_if value="Exchange.$Debt gt 0 or Exchange.$Apply ge 0">
-          <set_value name="$Answer" exact="'需先还清借款，且无在审发行。'"/>
+        <set_value name="$Tenor" exact="0"/>
+        <do_for_each in="$Bank.$terms" name="$OfferedHours" counter="$TermSlot">
+          <do_if value="$OfferedHours == $LoanHours"><set_value name="$Tenor" exact="$TermSlot"/></do_if>
+        </do_for_each>
+        <set_value name="$LoanError" exact="''"/>
+        <do_if value="$Tenor == 0">
+          <set_value name="$LoanError" exact="'借款期限无效，请选 2、4、8 或 10 个游戏小时。'"/>
         </do_if>
-        <do_elseif value="$Tenor == 0 or $Principal lt 100 or ($Principal % 100) != 0 or $Principal gt $Bank.$limit">
-          <set_value name="$Answer" exact="'请核对期限和授信额度。借款须为整数 Cr。'"/>
+        <do_elseif value="$Principal lt 100L or $Principal gt 214748364700L or ($Principal % 100L) != 0">
+          <set_value name="$LoanError" exact="'借款金额无效，请输入至少 1 Cr 的整数金额。'"/>
         </do_elseif>
+        <do_elseif value="Exchange.$Debt gt 0">
+          <set_value name="$LoanError" exact="'已有未结清的贷款，请先偿还再借款。'"/>
+        </do_elseif>
+        <do_elseif value="Exchange.$Apply ge 0">
+          <set_value name="$LoanError" exact="'发行审核期间暂停借款。'"/>
+        </do_elseif>
+        <do_elseif value="$Bank.$available le 0">
+          <set_value name="$LoanError" exact="if $Bank.$ratio == 0 then '守约分不足 40，暂停授信。' else '尚无可借额度，请先入金或查看信用报告。'"/>
+        </do_elseif>
+        <do_elseif value="$Principal gt $Bank.$available">
+          <set_value name="$LoanError" exact="'超过当前可借额度 %s，请按最新额度重新申请。'.[(($Bank.$available)ct).formatted.{'%cs'}]"/>
+        </do_elseif>
+      </actions>
+    </library>
+    <library name="Originate" purpose="include_actions">
+      <actions>
+        <!-- Confirm the saved quote against live credit, never client totals. -->
+        <set_value name="$Principal" exact="(Exchange.$Amount)L"/>
+        <set_value name="$LoanHours" exact="Exchange.$Term"/>
+        <include_actions ref="LoanTerms"/>
+        <do_if value="$LoanError != ''"><set_value name="$Answer" exact="$LoanError"/></do_if>
         <do_else>
           <set_value name="$Bank.$legacy" exact="false"/>
           <set_value name="$Bank.$principal" exact="$Principal"/>
@@ -3842,18 +3911,18 @@
                 </do_elseif>
                 <do_elseif value="$Command == 'colors'"><set_value name="Exchange.$RedUp" exact="not Exchange.$RedUp"/></do_elseif>
                 <do_elseif value="$Command == 'dismiss'"><set_value name="Exchange.$Message" exact="'已取消待确认操作'"/></do_elseif>
-                <do_elseif value="['buy','sell','long','short','close','add','fund','increase','reduce','bid','ask','limitlong','limitshort','cancel','guard','autofund','stopfund','atexit','noexit','loan','loan20','loan50','repay','deposit','withdraw','subscribe','unsubscribe','issue'].indexof.{$Command}">
+                <do_elseif value="$Command == 'loan' or $Command == 'loan20' or $Command == 'loan50'">
+                  <include_actions ref="LoanRequest"/>
+                </do_elseif>
+                <do_elseif value="['buy','sell','long','short','close','add','fund','increase','reduce','bid','ask','limitlong','limitshort','cancel','guard','autofund','stopfund','atexit','noexit','repay','deposit','withdraw','subscribe','unsubscribe','issue'].indexof.{$Command}">
                   <set_value name="$ValidTicket" exact="not $Request.$symbol? or $Request.$symbol == Exchange.$Pick"/>
                   <do_if value="$Request.$qty? and not ((typeof @$Request.$qty).isnumeric and $Request.$qty ge 1 and $Request.$qty le 1000000 and $Request.$qty == ($Request.$qty)i)"><set_value name="$ValidTicket" exact="false"/></do_if>
                   <do_if value="$Request.$lev? and not ((typeof @$Request.$lev).isnumeric and $Request.$lev ge 2 and $Request.$lev le 100 and $Request.$lev == ($Request.$lev)i)"><set_value name="$ValidTicket" exact="false"/></do_if>
-                  <do_if value="$Request.$amount? and not ((typeof @$Request.$amount).isnumeric and $Request.$amount ge 1 and $Request.$amount le (if $Command == 'loan' then 214748364700L else 1000000000L) and $Request.$amount == ($Request.$amount)L)"><set_value name="$ValidTicket" exact="false"/></do_if>
+                  <do_if value="$Request.$amount? and not ((typeof @$Request.$amount).isnumeric and $Request.$amount ge 1 and $Request.$amount le 1000000000L and $Request.$amount == ($Request.$amount)L)"><set_value name="$ValidTicket" exact="false"/></do_if>
                   <do_if value="$Request.$ticket? and not ((typeof @$Request.$ticket).isnumeric and $Request.$ticket ge 0 and $Request.$ticket le 2000000000 and $Request.$ticket == ($Request.$ticket)i)"><set_value name="$ValidTicket" exact="false"/></do_if>
                   <do_if value="$Request.$limit? and not ((typeof @$Request.$limit).isnumeric and $Request.$limit ge 0 and $Request.$limit le 10000000 and $Request.$limit == ($Request.$limit)i)"><set_value name="$ValidTicket" exact="false"/></do_if>
                   <do_if value="['increase','reduce','fund','autofund','stopfund','atexit','noexit'].indexof.{$Command} and (not $Request.$ticket? or @$Request.$ticket == 0)"><set_value name="$ValidTicket" exact="false"/></do_if>
-                  <do_if value="['loan','withdraw','deposit'].indexof.{$Command} and not $Request.$amount?"><set_value name="$ValidTicket" exact="false"/></do_if>
-                  <do_if value="$Command == 'loan' and $ValidTicket and (not (typeof @$Request.$term).isnumeric or not Exchange.$Bank.$terms.indexof.{$Request.$term} or ($Request.$amount % 100) != 0)">
-                    <set_value name="$ValidTicket" exact="false"/>
-                  </do_if>
+                  <do_if value="['withdraw','deposit'].indexof.{$Command} and not $Request.$amount?"><set_value name="$ValidTicket" exact="false"/></do_if>
                   <set_value name="$RequestedTrigger" exact="if not $Request.$trigger? then 0 else $Request.$trigger"/>
                   <set_value name="$Budget" exact="if not $Request.$autocap? then 0L else $Request.$autocap"/>
                   <do_if value="not (typeof $RequestedTrigger).isnumeric or not [-1,0,1].indexof.{$RequestedTrigger} or ($RequestedTrigger != 0 and (not ['bid','ask','limitlong','limitshort','atexit'].indexof.{$Command} or not $Request.$limit? or not $ValidTicket or $Request.$limit lt 1)) or ($Command == 'atexit' and $RequestedTrigger == 0)">
@@ -3868,8 +3937,7 @@
                     <set_value name="Exchange.$Qty" exact="if not $Request.$qty? then Exchange.$Qty else ($Request.$qty)i"/>
                     <set_value name="Exchange.$Lev" exact="if not $Request.$lev? then Exchange.$Lev else ($Request.$lev)i"/>
                     <set_value name="Exchange.$Amount" exact="if not $Request.$amount? then 50000L else ($Request.$amount)L"/>
-                    <set_value name="Exchange.$Term" exact="if $Command == 'loan' then ($Request.$term)i else 2"/>
-                    <do_if value="$Command == 'loan20' or $Command == 'loan50'"><set_value name="Exchange.$Amount" exact="if $Command == 'loan20' then 2000000 else 5000000"/></do_if>
+                    <set_value name="Exchange.$Term" exact="2"/>
                     <set_value name="Exchange.$Ticket" exact="if not $Request.$ticket? then 0 else ($Request.$ticket)i"/>
                     <set_value name="Exchange.$Limit" exact="if not $Request.$limit? then 0 else ($Request.$limit)i"/>
                     <set_value name="Exchange.$Pending" exact="$Command"/>

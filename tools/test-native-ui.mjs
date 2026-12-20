@@ -4,6 +4,7 @@ import {readFileSync,openSync,readSync,closeSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
+import {runPlayer} from './test-player.mjs';
 import assert from 'node:assert/strict';
 const game=resolve(process.argv[2]);
 const lua=join(resolve(process.argv[3]),'node_modules/fengari-node-cli/src/lua-cli.js');
@@ -37,7 +38,7 @@ assert.equal(createHash('sha256').update(source).digest('hex'),
   'The local X4 UI helper changed. Re-check the descriptor adapter against this build before running it.');
 const widgets=source.split('\n').slice(3079,6599).join('\n');
 const prelude=`
-local ui,signal,quote,request,clicks
+local ui,signal,quote,request,clicks,edits
 local parent={name="InteractMenu",prepareActions=function() return true end,insertInteractionContent=function() end}
 local zoom=1
 local frames,descriptors,graphs,panes=0,0,0,0
@@ -151,6 +152,7 @@ end
 const tests=`
 function widgetPrototypes.frame:display()
   graphCount=0
+  edits={}
   local bounds={}
   for j,t in ipairs(self.content) do
     local a=t.properties
@@ -166,6 +168,7 @@ function widgetPrototypes.frame:display()
     bounds[j]={x=a.x,y=a.y,w=a.width,h=height}
     for _,r in ipairs(t.rows) do
       for _,c in ipairs(r) do
+        if c.handlers and c.handlers.onEditBoxActivated then edits[c.properties.description]=c.handlers end
         if c.type=="button" and c.properties.active then
           local label=c.properties.text.text
           clicks[label]=c.handlers.onClick;clicks[j.."/"..label]=c.handlers.onClick
@@ -303,8 +306,15 @@ end
 assert(graphs>10 and panes>100 and descriptors>800)
 print(string.format("X4 9.00 offline Helper passed: top tabs with SETA and lock, actual axis labels, %d frames, %d panes, %d widget descriptors, %d graphs. No game runtime.",frames,panes,descriptors,graphs))
 `;
-const result=spawnSync(process.execPath,[lua,'-'],{input:[prelude,widgets,top,dockTop,makeAxis,tests].join('\n'),encoding:'utf8',maxBuffer:256*1024});
+const helper=[prelude,widgets,top,dockTop,makeAxis].join('\n');
+const player=[helper,tests.split('receive("empty-account")')[0]].join('\n');
+if(process.argv.includes('--player-only')){
+  runPlayer(player,resolve(process.argv[3]));
+} else {
+const result=spawnSync(process.execPath,[lua,'-'],{input:[helper,tests].join('\n'),encoding:'utf8',maxBuffer:256*1024});
 if(result.error)throw result.error;
 if(result.stderr)process.stderr.write(result.stderr);
 if(result.status!==0||!result.stdout.includes('X4 9.00 offline Helper passed:'))process.exitCode=1;
 process.stdout.write(result.stdout);
+if(!process.exitCode)runPlayer(player,resolve(process.argv[3]));
+}
