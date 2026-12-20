@@ -1,6 +1,13 @@
-# 星海交易所 · GitHub 与 Steam 创意工坊发布预案
+# 星海交易所 · GitHub 与 Steam 创意工坊发布指南
 
-1.19 测试版沿用现有工坊条目。更新期间保持仅自己可见，公开发布另行决定。离线准备不会分配工坊 ID、提交作品或配置网页助手自动运行。
+1.19 沿用同一件作品的[简中页面](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=schinese)和[英文页面](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=english)。后续版本用 `update` 更新原条目。离线准备不会分配工坊 ID、提交作品或配置网页助手自动运行。
+
+## 作品页面设置
+
+- 在作品页的「所有者控制」里将可见性设为「公开」。Steamworks 对应的[公开值为 0](https://partner.steamgames.com/doc/api/ISteamRemoteStorage#ERemoteStoragePublishedFileVisibility)。要让玩家能搜索到作品，避免选成「不公开列出」。
+- 「必需物品」和「必需 DLC」都留空。工坊包只需要 X4 9.00 及以上。清单中 900 是游戏版本要求，UI 中三个 `ego_` 依赖由游戏提供。派系根据本局已加载的内容识别。外部网页组件只用于另行构建的版本。
+- [GitHub 仓库](https://github.com/VenBls/x4-markets)在双语正文末尾提供可选的源码入口。维护标题与说明时，每个语言的两个字段一起提交。单独提交简中说明时，Steam 可能清空该语言的标题。
+- [Steam 官方上传流程](https://partner.steamgames.com/doc/features/workshop/implementation)说明了协议确认要求。若提交回执提示需要协议，作者须本人查看[工坊协议](https://steamcommunity.com/workshop/workshoplegalagreement/)。按作品页提示处理确认或审核，再以未登录身份检查两种语言的标题、说明、封面与订阅按钮。公开设置和未登录可见性需要分别核对。
 
 ## 费用与账号
 

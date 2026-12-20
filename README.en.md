@@ -1,6 +1,6 @@
 # X4 Markets - Exchange
 
-[简体中文](README.md) · **English** · 1.19 beta
+[简体中文](README.md) · **English** · 1.19 · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=english)
 
 <!-- workshop:start -->
 A shipyard has twenty hulls on order and no Hull Parts. Do you back the supplier, short the shipyard or deliver the missing cargo yourself?
@@ -24,9 +24,13 @@ A shipyard has twenty hulls on order and no Hull Parts. Do you back the supplier
 
 ## Before you play
 
-Built for X4 9.00 in English and Simplified Chinese. The public edition runs entirely in the game. The market runs on game time and pauses with it. Available factions and listings depend on your universe, story progress and active expansions.
+**Requires X4 9.00 or later. No DLC or other mods required.** Subscribe, restart X4 and check that X4 Markets - Exchange is enabled under Extensions. If you installed a copy manually, enable only one copy.
 
-Company brands, currencies, policies and trader orders are simulations. Market inputs come from your game. Simulated funds cannot spend a faction's in-game balance. Keep a separate save while testing this beta.
+Available in English and Simplified Chinese. The market runs on game time and pauses with it. Available factions and listings depend on your universe, story progress and active expansions.
+
+Company brands, currencies, policies and trader orders are simulations. Market inputs come from your game. Simulated funds cannot spend a faction's in-game balance. Keep a separate save before trying the mod.
+
+[Source and developer guides on GitHub](https://github.com/VenBls/x4-markets) (optional, the repository may differ from the Workshop build)
 <!-- workshop:end -->
 
 ## In the game

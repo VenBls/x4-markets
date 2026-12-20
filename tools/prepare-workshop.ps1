@@ -22,8 +22,14 @@ function Get-WorkshopText {
     if ($parts.Count -ne 1) { throw "$Readme 共享介绍标记缺失或重复" }
     $copy = $parts[0].Groups[1].Value.Trim()
     $copy = $copy -replace '(?m)^## (.+)$', '[h2]$1[/h2]' -replace '\*\*(.+?)\*\*', '[b]$1[/b]' -replace '(?m)^- ', '• '
-    if ($copy -match '(?m)^#|<!--|\]\(|\*\*|github\.com|[a-z]:\\|<script|://') { throw "$Readme 有未转换的标记或非游戏链接" }
-    return $copy
+    # Allow only the project's own repository. Check the rest before producing BBCode.
+    $repo = 'https://github.com/VenBls/x4-markets'
+    $pattern = '\[([^\[\]\r\n]+)\]\(' + [regex]::Escape($repo) + '\)'
+    $links = [regex]::Matches($copy, $pattern)
+    if ($links.Count -ne 1) { throw "$Readme 需要一个项目源码链接" }
+    $plain = $copy.Replace($links[0].Value, $links[0].Groups[1].Value)
+    if ($plain -match '(?m)^#|<!--|\]\(|\*\*|github\.com|[a-z]:\\|<script|://|\[/?url\b') { throw "$Readme 有未转换的标记或非项目链接" }
+    return $copy.Replace($links[0].Value, "[url=$repo]$($links[0].Groups[1].Value)[/url]")
 }
 
 # Refuse to overwrite a Steam-assigned ID, an unrelated folder or user-added files.
