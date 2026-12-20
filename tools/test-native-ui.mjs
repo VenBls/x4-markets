@@ -222,6 +222,19 @@ local function click(name)
   fn();ui.onUpdate()
 end
 receive("first-quote")
+-- Same incomplete price and history that left the 1.12 loading frame visible.
+local damaged=quote["$items"][1]
+damaged["$price"]=nil
+damaged["$tape"][1]["$c"]=nil
+damaged["$bars"][1]["$h"]=nil
+local before=panes
+signal("X4M_Snapshot",404);ui.onUpdate()
+assert(panes==before+5 and not ui.simple and not ui.drawFailure)
+assert(ui.data.items[1].unpriced and not clicks["4/买入现货 · 开新仓"])
+click("星海新闻");click("交易台");click("K 线");click("MACD");click("分时")
+assert(not ui.simple and not ui.drawFailure)
+receive("first-quote")
+assert(not ui.data.items[1].unpriced and clicks["4/买入现货 · 开新仓"])
 receive("position")
 click("4/补仓");receive("pending-add");click("确认执行");receive("added")
 click("4/追加保证金");click("开新仓");click("合约");click("限价")

@@ -96,6 +96,7 @@ internal static class PipeServer
                 var line=Encoding.ASCII.GetString(buffer,0,count).TrimEnd('\0');
                 if (channel==0)
                 {
+                    // Wire revision 112 also serves the 1.13 quote repair.
                     if (line!="OPEN|112")return;
                     (channel,session)=hub.Attach(queue.Writer);
                     await queue.Writer.WriteAsync($"READY|{channel}",lifetime.Token);

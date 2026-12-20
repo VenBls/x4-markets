@@ -52,7 +52,7 @@ internal static class Program
         try
         {
             await app.StartAsync();
-            Console.WriteLine("星海交易助手  1.12     仅本机  "+Origin);
+            Console.WriteLine("星海交易助手  1.13     仅本机  "+Origin);
             Console.WriteLine("请保留此窗口。进入游戏 → 星海交易所 → 网页交易。");
             Console.WriteLine("助手不启动游戏。断开请点游戏里的「断开网页」。退出助手请输入 q 并回车，或按 Ctrl+C。");
             var stop=app.Lifetime.ApplicationStopping;

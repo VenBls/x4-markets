@@ -62,6 +62,7 @@ end
 local function state(s,d)
   if yes(s.retired) then return "已退市" end
   if s.id==10 and d.minute<60 then return d.minute<45 and "申购中" or "待上市" end
+  if s.unpriced then return "待报价" end
   if s.kind==1 and not yes(s.ready) then return "暂停报价" end
   local region = d.regions[s.region]
   if s.kind<=2 and region and (region.halt or -1)>d.minute then return "熔断 "..(region.halt-d.minute).."分" end
@@ -73,8 +74,14 @@ local function state(s,d)
   if s.kind==3 or s.region==0 then return "连续交易" end
   return yes(s.open) and "开市" or "休市"
 end
-local function rate(s) return s.price==s.delta and 0 or 100*s.delta/(s.price-s.delta) end
-local function change(s) return yes(s.valid) and fmt("%+.2f%%",rate(s)) or "—" end
+local function rate(s)
+  if not yes(s.valid) or not s.price or not s.delta or s.price<=s.delta then return nil end
+  return 100*s.delta/(s.price-s.delta)
+end
+local function change(s)
+  local pct=rate(s)
+  return pct and fmt("%+.2f%%",pct) or "—"
+end
 local function roi(p) return fmt("%+.2f%%",100*p.pnl/max(p.margin,1)) end
 local function stamp(m) return fmt("%02d:%02d",floor(m/60),m%60) end
 local function venueTime(region,d)
@@ -116,7 +123,7 @@ end
 local function go(page)
     if menu.page==6 and page~=6 then send("scope",0) end
   if page==3 then menu.plainNews=false end
-  menu.page=page;menu.subpage=1;menu.feedback=nil
+  menu.page=page;menu.subpage=1;menu.feedback=nil;menu.drawFailure=nil
   rerender()
 end
 local function newDraft(s,d)
@@ -272,7 +279,7 @@ return label.."  "..group(cmd=="close" and p and p.qty or d.units)..unit(s)..qua
 end
 local function header(t,d)
   local r=row(t,true,shade.low)
-  text(r,1,2,"星海交易所  1.12",shade.aqua,"center",nil,true)
+  text(r,1,2,"星海交易所  1.13",shade.aqua,"center",nil,true)
   for i,label in ipairs(tabs) do
     local index=i
     local x=3+(i-1)*2
@@ -348,9 +355,9 @@ local function leftPanel(t,d,height)
   for i,v in ipairs(fields) do if v==menu.sector then current=i end end
   if menu.sort~=0 then
     table.sort(rows,function(a,b)
-      local av=abs(menu.sort)==1 and rate(a) or a.price
-      local bv=abs(menu.sort)==1 and rate(b) or b.price
       if yes(a.valid)~=yes(b.valid) then return yes(a.valid) end
+      local av=abs(menu.sort)==1 and (rate(a) or 0) or a.price
+      local bv=abs(menu.sort)==1 and (rate(b) or 0) or b.price
       if av==bv then return a.id<b.id end
       return (menu.sort>0 and av>bv) or (menu.sort<0 and av<bv)
     end)
@@ -635,9 +642,10 @@ end
 local function chartPositions(t,s,d,bars)
   local levels={}
   local p,all,index=held(d,s.id,menu.draft.ticket)
-  local lo,hi=s.price,s.price
+  local mark=s.unpriced and #bars>0 and bars[#bars].c or s.price
+  local lo,hi=mark,mark
   for _,b in ipairs(bars) do lo=min(lo,b.l);hi=max(hi,b.h) end
-  local slack=max(2,(hi-lo)*0.6,s.price*0.002)
+  local slack=max(2,(hi-lo)*0.6,mark*0.002)
   local function level(label,value,color)
     if not value or value<=0 then return label.." —" end
     local tag=label.." "..price(s,value)
@@ -712,7 +720,7 @@ local function chartPanel(t,s,d,height)
   local n=#bars
   if n==0 then
     chartPositions(t,s,d,bars)
-    line(t,state(s,d).." · 暂无有效成交参考价。首次开市后开始记录。",shade.gold)
+    line(t,state(s,d).." · 暂无有效成交参考价。收到有效行情后开始记录。",shade.gold)
     line(t,s.why,shade.soft)
     if s.hint then line(t,s.hint) end
     return
@@ -1005,6 +1013,13 @@ local function protectionPanel(t,s,d,q,p)
 end
 
 local function ticketPanel(t,s,d)
+  if s.unpriced then
+    line(t,"待报价  ·  "..shortName(s),shade.gold,shade.low)
+    line(t,"当前没有有效价格，已暂停下单。",shade.gold)
+    line(t,"下次采样后自动更新，可先查看其他标的。",shade.soft)
+    if s.order~=0 then button(row(t,true),1,12,"撤单",function() review("cancel") end) end
+    return
+  end
   local q=menu.draft
   local p,picks,index=held(d,s.id,q.ticket)
   if q.mode~="new" and (not p or p.ticket~=q.ticket) then
@@ -1388,7 +1403,7 @@ local function positions(t,d,small,rows)
   for i=first,last do
     local p=d.positions[i]
     local s=d.items[p.symbol]
-    local hint=s.name.." #"..p.ticket.."  "..sideName(p).."  现价 "..price(s,s.price)..
+    local hint=s.name.." #"..p.ticket.."  "..sideName(p).."  现价 "..(s.unpriced and "待报价" or price(s,s.price))..
       "  占用 "..cash(p.margin).." Cr"..(p.side~=0 and "  强平价 "..liqText(s,p.liq) or "")
     local selected=s.id==d.selected and menu.draft.ticket==p.ticket
     r=row(t,true,selected and shade.low or nil)
@@ -1702,7 +1717,7 @@ local function help(t,d)
   line(t,"网页交易  /  在电脑上启动星海交易助手，再点顶部「网页交易」。仅本局有效。点「断开网页」停止共享。",shade.aqua)
   line(t,"需要 SirNukes 的管道接口。「扩展设置」中的「受保护的用户界面模式」会禁用管道。普通交易不需要助手。")
   line(t,"网页和游戏共用仓位。只读分析接口可查行情和持仓。资金划转、借贷和上市只能在游戏内办理。",shade.gold)
-  line(t,"交易设置  /  星海交易所 1.12",shade.aqua,shade.low)
+  line(t,"交易设置  /  星海交易所 1.13",shade.aqua,shade.low)
   local r=row(t,true)
   button(r,1,3,yes(d.red) and "红涨绿跌" or "绿涨红跌",function() send("colors") end)
   text(r,4,4,"上涨 +1.00%",paint(1,d));text(r,8,5,"下跌 -1.00%",paint(-1,d))
@@ -1759,10 +1774,14 @@ local function render()
   local full=w-2*pad
   menu.locked=false
   local head=pane(1,pad,pad,full,h-2*pad,shade.panel,false)
+  if menu.drawFailure then d=nil end
   header(head,d)
   if not d or not d.items or not d.items[d.selected] then
-    line(head,"正在连接星海交易所。若首次初始化尚未完成，请稍候重试。",shade.gold)
-    button(row(head,true),1,4,"重新读取行情",function() send("open") end)
+    line(head,menu.drawFailure or menu.waitMessage or "正在连接星海交易所。首次采样后会自动读取行情。",shade.gold)
+    button(row(head,true),1,4,"重新读取行情",function()
+      menu.drawFailure=nil;menu.waitMessage=nil;menu.simple=false
+      send("open")
+    end)
   else
     local y=pad+head:getFullHeight()+gap
     local space=h-y-pad
@@ -1797,6 +1816,15 @@ local function render()
 end
 local function update()
   if not menu.active then return end
+  if not menu.data and menu.retryAt and gameTime()>=menu.retryAt then
+    menu.retries=menu.retries+1
+    menu.retryAt=menu.retries<3 and gameTime()+3 or nil
+    if not menu.retryAt then
+      menu.waitMessage="尚未收到行情。请确认游戏时间正在推进，然后重新读取行情。"
+      menu.dirty=true
+    end
+    send("open")
+  end
   if menu.dirty and not menu.editing then
     menu.dirty=false
     local ok,err=pcall(render)
@@ -1809,6 +1837,9 @@ local function update()
         menu.simple=true
         menu.feedback="当前图表不可用，显示最近的开高低收。"
         menu.dirty=true
+      elseif not menu.drawFailure then
+        menu.drawFailure="行情页面绘制失败。请重新读取行情，或切换其他页面。"
+        menu.dirty=true
       end
       DebugError("X4M|DRAW| "..tostring(err))
     end
@@ -1819,6 +1850,7 @@ local function update()
 end
 function menu.onShowMenu()
   menu.active=true;menu.data=nil;menu.dirty=true;menu.page=1;menu.simple=false
+  menu.drawFailure=nil;menu.waitMessage=nil;menu.retryAt=gameTime()+3;menu.retries=0
   menu.locked=false;menu.editing=nil;menu.wanted=nil;menu.feedback=nil
   menu.reviewSent=false;menu.draft=nil;menu.locate=true
   clearScreen()
@@ -1854,24 +1886,68 @@ local function normalize(x)
   end
   return out
 end
+-- Blackboard nulls disappear from Lua tables. Discard incomplete observations
+-- before charting or serialising them, without replacing a missing print by 0.
+local function finite(value)
+  local n=tonumber(value)
+  if n and n==n and abs(n)<math.huge then return n end
+end
+local function cleanSeries(rows,ohlc)
+  local out={}
+  if type(rows)~="table" then return out end
+  for i,b in pairs(rows) do
+    if type(i)=="number" and type(b)=="table" then
+      b.t,b.c=finite(b.t),finite(b.c)
+      local ok=b.t and b.t>=0 and b.c and b.c>0
+      if ok and ohlc then
+        b.o,b.h,b.l=finite(b.o),finite(b.h),finite(b.l)
+        ok=b.o and b.h and b.l and b.l>0 and b.l<=min(b.o,b.c) and b.h>=max(b.o,b.c)
+      end
+      if ok then out[#out+1]=b end
+    end
+  end
+  table.sort(out,function(a,b) return a.t<b.t end)
+  return out
+end
+local function packetValues(raw)
+  local d=normalize(raw)
+  if type(d)~="table" or type(d.items)~="table" then return nil end
+  for _,s in ipairs(d.items) do
+    local mark,delta,ref=finite(s.price),finite(s.delta),finite(s.ref)
+    if not mark or mark<=0 then
+      s.unpriced=true
+      s.price,s.delta,s.open,s.valid,s.ready=0,0,false,false,false
+    else
+      s.price=mark
+      s.delta=delta or (ref and ref>0 and mark-ref or 0)
+    end
+    if s.tape then s.tape=cleanSeries(s.tape,false) end
+    if s.bars then s.bars=cleanSeries(s.bars,true) end
+    for _,window in ipairs(s.periods or {}) do window.history=cleanSeries(window.history,true) end
+  end
+  return d
+end
 local function onPacket(_,entity)
   if not menu.active then return end
   local ok,packet=pcall(function()
     local id=entity
     if type(id)=="string" or type(id)=="cdata" then id=ConvertStringToLuaID(tostring(id)) end
-    local data=normalize(GetNPCBlackboard(id,"$X4M_Exchange_Snapshot"))
+    local data=packetValues(GetNPCBlackboard(id,"$X4M_Exchange_Snapshot"))
         if data and data.survey then sectorStats(id,data.survey) end
         return data
   end)
-  if not ok or not packet or not packet.items or not packet.selected then
-    DebugError("X4M|DATA| exchange snapshot not available")
+  if not ok or not packet or not packet.items[packet.selected] or not packet.items[packet.selected].kind then
+    menu.waitMessage="行情数据不完整，请重新读取行情。"
+    menu.feedback=menu.waitMessage
+    rerender()
+    DebugError("X4M|DATA| "..(ok and "exchange snapshot not available" or tostring(packet)))
     return
   end
   if menu.data and packet.rev<menu.data.rev then return end
   -- Snapshots carry only values. Preserve a live ticket and active filters on a new
   -- price, but never silently transfer an adjustment to a different position.
   local s=packet.items[packet.selected]
-  if not s or not s.kind then return end
+  menu.retryAt=nil;menu.waitMessage=nil;menu.drawFailure=nil
   packet.positions=packet.positions or {}
   packet.fills=packet.fills or {}
   packet.news=cleanNews(packet)
@@ -1905,6 +1981,7 @@ end
     end
   end
   local q=menu.draft
+  if not s.unpriced and (not q.price or q.price<=0) then q.price=s.price end
   if q.ticket>0 then
     local pos=held(packet,s.id,q.ticket)
     if not pos or pos.ticket~=q.ticket then
@@ -1983,7 +2060,7 @@ local function attach()
   parent.x4mExchangeHook=true
 end
 if Helper and Menus and not Helper.getMenu(menu.name) then
-  menu.liveHooks={normalize=normalize,cleanNews=cleanNews,gameTime=gameTime,seta=setaActive,touch=touch,pending=pending}
+  menu.liveHooks={normalize=packetValues,cleanNews=cleanNews,gameTime=gameTime,seta=setaActive,touch=touch,pending=pending}
   table.insert(Menus,menu)
   Helper.registerMenu(menu)
   RegisterEvent("X4M_Snapshot",onPacket)

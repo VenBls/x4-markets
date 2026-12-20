@@ -55,12 +55,12 @@ internal sealed class QuoteSet
         int scale=Scale(row);
         var d=new Dictionary<string,object?> {
             ["regionCode"]=region>0 && region<=Regions.Length ? Regions[region-1].GetProperty("code").GetString() : null,
-            ["priceScale"]=scale,["priceValue"]=(decimal)price/scale,
+            ["priceScale"]=scale,["priceValue"]=price>0?(decimal)price/scale:null,
             ["changePct"]=Flag(row,"valid") && price!=change ? Math.Round(100m*change/(price-change),4) : null
         };
         foreach(var e in row.EnumerateObject())
             if(e.Name is "id" or "name" or "code" or "kind" or "region" or "price" or "delta" or "ref"
-                or "open" or "valid" or "retired" or "band" or "ceiling" or "bottom" or "industry" or "good"
+                or "open" or "valid" or "unpriced" or "retired" or "band" or "ceiling" or "bottom" or "industry" or "good"
                 or "samples" or "plants" or "shares" or "ready" or "qty" or "lots" or "pnl" or "expiry" or "order"
                 or "orderlev" or "autocap" or "limit" or "trigger" or "locked" or "size") d[e.Name]=e.Value;
         return d;

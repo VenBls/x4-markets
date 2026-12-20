@@ -141,6 +141,30 @@ async function realtime(){
   assert.equal(w.x.$Pending,'deposit');assert.equal(w.player.money,wallet);
   w.cmd('dismiss');script.changed();
   await until(async()=>(await state()).rev===w.x.$Revision,'dismissed');
+  // Simulate fields that X4 omitted at the MD-to-Lua boundary in 1.12.
+  // Do not mutate the underlying positions or the book that recovers later.
+  script.run(`
+    realRead=GetNPCBlackboard
+    function GetNPCBlackboard(...)
+      local payload=realRead(...)
+      local leg=payload["$items"][${key()}]
+      leg["$price"]=nil
+      if leg["$tape"] and leg["$tape"][1] then leg["$tape"][1]["$c"]=nil end
+      return payload
+    end`);
+  w.cmd('open');script.changed();
+  await until(async()=>(await state()).rev===w.x.$Revision,'incomplete print');
+  const pausedQuote=await req('/api/v1/instruments/'+key());
+  assert.ok(pausedQuote.quote.unpriced&&!pausedQuote.quote.valid&&!pausedQuote.quote.open);
+  assert.equal(pausedQuote.quote.priceValue,null);assert.equal(pausedQuote.quote.changePct,null);
+  assert.ok(pausedQuote.item.tape.every(t=>t.c>0));
+  assert.equal(pausedQuote.item.tape.length,w.book()[key()-1].$tape.length-1);
+  assert.equal((await req('/api/v1/instruments/'+id)).item.price,w.book()[id-1].$price);
+  await req('/trade/review',auth,{...order,rev:w.x.$Revision,price:0},400);
+  script.run('GetNPCBlackboard=realRead;realRead=nil');
+  w.cmd('open');script.changed();
+  await until(async()=>(await state()).rev===w.x.$Revision,'quotes restored');
+  assert.equal((await req('/api/v1/instruments/'+key())).item.price,w.book()[key()-1].$price);
   const ch=script.requests[0].$channel;
   const before=script.requests.length;
   script.lines.push('ORDER|'+ch+'|1|deposit|5|1|2|1|2|0|0|0|3|0|1001000',

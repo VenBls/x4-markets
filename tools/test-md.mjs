@@ -32,6 +32,85 @@ function benchmark(){
 }
 let count=0;
 const test=(name,fn)=>{fn();count++;console.log('OK',name)};
+test('session zero and partial same-session bands initialise before the first price clamp',()=>{
+  const w=benchmark(),x=w.x,s=w.book()[0];
+  assert.equal(x.$Regions[0].$session,0);
+  for(const key of ['$session','$ref','$ceiling','$bottom','$band'])delete s[key];
+  w.runCue('PriceBook');
+  assert.deepEqual([s.$session,s.$ref,s.$ceiling,s.$bottom,s.$band],[0,10000,11000,9000,0]);
+  s.$ref=9900;
+  for(const key of ['$ceiling','$bottom','$band']){
+    delete s[key];w.step();
+    assert.deepEqual([s.$session,s.$ref,s.$ceiling,s.$bottom,s.$band],[0,9900,10890,8910,0]);
+  }
+  for(const id of x.$Stocks){
+    const a=x.$Book[id-1];
+    assert.ok(a.$bottom>0&&a.$bottom<=a.$ref&&a.$ceiling>=a.$ref&&Number.isFinite(a.$band));
+  }
+});
+test('1.12 quote recovery keeps account, orders, good prints and the last real price on open or tick',()=>{
+  for(const first of ['open','clock']){
+    const w=benchmark(),x=w.x,s=w.book()[0];
+    w.trade('long',{$qty:8,$lev:2});w.trade('bid',{$qty:20,$limit:7300});
+    const snapshot=()=>[x.$Cash,x.$Frozen,x.$Positions[0].$ticket,x.$Positions[0].$qty,x.$Positions[0].$basis,
+      x.$Positions[0].$margin,s.$order,s.$limit,s.$size,x.$Fills.length,w.player.money];
+    const prior=snapshot();
+    w.cmd('leave');
+    delete x.$Quotes113;delete s.$price;delete s.$delta;delete s.$ceiling;delete s.$band;
+    s.$tape.push({$t:1},{$t:2,$c:0});
+    s.$bars.push({$t:3,$c:null},{$t:6,$o:5,$c:3,$h:2,$l:1});
+    s.$periods[0].$history.push({$t:6,$o:0,$c:0,$h:0,$l:0});
+    s.$sum5=s.$sum20=123456;
+    if(first==='clock')w.step();
+    w.cmd('open');
+    assert.equal(x.$Quotes113,true);assert.equal(s.$price,10000);assert.equal(s.$ceiling,11000);
+    assert.equal(w.packet().$items[0].$price,10000);assert.deepEqual(snapshot(),prior);
+    if(first==='open'){
+      assert.equal(s.$active,false);assert.equal(s.$valid,false);
+      assert.deepEqual(s.$tape,[{$t:0,$c:10000}]);
+      assert.equal(s.$bars.length,1);assert.equal(s.$periods[0].$history.length,1);
+      w.cmd('open');assert.deepEqual(snapshot(),prior);w.step();
+    }
+    assert.equal(s.$ma5,10000);assert.equal(s.$ma20,10000);
+    assert.ok(s.$active&&s.$valid);assert.deepEqual(snapshot(),prior);
+    assert.equal(w.world.transfers.length,0);
+    assert.deepEqual(x.$CreditFile.$lots.$p1.$age,1);
+  }
+});
+test('first invalid print falls back to saved opening basis, with no anchor there is no execution',()=>{
+  const w=makeWorld(),x=w.x,[s,b]=w.book(),opening=s.$valuation.$base,prior=x.$Cash;
+  delete x.$Quotes113;
+  for(const q of [s,b]){
+    delete q.$price;delete q.$ref;delete q.$bottom;delete q.$session;
+    q.$tape=[{$t:0}];q.$bars=[{$t:0}];
+    for(const p of q.$periods)p.$history=[{$t:0}];
+  }
+  delete b.$valuation;
+  w.cmd('open');
+  assert.equal(s.$price,opening);
+  assert.equal(s.$ref,opening);assert.equal(s.$session,0);
+  assert.equal(b.$price,0);assert.equal(b.$valid,false);assert.equal(b.$active,false);
+  w.cmd('select',b.$id);w.request('buy',{$qty:50});w.request('confirm');
+  assert.equal(x.$Positions.length,0);assert.equal(x.$Cash,prior);
+  w.player.age+=60;w.runCue('Clock');
+  assert.equal(s.$tape.length,1);assert.ok(s.$tape[0].$c>0);
+  assert.equal(b.$tape.length,0);assert.equal(b.$valid,false);assert.equal(b.$active,false);
+  assert.equal(x.$Cash,prior);assert.equal(x.$Frozen,0);
+});
+test('news cooldown writes MD string keys and does not expose the key prefix in bulletin IDs',()=>{
+  const w=makeWorld(),x=w.x,r=x.$Regions[0];
+  w.trade('buy',{$qty:10});w.step();
+  assert.ok(x.$CreditFile.$lots.$p1);
+  const queue=n=>w.world.yards[0].builds.queued=Array.from({length:n},()=>({isshipbuild:true,iscancelled:false}));
+  r.$topics={};r.$lastQ=0;r.$projects=1;queue(16);
+  w.step();
+  assert.equal(r.$topics.$orders.$rank,1);assert.equal(r.$topics.$brief.$until,22);
+  const reports=()=>x.$History.filter(a=>a.$key?.startsWith('ARG-brief-')).length;
+  const before=reports();assert.ok(before>0);
+  r.$projects=2;w.step();assert.equal(reports(),before);
+  queue(26);w.step();assert.equal(r.$topics.$orders.$rank,2);
+  w.step(17);r.$projects=3;w.step();assert.equal(reports(),before+1);
+});
 test('fresh listings vary once, keep true futures, IPO and internally consistent cross rates',()=>{
   const a=makeWorld(replay[0]), b=makeWorld(replay[0],false,42),c=makeWorld(replay[0]);
   const prices=w=>w.book().map(s=>s.$price);

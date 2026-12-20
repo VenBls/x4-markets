@@ -7,8 +7,8 @@ const cash=x=>amount(x/100),signed=x=>(x>0?'+':'')+cash(x),whole=x=>amount(x,0);
 const pos=n=>n>0?'positive':n<0?'negative':'';
 const stamp=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(Math.floor(m%60)).padStart(2,'0');
 const scale=s=>s.kind===3?1e4:100;
-const price=(s,n=s.price)=>amount(n/scale(s),s.kind===3?4:2);
-const inputPrice=s=>(s.price/scale(s)).toFixed(s.kind===3?4:2);
+const price=(s,n=s.price)=>s.unpriced&&n===0?'—':amount(n/scale(s),s.kind===3?4:2);
+const inputPrice=s=>s.unpriced?'':(s.price/scale(s)).toFixed(s.kind===3?4:2);
 const unit=s=>s.kind===1?'股':s.kind===3?'手':'份';
 const rate=s=>s.price===s.delta?0:100*s.delta/(s.price-s.delta);
 const pct=n=>(n>0?'+':'')+amount(n)+'%';
@@ -49,6 +49,7 @@ const compact=()=>matchMedia('(max-width:960px),(max-height:595px)').matches;
 function flag(s){
   const region=regionOf(s);
   if(s.retired)return '已退市';
+  if(s.unpriced)return '待报价';
   if(s.id===10&&book.minute<60)return book.minute<45?'申购中':'待上市';
   if(s.kind<=2&&region?.halt>book.minute)return '熔断 '+(region.halt-book.minute)+' 分';
   if(s.kind===1&&s.band)return s.band===1?'涨停':'跌停';

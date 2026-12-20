@@ -32,9 +32,15 @@ function get(o,k,optional=false){
   const v=o[keyOf(o,k)];
   return k==='list'&&Array.isArray(v)?v.slice():v;
 }
-function member(obj,key){
+function member(obj,key,dynamic=false){
   const fn=(c,optional)=>get(obj(c,optional),key(c),optional);
-  fn.location=c=>{const o=obj(c);return [o,keyOf(o,key(c))]};
+  fn.location=c=>{
+    const o=obj(c),k=key(c);
+    // Engine object keys (ware, faction, component) are distinct from MD strings.
+    if(dynamic&&typeof k==='string'&&!k.startsWith('$'))throw Error('Invalid MD string table key '+k);
+    return [o,keyOf(o,k)];
+  };
+  fn.exists=c=>{const o=obj(c,true);return o!=null&&Object.hasOwn(o,keyOf(o,key(c)))};
   return fn;
 }
 function expression(text){
@@ -80,11 +86,14 @@ function expression(text){
     while(at<tokens.length){
       const old=left;
       if(test('.')){
-        if(test('{')){const key=expr();expect('}');left=member(old,key)}
+        if(test('{')){const key=expr();expect('}');left=member(old,key,true)}
         else if(test('[')){
           const format=list();
           left=c=>{const a=format(c);let n=0;const value=old(c).replace(/%s/g,()=>String(a[n++]));assert.equal(n,a.length,text);return value};
         }else left=member(old,constant(take()));
+      }else if(test('?')){
+        if(!old.exists)throw Error('Expected member before ? in '+text);
+        left=old.exists;
       }else if(['i','L','f','ct','Cr','s'].includes(peek())){
         const unit=take();
         left=c=>unit==='i'||unit==='L'?Math.trunc(old(c)):unit==='Cr'?old(c)*100:old(c);

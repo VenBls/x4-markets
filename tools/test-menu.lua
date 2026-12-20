@@ -308,6 +308,30 @@ assert(frames==1 and buttons["重新读取行情"])
 show()
 assert(frames==2 and #current.panels==5 and ui.data.minute==0 and #ui.data.items[1].bars==1)
 assert(buttons["买入现货 · 开新仓"] and records==0 and has("首笔报价"))
+-- Reproduce both errors recorded by X4 9.00 with 1.12. A null price or
+-- missing first close used to leave only the initial connection banner.
+do
+  local first=packet["$items"][1]
+  local other=packet["$items"][2]
+  local mark=first["$price"]
+  first["$price"]=nil
+  other["$delta"]=nil
+  first["$tape"][1]["$c"]=nil
+  first["$bars"][1]["$h"]=nil
+  first["$periods"][1]["$history"][1]["$c"]=nil
+  ui.sort=1;request=nil;show()
+  local missing=ui.data.items[1]
+  assert(missing.unpriced and not missing.valid and not missing.open and has("待报价"))
+  assert(#missing.tape==0 and #missing.bars==0 and #missing.periods[1].history==0)
+  assert(#current.panels==5 and not ui.simple and not buttons["买入现货 · 开新仓"])
+  assert(ui.data.items[2].price>0 and ui.data.items[2].delta==0 and not request)
+  click("K 线");click("MACD");click("分时");click("星海新闻");click("交易台")
+  ui.sort=2;first["$price"]=mark;other["$price"]=0/0;show()
+  assert(ui.data.items[2].unpriced and not ui.data.items[1].unpriced and not ui.simple)
+  assert(#current.panels==5 and buttons["买入现货 · 开新仓"])
+  ui.sort=0;loadPacket("first-quote")
+  assert(not ui.data.items[2].unpriced and #ui.data.items[1].tape==1)
+end
 click("银行上市");click("信用报告")
 assert(has("历史资金规模") and has("累计实际本金") and has("累计合格本金") and has("AAA+"))
 click("星海信贷")
@@ -494,4 +518,14 @@ broken=true;ui.dirty=true;ui.onUpdate();ui.onUpdate()
 assert(ui.simple and fallback and records==0 and buttons["4/补仓"] and has("开 "))
 broken=false;DebugError=saved
 click("关闭","leave");assert(not ui.active)
+-- Opening too early should request data again on the game clock only.
+entry.script();request=nil;ui.onUpdate();assert(not request)
+for j=1,3 do
+  clock=clock+3;request=nil;ui.onUpdate();assert(request and request.cmd=="open")
+end
+clock=clock+10;request=nil;ui.onUpdate()
+assert(not request and buttons["重新读取行情"] and has("尚未收到行情"))
+loadPacket("first-quote");assert(#current.panels==5)
+clock=clock+10;request=nil;ui.onUpdate();assert(not request)
+click("关闭","leave")
 print("Mock UI passed: top tab, SETA, axes, crosshairs, 5 panes, 7 viewports, 4 asset groups, line/MA/MACD and candles, filters, 100x, multi-position actions, review, fallback, "..frames.." renders.")
