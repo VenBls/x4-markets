@@ -58,6 +58,22 @@ export function inputs(){
     f.tape=[raw[0]];
   }
   if(tape.firms.reduce((n,f)=>n+f.sites.length,0)!==627)throw Error('Unexpected station count');
+  // The historical desk tape covered only trading factions. The XEN power
+  // group below is a separate, anonymised single observation. Never invent
+  // earlier ticks or use the simulator's stock levels in a real save.
+  const xen=sectors.find(s=>s.id==='xenon');
+  const count=json('market-coverage-9').worlds[0].owners.find(s=>s.owner==='xenon').products.energycells;
+  const zones=Array.from({length:xen.sectors},(_,i)=>({id:'XEN-'+i,idx:i,name:'零号节点 '+(i+1),home:true,facilities:0,heads:[],modules:0}));
+  const layout=Array.from({length:count},(_,i)=>{
+    const z=zones[i%zones.length];z.facilities++;z.modules++;
+    return {code:'GRID-'+(i+1),zone:z.id,modules:1};
+  });
+  zones[0].heads.push('XEN-07');
+  countries.push({code:'XEN',name:'X 族 · 氙族机器集群',venue:'零号节点交易所',currency:'算力马克',index:'XEN 拆家综合指',owner:'xenon',
+    shift:0,land:xen.sectors,stations:xen.stationNodes,building:xen.building,queued:xen.queued,zones});
+  tape.firms.push({owner:'xenon',cc:'XEN',code:'XEN-07',hq:layout[0].code,good:'能量电池',product:'energycells',method:'太阳能',
+    sites:layout.map(z=>z.code),layout,inputs:{},stats:{operating:count,waiting:0},tape:[[0,1511,3764482]],minutes:[[1511,3764482]]});
+  const machineRecipe=json('products-9').find(s=>s.id==='ship_xen_xl_destroyer_01_a').inputs;
   const md=read('extension/x4m_exchange/md/x4m_exchange.xml');
-  return {countries,materials,tape,firstPrice,md,hash:createHash('sha256').update(md).digest('hex').slice(0,12)};
+  return {countries,materials,tape,firstPrice,machineRecipe,md,hash:createHash('sha256').update(md).digest('hex').slice(0,12)};
 }

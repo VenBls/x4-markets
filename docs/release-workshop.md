@@ -25,7 +25,7 @@
 ## 发布前检查
 
 1. 本地完成[离线验证](exchange-engineering.md)和实机验收。重点测试干净订阅、现有 Mod 队列、无助手、受保护模式、1.11 旧档、切档断线、新闻翻页、SETA、跨端下单与出入金隔离。单独做一轮订阅更新后的存读档回归，核对赠金、仓位、委托、信用和贷款。没有这轮实机结果时不要承诺无损迁移。
-2. 使用同一次已通过验证的提交。扩展的 `version="114"` 对应显示版本 `1.14`。建议 Git 标签使用 `v1.14.0` 这样的格式，后续按实际发布版本替换。避免对已发标签重复改包。[GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)会关联标签和源码，可另附构建产物。
+2. 使用同一次已通过验证的提交。扩展的 `version="115"` 对应显示版本 `1.15`。建议 Git 标签使用 `v1.15.0` 这样的格式，后续按实际发布版本替换。避免对已发标签重复改包。[GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)会关联标签和源码，可另附构建产物。
 3. 检查公开仓库的全部历史及示例数据。排除存档、玩家目录、账号标识、密钥、日志、第三方文件和未授权的游戏资源。当前没有为项目指定授权协议。如果要开放他人修改或再发布，先确认拥有相应权利并选定代码许可证。见 [GitHub 的许可说明](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository)。
 4. 从 Steam 库的「工具」安装 X Tools，使用其中的 `WorkshopTool.exe`。准备 JPG 或 PNG 预览图，官方建议宽屏、至少 640 × 360。首图建议用实际游戏界面，第二张再展示可选网页。演示数据要标明来源。
 5. 准备独立上传目录，例如 `E:\x4-markets\local\workshop\x4m_exchange`。用 `tools/package-exchange.ps1` 生成的游戏包做首发副本，解压后下面只有 `content.xml`、`ui.xml`、`md/x4m_exchange.xml`、`ui/market.lua` 和 `ui/live.lua`。不要把仓库根、网页助手或已经启用的游戏目录当作上传目录。

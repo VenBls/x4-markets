@@ -12,7 +12,7 @@ export function scenarioLab(createSandbox,b){
   const clamp=(n,a=0,z=1)=>Math.min(z,Math.max(a,n));
   const keys=(n,fn)=>Array.from({length:n},(_,i)=>fn(i));
   const terran=c=>['TER','PIO'].includes(c);
-  const industryParts=c=>terran(c)?['computronicsubstrate','metallicmicrolattice','siliconcarbide','energycells']:['hullparts','weaponcomponents','advancedelectronics','engineparts','energycells'];
+  const industryParts=c=>c==='XEN'?Object.keys(b.machineRecipe):terran(c)?['computronicsubstrate','metallicmicrolattice','siliconcarbide','energycells']:['hullparts','weaponcomponents','advancedelectronics','engineparts','energycells'];
   const owner=(c,ctx)=>ctx.faction[lookup(c)?.owner||'xenon'];
   const getGood=(ctx,id)=>ctx.ware[id]??={id,name:b.materials[id]?.name||id};
   const offer=(c,id,amount,price)=>({ware:getGood(c,id),amount:Math.max(0,Math.round(amount)),unitprice:Math.max(1,Math.round(price))});
@@ -41,7 +41,6 @@ export function scenarioLab(createSandbox,b){
         u.zones[z.id]=zone;u.sectors.push(zone);
       }
     }
-    for(let i=0;i<18;i++)u.sectors.push({name:'XEN '+(i+1),id:'x'+i,owner:c.faction.xenon,iscontested:false,iscontestedby:{xenon:false}});
     for(const [id,w] of Object.entries(b.materials))getGood(c,id).name=w.name;
     // The price series and quantities are recorded group totals. Split the
     // totals deterministically, preserving the exact sum across real IDs.
@@ -57,7 +56,7 @@ export function scenarioLab(createSandbox,b){
           return {isproducing:prod,normal:prod,iswaitingforresources:wait,normalWait:wait,
             products:{list:[g],[g.id]:{exists:true}},resources:{list:inputs},ispaused:false,iswaitingforstorage:false};
         });
-        s.resources={list:inputs};s.workforce={races:[],amount:modules*104,capacity:modules*135,optimal:modules*120,bonus:.13};
+        s.resources={list:inputs};s.workforce=f.cc==='XEN'?{races:[],amount:0,capacity:0,optimal:0,bonus:0}:{races:[],amount:modules*104,capacity:modules*135,optimal:modules*120,bonus:.13};
         s.sellprice={};s.buyprice={};s.cargo={list:[g,...inputs]};
         s.goal=Math.max(120,Math.round(f.minutes[0][1]*1.67/f.sites.length));
         s.cargo[g.id]={count:0,target:s.goal};
@@ -68,24 +67,27 @@ export function scenarioLab(createSandbox,b){
     const template=u.sites[0];
     for(const info of b.countries){
       const code=info.code,f=c.faction[info.owner];
-      f.relationto.xenon=-1;f.ishostileto.xenon=true;c.faction.xenon.ishostileto[f.id]=true;
+      if(code!=='XEN'){
+        f.relationto.xenon=-1;f.ishostileto.xenon=true;c.faction.xenon.ishostileto[f.id]=true;
+        c.faction.xenon.relationto[f.id]=-1;
+      }
       const base={...template,trueowner:f,cc:code,sector:u.zones[code+'-0'],originalproduct:null,isHQ:false,firm:null,
         productions:[],products:{list:[]},resources:{list:[]},tradewares:{list:[]},buyprice:{},sellprice:{},cargo:{list:[]},buyOffers:[],sellOffers:[],istraderestricted:{}};
       const port={...base,istradestation:true,id:code+'-P',idcode:code+'-P',name:'模拟贸易站'};
-      u.ports[code]=port;u.sites.push(port);
+      if(code!=='XEN'){u.ports[code]=port;u.sites.push(port)}
       if(!['SCA','HAT'].includes(code)){
         const list=industryParts(code).map(id=>getGood(c,id));
         const yard={...base,isshipyard:true,id:code+'-Y',idcode:code+'-Y',name:code+' 模拟综合船厂',
           buildprocessors:keys(Math.max(4,info.building+4),()=>({})),builds:{inprogress:jobs(info.building,f),queued:jobs(info.queued,f)},
           resources:{list},cargo:{list},workforce:{races:[],amount:1620,capacity:2200,optimal:2000,bonus:.12}};
-        for(const w of list)yard.cargo[w.id]={target:w.id==='energycells'?40000:12000,count:0};
+        if(code==='XEN')yard.workforce={races:[],amount:0,capacity:0,optimal:0,bonus:0};
+        for(const w of list)yard.cargo[w.id]={target:code==='XEN'?b.machineRecipe[w.id]*12:w.id==='energycells'?40000:12000,count:0};
         u.yard[code]=yard;u.yards.push(yard);u.sites.push(yard);
       }
       const n=code===config.a?config.af:code===config.d?config.df:Math.max(4,Math.round(info.stations*.16));
       u.fleets[code]=keys(n,i=>addShip(c,code,i));
       u.freight[code]=keys(Math.max(20,Math.ceil(info.stations/3)),i=>addShip(c,code,i,i%3===0?'mine':'trade'));
     }
-    u.fleets.XEN=keys(config.a==='XEN'?config.af:14,i=>addShip(c,'XEN',i));
     u.factories=u.sites.filter(s=>s.originalproduct);
     u.casualties={att:0,def:0,freight:0};
     u.vessels={};u.events=[];
@@ -128,8 +130,9 @@ export function scenarioLab(createSandbox,b){
     const siege=entry&&!retreat&&!done;
     const inbound=Math.min(c.af,c.commit),fired=isWar&&k>=2;
     const frac=entry?clamp(k/Math.max(2,c.length)):0;
-    const firstWave=isWar&&k<0&&k>=-6&&c.warning&&c.a!=='XEN';
-    if(isWar&&c.a!=='XEN'){
+    const machines=c.a==='XEN'||c.d==='XEN';
+    const firstWave=isWar&&k<0&&k>=-6&&c.warning&&!machines;
+    if(isWar&&!machines){
       D.relationto[A.id]=A.relationto[D.id]=war?-1:firstWave?-.18:0;
       D.ishostileto[A.id]=A.ishostileto[D.id]=war;
     }
@@ -187,7 +190,7 @@ export function scenarioLab(createSandbox,b){
       const hitPressure=hit?Math.min(1,areaDamage*c.damage/76):0;
       const lack=Math.max(at?workforce:0,stopped,blockade,buySide,power,hitPressure);
       const m=s.productions.length;
-      const staffed=Math.round(m*104*(1-(at?workforce:0)));
+      const staffed=s.cc==='XEN'?0:Math.round(m*104*(1-(at?workforce:0)));
       s.workforce.amount=staffed;s.workforce.bonus=.13*staffed/(m*104);
       s.productions.forEach((module,j)=>{
         const insufficient=lack>(j+.48)/m;
@@ -254,9 +257,11 @@ export function scenarioLab(createSandbox,b){
       const q=base.book()[i],cc=regs[(p.$venue||p.$country)-1]?.cc||'XSE',v=p.$valuation;
       const rec={id:p.$id,code:p.$code,origin:p.$origCode||p.$code,name:p.$name,cc,
         type:p.$kind,px:p.$price,base:q.$price,ref:p.$ref||null,change:p.$delta,ref0:q.$ref||null,band:p.$band||0,active:p.$active,
+        quoteCC:p.$id>=15&&p.$id<=17?regs[x.$QuoteFX[p.$id-15]-1].cc:null,
         valid:p.$valid,why:p.$why,group:p.$sector,product:p.$ware?.id};
       if(p.$kind===1)Object.assign(rec,{
         hq:p.$hq?.idcode,sites:p.$sites.map(s=>s.idcode),host:p.$hostName,owner:p.$ownerName,
+        network:p.$network,analogy:p.$meta?.$analogy,details:p.$details,inputs:p.$inputKeys,
         where:p.$hq?.sector?.name,shares:p.$shares,firm:p.$meta?.$name,stress:p.$stress,
         working:p.$running,capacity:p.$modules,gap:p.$blocked,listed:regs[p.$country-1].cc,
         next:regs[p.$proposed-1]?.cc,stable:p.$stable,contested:p.$contested,transfer:p.$transfer,

@@ -24,7 +24,8 @@ const status=p=>p.band>0?'涨停':p.band<0?'跌停':!p.valid?(p.id===10?'待上�
 const market=p=>region(p.cc)?.venue||({2:'星海指数中心',3:'星际汇市',4:'星海期货所'}[p.type]||p.cc);
 const drivers={bid:'产品报价',inventory:'库存变化',fleet:'造舰需求',run:'开工变化',construction:'建站需求',front:'战区暴露',diplomacy:'外交与贸易',energy:'用电成本',competition:'玩家竞争',operations:'用工仓储',attack:'舰队与受袭',flag:'属地变化',hq:'总部受损',input:'上游原料',clients:'下游订单',mood:'市场广度',peers:'同业相对价',war:'战事预期差',yard:'船厂缺料',freight:'运输战损',news:'消息溢价',value:'价值资金',trend:'趋势资金',maker:'做市缓冲',fair:'估值距离'};
 let draft,scenario,frames=[],at=-7,desired=12,focus=1,worker,renderPending=false,pending=false,playing=false,timer,mode='line',baseLine=true,fairLine=true,avg=false;
-let tab='board',kind='focus',country='',page=1,sort='focus',asc=false,topic='all',siteKey='',completed=false,alertHandle,drawnWire='';
+Object.assign(drivers,{network:'运营规模',territory:'XEN 扩张',supply:'矿硅补给'});
+let tab='board',kind='focus',country='',page=1,sort='focus',asc=false,topic='related',siteKey='',completed=false,alertHandle,drawnWire='';
 // The worker replays all actions against the recorded public timeline with
 // the same MD account logic as the game. Seeking never duplicates an action.
 let tickets=[],statements=[],waiting=false,quantity=100,leverage=5,requestedAt=null;
@@ -166,7 +167,7 @@ slider('econSlides',[['supply','供应冲击',0,100,'%'],['energy','能源紧张
 slider('generalSlides',[['delay','消息延迟',0,5,' 分钟']]);
 param('preset',Object.entries(cases).map(([k,v])=>[k,v.label]));
 const countries=b.countries.map(z=>[z.code,z.code+' '+z.name]);
-param('a',[...countries,['XEN','XEN 氙族']]);param('d',countries);param('third',countries);
+param('a',countries);param('d',countries);param('third',countries);
 param('venue',[['','全部市场'],...b.countries.map(c=>[c.code,c.code+' · '+c.name]),['XSE','跨国市场']]);
 param('part',Array.from(new Set(b.tape.firms.map(f=>f.product))).map(id=>[id,good(id)]));
 const fields=['a','d','third','zone','hq','result','part','af','df','al','dl','commit','fl','damage','length','supply','energy','labor','queue','divert','delay','warning','cease','systemwide'];
@@ -187,8 +188,9 @@ function populate(){
   $('commit').max=c.af;$('al').max=c.commit;$('dl').max=c.df;
   for(const key of fields){const el=$(key);if(el.type==='checkbox')el.checked=!!c[key];else el.value=c[key];if(el.type==='range')resizeTrack(el)}
   $('tape').checked=c.background==='tape';
-  $('damage').disabled=!c.hq;$('cease').disabled=c.result==='contest'||c.a==='XEN';
-  $('warning').disabled=c.a==='XEN';
+  const machines=c.a==='XEN'||c.d==='XEN';
+  $('damage').disabled=!c.hq;$('cease').disabled=c.result==='contest'||machines;
+  $('warning').disabled=machines;
   if($('cease').disabled)c.cease=$('cease').checked=false;
   if($('warning').disabled)c.warning=$('warning').checked=false;
   text('aname',c.a);text('dname',c.d);
@@ -233,7 +235,7 @@ function start(){
   scenario={...draft};frames=[];pending=false;completed=false;siteKey='';lastEventT=NaN;
   $('controls').classList.remove('pending','opened');text('simulate','重新推演');
   at=-7;desired=scenario.kind==='war'?Math.min(26,scenario.length+scenario.delay+2):scenario.delay+7;
-  country='';$('venue').value='';$('search').value='';kind='focus';sort='focus';asc=false;page=1;tab='board';topic='all';
+  country='';$('venue').value='';$('search').value='';kind='focus';sort='focus';asc=false;page=1;tab='board';topic='related';
   note('正在计算两条市场路径…',0);show('failure',false);
   const url=URL.createObjectURL(new Blob([$('workerProgram').textContent],{type:'text/javascript'}));
   const active=worker=new Worker(url);URL.revokeObjectURL(url);
@@ -274,7 +276,7 @@ document.addEventListener('keydown',e=>{
 });
 function selectStock(id){
   const p=find(now(),id);if(!p)return;
-  if(focus!==p.id){trialMode=0;trialTarget='';trialCap=0}
+  if(focus!==p.id){trialMode=0;trialTarget='';trialCap=0;topic='related';$('dispatch').scrollTop=0}
   focus=p.id;siteKey='';refresh();
 }
 function changeTab(v){tab=v;siteKey='';renderSheet()}
@@ -314,7 +316,7 @@ function headline(){
 }
 function paint(){
   const f=now(),p=current();if(!f||!p)return;headline();const c=scenario;
-  html('identity','<h2>'+esc(p.name)+'</h2><span class="code">'+esc(p.code)+'</span><span class="pill '+(!p.active||p.band?'halt':'')+'">'+status(p)+'</span><small class="soft">'+(p.firm?esc(p.firm)+' · '+p.sites.length+' 基地':type[p.type])+'</small>');
+  html('identity','<h2>'+esc(p.name)+'</h2><span class="code">'+esc(p.code)+'</span><span class="pill '+(!p.active||p.band?'halt':'')+'">'+status(p)+'</span><small class="soft">'+(p.firm?esc(p.firm)+(p.network==='haul'?' · 矿运船队':' · '+p.sites.length+' 基地'):type[p.type])+'</small>');
   html('numbers','<b class="'+tone(day(p))+'">'+quote(p)+'</b><small class="soft">'+tv(p)+'</small><strong class="'+tone(day(p))+'">'+pct(day(p))+'</strong><small class="soft">'+(p.ref?'较前收':'较起点')+'　 相对对照 '+ink(effect(p))+'</small>');
   text('limitCaption',p.type===1?'区间 '+cash(p.lower)+' – '+cash(p.upper):'');
   activate('#mode','mode',mode);
@@ -432,7 +434,12 @@ function causes(p){return Object.entries(p.pressure||{}).filter(([k,v])=>drivers
 function renderCause(){
   const p=current(),v=p.earnings,r=reg(p.cc),c=scenario,area=now().areas[p.hq];
   let code='';
-  if(p.type===1&&v&&area){
+  if(p.network&&v){
+    const xs=causes(p);
+    code='<div class="blurb">'+esc(p.why)+'</div><div class="note">'+esc(p.details)+'</div>'+
+      xs.slice(0,3).map(([k,n])=>factor(drivers[k.slice(1)],n,Math.max(100,Math.abs(xs[0][1])))).join('')+
+      summaryLine('经营估值',cash(v.v))+summaryLine('订单溢价',ink(v.premium/100));
+  }else if(p.type===1&&v&&area){
     const reason=p.stress>=2?'总部受重创，正向订单刺激受限。':p.working===0?'全部模块停产，难以承接新增订单。':v.load>.35?'船厂采购缺口扩大，订单能否兑现取决于交付。':p.contested?'总部处于争夺区，上市地暂时保留。':p.transfer?'总部属地已变更，原持仓连续计价。':p.band?'报价触及本时段价格限制。':'观察产能和库存相对基准的变化。';
     const xs=causes(p);
     code='<div class="blurb">'+esc(reason)+'</div>'+summaryLine('总部 '+esc(p.hq),esc(area.area)+' · '+area.hp+'%')+
@@ -453,13 +460,16 @@ function renderNews(reset=false){
   if(!frames.length)return;
   activate('#channels','topic',topic);
   const box=$('dispatch'),oldScroll=box.scrollTop;
-  const news=wire(b,scenario,frames.slice(0,at+8),$('intel').checked,topic);
+  const related=topic==='related';
+  const news=wire(b,scenario,frames.slice(0,at+8),$('intel').checked,related?'all':topic)
+    .filter(n=>!related||storyMatch(current(),find(now(),n.asset),n,scenario));
   const code=news.map(item=>{
     const p=find(now(),item.asset),rank=item.level==='up'?'wup':item.level==='down'?'wdown':item.level;
     const qualifier={private:'仅自己可见',claim:'单方说法',rumor:'待核实',verified:'已核实',urgent:'快讯'}[item.level]||item.section;
-    return '<article class="story '+rank+'"><div class="wiretop"><span>'+esc(item.source)+'</span><div class="spacer"></div>'+time(item.at)+' · '+qualifier+'</div><h3>'+esc(item.title)+'</h3><p>'+esc(item.detail)+'</p>'+
+    const tag=related?storyMatch(current(),p,item,scenario)+' · ':'';
+    return '<article class="story '+rank+'"><div class="wiretop"><span>'+tag+esc(item.source)+'</span><div class="spacer"></div>'+time(item.at)+' · '+qualifier+'</div><h3>'+esc(item.title)+'</h3><p>'+esc(item.detail)+'</p>'+
       '<div class="rowline"><span>'+item.group+' · 发生 '+time(item.origin)+'</span>'+(p?'<button class="link" data-id="'+p.id+'">'+p.code+' ↗</button>':'')+'</div></article>';
-  }).join('')||empty('该时段暂无此类快讯');
+  }).join('')||empty(related?esc(current().code)+' 暂无关联快讯，可切换「全部」。':'该时段暂无此类快讯');
   if(code!==drawnWire){box.innerHTML=code;drawnWire=code}
   box.scrollTop=reset||lastEventT>at?0:oldScroll;
 }
@@ -487,8 +497,9 @@ function marketTable(){
   put(fetch(c.d,c.part));put(group.find(p=>p.type===4&&p.product===c.part));
   for(const v of [c.a,c.third])put(find(data,v+'-IX'));put(find(data,'XSE-ALL'));
   for(const p of group.filter(p=>Math.abs(effect(p))>.01).sort((p,q)=>Math.abs(effect(q))-Math.abs(effect(p))))put(p);
+  const venue=region(/^x[族组]$/.test(q)?'XEN':q.replace(/-$/,'').toUpperCase());
   let items=(kind==='focus'?featured:group.filter(p=>kind==='all'||p.type===+kind)).filter(p=>
-    (!country||p.cc===country)&&(!q||[p.code,p.origin,p.name,p.cc,p.firm,p.hq,p.where,good(p.product),market(p),b.materials[p.product]?.analogy,region(p.cc)?.currency].join(' ').toLowerCase().includes(q)));
+    (!country||p.cc===country)&&(venue?p.cc===venue.code:!q||[p.code,p.origin,p.name,p.cc,p.firm,p.hq,p.where,good(p.product),market(p),b.materials[p.product]?.analogy,region(p.cc)?.currency].join(' ').toLowerCase().includes(q)));
   const sorter={quote:p=>p.px,daily:day,impact:effect,name:p=>p.code,change:tick}[sort];
   if(sorter)items=items.slice().sort((a,b)=>{const first=sorter(a),second=sorter(b);return (asc?1:-1)*(typeof first==='number'?first-second:first.localeCompare(second))});
   const total=Math.max(1,Math.ceil(items.length/9));page=bound(page,1,total);
@@ -515,6 +526,15 @@ function facilitySheet(p){
 }
 function chainSheet(p){
   const f=now(),c=scenario,cc=p.listed||c.d,material=p.product||c.part;
+  if(p.network){
+    const yard=f.areas['XEN-Y'];
+    return expl('XEN K 级舰船 · 按本机 X4 配方展示一艘所需物资。'+esc(p.details))+
+      grid(['投入物资','每艘所需','船厂在库','目标库存'],Object.entries(b.machineRecipe).map(([id,n])=>{
+        const line=yard?.lines.find(r=>r[0]===id);
+        return row([good(id),num(n),line?num(line[1]):'—',line?num(line[2]):'—']);
+      }))+expl('点击下列标的查看电力、矿运与造舰的报价。')+
+      '<div class="branchgrid">'+['XEN-07','XEN-S','XEN-K'].map(code=>'<div class="branch">'+taglink(find(f,code))+'</div>').join('')+'</div>';
+  }
   const firm=b.tape.firms.find(t=>t.cc===cc&&t.product===material)||b.tape.firms.find(t=>t.product===material);
   if(!firm)return empty('当前标的没有生产配方，选择股票或期货后再查看。');
   const self=f.prices.find(q=>q.listed===cc&&q.product===material)||p;
@@ -543,7 +563,7 @@ function causalSheet(p){
     expl(esc(p.why))+grid(['指数成分','模拟股本','价格','相对对照'],now().prices.filter(q=>q.type===1&&q.valid&&(p.cc==='XSE'||q.cc===p.cc)&&(!p.group||p.group===q.group)).map(q=>row([esc(q.name),num(q.shares),cash(q.px),ink(effect(q))],q.id)));
   const v=p.earnings,arr=causes(p),limit=Math.max(100,...arr.map(([k,v])=>Math.abs(v)));
   const mult=reg(p.cc);
-  return expl(esc(p.name)+' · '+esc(p.firm)+'　'+esc(b.materials[p.product]?.analogy)+'。'+(p.transfer?esc(p.transfer):'法人归属 '+esc(p.owner)+'，总部属地 '+esc(p.host)+'。'))+
+  return expl(esc(p.name)+' · '+esc(p.firm)+'　'+esc(p.analogy||b.materials[p.product]?.analogy||'')+'。'+(p.network?esc(p.details):p.transfer?esc(p.transfer):'法人归属 '+esc(p.owner)+'，总部属地 '+esc(p.host)+'。'))+
     kpis([['经营估值 V',cash(v.v)],['市场溢价',ink(v.premium/100)],['预期价格',cash(v.expect)],['虚拟深度',num(v.depth)+' 股'],['模拟股本',num(p.shares)],['本轮新增压力',num(v.bp)+' bp']])+
     expl('当前烈度 '+ratio(mult.weight)+'，新冲突意外度 '+ratio(mult.surprise)+'。下表为本轮信号，100 基点 = 1%。平滑、衰减和限价会改变最终回报。')+
     (arr.length?'<div class="analyze">'+[0,1].map(col=>'<div>'+arr.filter((_,i)=>i%2===col).map(([key,n])=>factor(drivers[key.slice(1)],n,limit)).join('')+'</div>').join('')+'</div>':empty('本轮暂无新增压力。'))+
@@ -560,9 +580,9 @@ function renderSheet(){
 }
 on('guide',()=>$('about').showModal());on('dismiss',()=>$('about').close());
 html('guideText','<h3>这次推演怎么读</h3><p>先选情景，点击播放或拖动时间轴。T+00 是事件发生时刻，公开标线是交易所收到信息的时刻。开启前线直报可提前看到局部情况，不会改变报价。切换战局时计算条件相同、唯独没有这场冲击的对照路径。卡片和“相对对照”显示两条路径的同期价差。</p>'+
-'<h3>如何比较试单</h3><p>回到 T+00，选择「模拟下单」，做多或做空。推演账户与游戏隔离，使用 Mod 的手续费、仓位、强平与封板规则。试单会保留在时间轴上。回看早先时刻不会重复成交，回到过去新增试单前会询问是否改写后面的操作。改换场景将重置账户。</p><h3>取自 X4 的部分</h3><p>本机已有的 9A 离线样本含 13 个上市阵营、627 座生产站、134 个产品组。使用其主营产品、站点代码、库存和卖价历史、模块统计及 9.00 配方。起点可选固定末次采样，或按游戏分钟叠加约 11 分钟原始记录，用完后保持末值。数量按站点重分配。薄弱市场拆分独立生产站，IPO 单列。</p>'+
+'<h3>如何比较试单</h3><p>回到 T+00，选择「模拟下单」，做多或做空。推演账户与游戏隔离，使用 Mod 的手续费、仓位、强平与封板规则。试单会保留在时间轴上。回看早先时刻不会重复成交，回到过去新增试单前会询问是否改写后面的操作。改换场景将重置账户。</p><h3>取自 X4 的部分</h3><p>本机已有的 9A 离线样本含 13 个上市阵营、627 座生产站、134 个产品组。使用其主营产品、站点代码、库存和卖价历史、模块统计及 9.00 配方。起点可选固定末次采样，或按游戏分钟叠加约 11 分钟原始记录，用完后保持末值。另纳入 XEN 的 27 座能量电池站，以单次观测均价和总库存起算。XEN 船厂与矿运网络按运营数据估值。数量按站点重分配。薄弱市场拆分独立生产站，IPO 单列。</p>'+
 '<h3>由沙盘给定的部分</h3><p>星区部署和名称示例、舰种配置、战损估值、工人、货舱目标、船厂和分流订单属于推演输入。含 XEN 的战局沿用敌对关系。第三方只在具备匹配产品时直接承接转单。行业估值、货币、股本和深度属于金融模型。没有游戏存档连接、没有真实交易，也不读取钱包。</p>'+
-'<h3>时间与价格</h3><p>每步为 1 游戏分钟。45 分钟交易，15 分钟休市，各地错峰。股票单步最多 ±3%，本时段相对前收最多 ±10%。本地股指下跌达到 7% 后，股票和本地股指每时段至多熔断一次，最长 5 分钟。外汇显示一单位的四位小数汇率，每手计 100 单位。不同品种不共用涨跌停。上市地须连续三次复核；XEN 无交易所。蓝线为报价，橙线为平滑经营估值，虚线为无干预对照。K 线按相邻采样生成，不补造盘中极值。均线为当前时间轴的 MA5 和 MA20。</p>'+
+'<h3>时间与价格</h3><p>每步为 1 游戏分钟。45 分钟交易，15 分钟休市，各地错峰。股票单步最多 ±3%，本时段相对前收最多 ±10%。本地股指下跌达到 7% 后，股票和本地股指每时段至多熔断一次，最长 5 分钟。外汇显示一单位的四位小数汇率，每手计 100 单位。不同品种不共用涨跌停。上市地须连续三次复核；XEN 在零号节点交易所上市。蓝线为报价，橙线为平滑经营估值，虚线为无干预对照。K 线按相邻采样生成，不补造盘中极值。均线为当前时间轴的 MA5 和 MA20。</p>'+
 '<h3>数据流</h3><p>输入只改变模拟的 X4 对象和事件。公开后提交给本页内置的 Mod 脚本解释器，计算价格和指数。前线直报与两方战报属于可见性实验，不能当作已实测的游戏卫星接口。即时快讯会聚合，重复传闻不会二次计价。MD 版本指纹 <strong>'+esc(b.hash)+'</strong>。</p>');
 window.addEventListener('error',e=>failure(e.message));
 changeScenario('siege');

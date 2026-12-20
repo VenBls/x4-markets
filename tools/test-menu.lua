@@ -392,6 +392,12 @@ packet["$news"]={
   [8]="removed"
 }
 show()
+assert(ui.data.selected==1 and #ui.data.related==1 and has("正文不可用") and not has("历史公告") and not has("仅账户"))
+click("3/相关消息 1")
+assert(ui.page==9 and has("正文不可用") and not has("无标的快讯"))
+click("关联动态");assert(has("暂无相关消息"))
+click("直接报道");assert(has("正文不可用"))
+click("返回交易台");click("5/全市场")
 assert(#current.panels==5 and #ui.data.news==5 and has("历史公告") and has("无标的快讯") and has("正文不可用") and has("发生 00:16") and not has("仅账户"))
 brokenNews=true
 local firstTry,newsError=pcall(click,"5/新闻")
@@ -409,6 +415,36 @@ show();assert(has("暂无市场快讯"))
 for k=1,90 do packet["$news"][k]={["$minute"]=k,["$text"]="新闻 "..k,["$category"]=1,["$id"]=0} end
 show();assert(has("新闻 90"));click("5/下一页");assert(not has("新闻 90"))
 click("5/成交");click("5/新闻");assert(has("新闻 90"))
+do
+  -- Use identical text and distinct IDs to catch substring-based matching.
+  local items=packet["$items"]
+  local before=items[1]["$inputKeys"]
+  items[1]["$inputKeys"]="|energycells|"
+  items[1]["$product"]="hullparts";items[2]["$product"]="energycells"
+  items[18]["$product"]="hullparts"
+  local stories={}
+  for _,id in ipairs({1,2,3,4,8,11,12,13,18}) do
+    stories[#stories+1]={["$category"]=1,["$minute"]=1,["$id"]=id,["$text"]="测试主题 "..id}
+  end
+  packet["$news"]=stories
+  local function links(id)
+    packet["$selected"]=id;show()
+    local out={}
+    for _,n in ipairs(ui.data.related) do out[n.id]=n.reason end
+    return out
+  end
+  local l=links(1)
+  assert(l[1]=="直接" and l[2]=="上游" and l[4]=="同品种" and l[11]=="本所" and l[18]=="产品期货" and not l[8] and not l[12])
+  click("5/当前标的 "..#ui.data.related);click("5/展开关联")
+  assert(has("上游") and not has("测试主题 12"))
+  click("返回交易台");click("3/公司详情");click("2/相关消息 "..#ui.data.related)
+  assert(ui.page==9 and has("同品种"));click("返回资料");assert(ui.page==7);click("返回交易台")
+  l=links(2);assert(l[1]=="下游" and l[11]=="本所" and not l[12] and not ui.allFeed and ui.feedpage==1)
+  l=links(11);assert(l[1]=="成分股" and l[11]=="直接" and not l[4] and not l[12])
+  l=links(15);assert(l[11]=="基准币" and l[12]=="计价币" and not l[13])
+  l=links(18);assert(l[1]=="生产商" and l[4]=="生产商" and not l[2])
+  items[1]["$inputKeys"]=before;links(1)
+end
 packet["$news"]=oldnews;show()
 click("持仓委托");assert(#current.panels==2);click("委托 1");click("成交")
 click("星海新闻");click("风险");click("全部");click("银行上市")
@@ -456,7 +492,7 @@ change("数量","37");click("限价做多 · 开新仓","limitlong")
 assert(request.lev==100 and request.limit==10025 and request.qty==37)
 show();click("市价");click("现货");click("全部");assert(ui.draft.qty>0)
 click("关闭","leave");entry.script();loadPacket("full")
-assert(#ui.data.items==215 and #ui.data.items[1].tape==72 and #drop["交易所"].options==14)
+assert(#ui.data.items==220 and #ui.data.items[1].tape==72 and #drop["交易所"].options==15)
 resize(1920,1080,1)
 click("合约");click("100×")
 if not ui.ma then click("MA") end
@@ -555,5 +591,26 @@ clock=clock+10;request=nil;ui.onUpdate();assert(not request)
 loadPacket("empty-account");assert(buttons["前往入金"].active and not buttons["买入现货 · 开新仓"].active)
 click("前往入金");assert(not request and has("新户从 0 Cr 开始") and not has("旧档受限赠金"))
 click("持仓委托");assert(has("累计盈亏 +0.00"))
+click("交易台");loadPacket("xenon");click("清空")
+do
+  local ids={}
+  for _,s in ipairs(ui.data.items) do ids[s.code]=s end
+  assert(ui.data.selected==ids["XEN-S"].id)
+  packet["$items"][1]["$hq"]="XEN-318";show()
+  for _,q in ipairs({"XEN","xen-","X组","X族"}) do
+    change("检索",q)
+    for _,id in ipairs({"XEN-07","XEN-K","XEN-S"}) do assert(buttons[ids[id].name],q..id) end
+    assert(not buttons[ui.data.items[1].name])
+  end
+  change("检索","XEN-318");assert(buttons[ui.data.items[1].name])
+  change("检索","XEN");click("指数");assert(buttons[ids["XEN-IX"].name])
+  click("外汇");assert(buttons[ids["XEN-CR"].name]);click("股票")
+  click("3/相关消息 "..#ui.data.related)
+  assert(has("[下游 · XEN-K]") and has("[直接 · XEN-S]"))
+  click("直接报道");assert(has("[直接 · XEN-S]") and not has("[下游 · XEN-K]"))
+  click("关联动态");assert(has("[下游 · XEN-K]") and not has("[直接 · XEN-S]"))
+  click("返回交易台");click("3/公司详情");assert(has("矿石 100/1000"))
+  click("2/相关消息 "..#ui.data.related);click("返回资料");click("返回交易台")
+end
 click("关闭","leave")
 print("Mock UI passed: top tab, SETA, axes, crosshairs, 5 panes, 7 viewports, 4 asset groups, line/MA/MACD and candles, filters, 100x, multi-position actions, review, fallback, "..frames.." renders.")

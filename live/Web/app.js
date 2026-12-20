@@ -20,7 +20,10 @@ const orderName={1:'买入',2:'做多','-1':'卖出','-2':'做空'};
 const titles={buy:'买入',sell:'卖出',long:'做多',short:'做空',bid:'买入',ask:'卖出',limitlong:'做多',limitshort:'做空',
   cancel:'撤单',increase:'补仓',reduce:'减仓',close:'平仓',fund:'追加保证金',guard:'止盈止损',autofund:'自动追保',
   stopfund:'关闭追保',atexit:'到价平仓',noexit:'撤销到价平仓'};
-const labels=['持仓','挂单','成交','新闻','资料'];
+const labels=['持仓','挂单','成交','相关消息','资料'];
+let newsScope='related';
+const relevance=(n,id=symbol)=>n.links?.['s'+id]??(n.links==null&&!n.personal&&n.category!==4&&n.id===id?'直接':'');
+const relatedNews=()=>book.news.filter(n=>relevance(n)).reverse();
 const sources=['全部','已核实','传闻','风险','账户','复核'];
 const names={offline:'游戏未启动',waiting:'等待游戏授权',connecting:'同步行情中',stale:'连接中断',paused:'游戏暂停',seta:'SETA 加速',running:'游戏运行中',lost:'助手离线'};
 const tip={offline:'助手已就绪，等待本机 X4 启动。',waiting:'已检测到 X4，尚未收到本局行情。',connecting:'游戏正在发送首笔行情。',stale:'游戏心跳中断，交易已锁定。恢复连接后将读取最新账本。',lost:'无法连接本机助手。请启动「启动网页交易.cmd」并从游戏重新打开。'};
@@ -141,7 +144,7 @@ async function poll(){
       const reset=fresh||!data.items.some(s=>s.id===symbol);
       book=data;items=new Map(book.items.map(s=>[s.id,s]));
       if(reset){
-        symbol=book.selected;ticket=0;kind=current().kind;tab=0;channel=0;page=1;favOnly=false;
+        symbol=book.selected;ticket=0;kind=current().kind;tab=0;channel=0;page=1;favOnly=false;newsScope='related';
         $('currentOnly').checked=false;$('search').value='';
         document.documentElement.classList.toggle('green',getPref('green',book.red?'0':'1')==='1');
         resetTicket();screen('chart');
@@ -182,8 +185,10 @@ function measure(){
 new ResizeObserver(measure).observe($('list'));
 function renderMarket(){
   const q=$('search').value.trim().toLowerCase().split(/\s+/),region=$('region').value,f=$('sector').value;
+  const token=q.length===1?(/^(x族|x组)$/.test(q[0])?'XEN':q[0].replace(/-$/,'').toUpperCase()):'';
+  const venue=token?book.regions.findIndex(r=>r.code===token)+1:0;
   const results=book.items.filter(s=>s.kind===kind&&(!region||s.region===+region)&&(!f||kind!==1||f===s.industry)&&
-    (!favOnly||favorites.has(s.origCode||s.code))&&q.every(word=>[s.code,s.name,s.good,s.industry,s.origCode,regionOf(s)?.title,regionOf(s)?.code,s.hq,s.analogy].join(' ').toLowerCase().includes(word)));
+    (!favOnly||favorites.has(s.origCode||s.code))&&(venue?s.region===venue:q.every(word=>[s.code,s.name,s.good,s.industry,s.origCode,regionOf(s)?.title,regionOf(s)?.code,s.hq,s.analogy].join(' ').toLowerCase().includes(word))));
   if(sort)results.sort((a,b)=>(ascending?1:-1)*(sort==='name'?a.name.localeCompare(b.name,'zh-CN'):sort==='rate'?rate(a)-rate(b):a.price-b.price));
   for(const el of document.querySelectorAll('[data-sort]')){
     const label={name:'标的',price:'最新价',rate:'涨跌幅'}[el.dataset.sort];
@@ -216,7 +221,8 @@ function pick(id,t=0,toTrade=false){
   symbol=id;ticket=t||book.positions.find(p=>p.symbol===symbol)?.ticket||0;
   if(changed){
     detail=null;detailError='';resetTicket();
-    if(tab===4)$('history').scrollTop=0;
+    newsScope='related';channel=0;
+    if(tab===4||tab===3)$('history').scrollTop=0;
     if(kind!==current().kind){kind=current().kind;$('search').value='';renderFilters(true);page=1}
   }
   if(compact())screen(toTrade?'trade':'chart');
@@ -258,14 +264,18 @@ function renderQuote(){
   const refs=[['参考价',price(s,s.price-s.delta)]];
   if(s.kind===1){
     if(s.ceiling)refs.push(['涨停',price(s,s.ceiling)],['跌停',price(s,s.bottom)]);
-    if(d.modules!=null)refs.push(['开工',(d.running??'—')+'/'+d.modules]);
-    refs.push(['样本站',s.samples??'—']);
+    if(d.modules!=null&&s.network!=='haul')refs.push(['开工',(d.running??'—')+'/'+d.modules]);
+    refs.push(s.network==='haul'?['矿运船',region?.tradeCount??'—']:['样本站',s.samples??'—']);
   }else{
     refs.push(['品种',kinds[s.kind]],s.kind===4?['距结算',Math.max(0,s.expiry-book.minute)+' 分']:['所属',region?.title||'全市场']);
     if(s.kind===3)refs.push(['每手','100 单位']);
   }
   $('facts').innerHTML=refs.map(([k,v])=>`<span>${esc(k)}<strong>${esc(v)}</strong></span>`).join('')+
     '<button data-tab="4">'+(s.kind===1?'公司资料':'品种资料')+' ›</button>';
+  const related=relatedNews(),lead=related[0],preview=$('leadNews');
+  preview.hidden=!lead;
+  preview.title=lead?.text||'';
+  preview.innerHTML=lead?`<b>相关消息 · ${related.length}</b><span>${stamp(lead.minute)}　${esc(relevance(lead))} · ${esc(lead.text)}</span>›`:'';
 }
 function render(){
   if(!book)return;
@@ -282,7 +292,7 @@ function renderLedger(){
   const orders=book.items.filter(s=>s.order&&(!$('currentOnly').checked||s.id===symbol));
   const counts=[positions.length,orders.length];
   $('tabs').innerHTML=labels.map((k,i)=>`<button data-tab="${i}" class="${tab===i?'on':''}">${k}${i<2?'<b>'+counts[i]+'</b>':''}</button>`).join('');
-  $('currentOnly').parentElement.hidden=tab===4;
+  $('currentOnly').parentElement.hidden=tab===4||tab===3;
   let html='';
   const no=['还没有持仓。成交后可在这里查看浮盈和强平线。','暂无待成交委托。','暂无成交记录。','暂无该频道的消息。','等待游戏提供详情。'];
   if(tab===0&&positions.length){
@@ -299,32 +309,38 @@ function renderLedger(){
     const fills=book.fills.filter(f=>!$('currentOnly').checked||f.id===symbol).reverse();
     html=fills.map(f=>`<div class="story"><time>${stamp(f.minute)}</time><p>${esc(f.text)}</p>${items.has(f.id)?`<button class="newsLink" data-symbol="${f.id}">${esc(items.get(f.id).code)}</button>`:''}</div>`).join('');
   }else if(tab===3){
-    const data=book.news.filter(n=>(!channel||channel===n.category)&&(!$('currentOnly').checked||n.id===symbol)).reverse();
-    html='<div class="filtersLine">'+sources.map((name,i)=>`<button class="${i===channel?'on':''}" data-channel="${i}">${name}</button>`).join('')+'</div>';
+    const scoped=newsScope!=='all',pool=scoped?relatedNews():[...book.news].reverse();
+    const data=pool.filter(n=>(!channel||channel===n.category)&&(newsScope!=='direct'||n.id===symbol));
+    html='<div class="filtersLine">'+[['related',current().code+' 相关'],['direct','直接报道'],['all','全市场']].map(([key,label])=>
+      `<button class="${newsScope===key?'scope':''}" data-scope="${key}">${esc(label)}</button>`).join('')+
+      sources.map((name,i)=>scoped&&i===4?'':`<button class="${i===channel?'on':''}" data-channel="${i}">${name}</button>`).join('')+'</div>';
     html+=data.map(n=>`<div class="story"><time>${stamp(n.minute)}</time><span class="source ${['','accent','gold','danger','muted','accent'][n.category]||'muted'}">${esc(n.source||sources[n.category]||'交易所')}</span>
-      <p>${esc(n.text)}${n.asof<n.minute?'<small>发生于 '+stamp(n.asof)+' · 延迟 '+(n.minute-n.asof)+' 游戏分钟</small>':''}</p>${items.has(n.id)?`<button class="newsLink" data-symbol="${n.id}">${esc(items.get(n.id).code)} ›</button>`:''}</div>`).join('')||empty(no[tab]);
+      <p>${scoped?'<span class="relation">'+esc(relevance(n))+'</span>':''}${esc(n.text)}${n.asof<n.minute?'<small>发生于 '+stamp(n.asof)+' · 延迟 '+(n.minute-n.asof)+' 游戏分钟</small>':''}</p>${items.has(n.id)?`<button class="newsLink" data-symbol="${n.id}">${esc(items.get(n.id).code)} ›</button>`:''}</div>`).join('')||empty(scoped?'该标的暂无符合条件的消息。可切换到全市场查看。':no[tab]);
   }else if(tab===4){
     const s=detail?.id===symbol?detail:current(),region=regionOf(s);
     const driverNames={hq:'总部',war:'战局',input:'原料成本',clients:'下游',peers:'同业',freight:'航运',news:'消息',trend:'趋势',maker:'流动性',value:'估值回归',
       flag:'属地变化',mood:'情绪',yard:'造船缺料',fair:'经营',bid:'出厂报价',inventory:'库存',run:'开工缺料',fleet:'造舰军需',construction:'建站',
-      front:'战线',diplomacy:'外交商路',competition:'玩家竞争',energy:'电价',attack:'舰队与受袭',operations:'劳力与仓储'};
+      front:'战线',diplomacy:'外交商路',competition:'玩家竞争',energy:'电价',attack:'舰队与受袭',operations:'劳力与仓储',
+      network:'运营规模',territory:'XEN 扩张',supply:'矿硅补给'};
     const effects=Object.entries(s.drivers||{}).filter(([,v])=>typeof v==='number'&&v!==0).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
     const line=(k,v)=>v==null||v===''?'':`<p><span class="muted">${esc(k)}　</span>${esc(v)}</p>`;
     html=`<div class="report"><p><b>${esc([s.code,s.name,s.industry||kinds[s.kind]].filter(Boolean).join(' · '))}</b></p>`;
+    const related=relatedNews();
+    html+='<p><button class="link" data-tab="3" data-scope="related">相关消息 '+related.length+' ›</button>　'+(related.length?esc(related[0].text):'暂无相关报道')+'</p>';
     if(s.kind===1){
-      html+=line('上市地',[region?.title,region?.venue,whole(s.plants)+' 座基地',whole(s.shares)+' 股'].filter(Boolean).join(' · '))+
-        line('主营',s.good||'待采样')+line('现实类比',s.analogy)+line('总部',String(s.hq||'').replace(/^总部\s*/,'')||'待核实，暂用汇总数据。')+
-        line('属地与站主',`${s.hostName||'待定'} · ${s.ownerName||'待核实'}${s.contested?' · 争夺中':''}`);
+      html+=line('上市地',[region?.title,region?.venue,s.network==='haul'?whole(region?.tradeCount)+' 艘矿运船':whole(s.plants)+' 座基地',whole(s.shares)+' 股'].filter(Boolean).join(' · '))+
+        line('主营',s.good||'待采样')+line('现实类比',s.analogy)+line(s.network?'运营网络':'总部',String(s.hq||'').replace(/^总部\s*/,'')||'待核实，暂用汇总数据。')+
+        (s.network?'':line('属地与站主',`${s.hostName||'待定'} · ${s.ownerName||'待核实'}${s.contested?' · 争夺中':''}`));
     }
     html+=line('报价依据',s.why||detailError||(!detail?'正在读取本局资料…':'等待有效报价。'));
     if(s.kind===1&&detail?.id===symbol){
       const v=s.valuation;
       const quoted=s.samples>0;
-      html+=line('工厂报价',quoted?`${whole(s.samples)} 座报价站，均价 ${cash(s.ask)} Cr，库存 ${whole(s.stock)}。`:'暂未取得有效报价，均价与库存留空。')+
+      html+=(s.network?'':line('工厂报价',quoted?`${whole(s.samples)} 座报价站，均价 ${cash(s.ask)} Cr，库存 ${whole(s.stock)}。`:'暂未取得有效报价，均价与库存留空。'))+
         line('经营估值',v?.fair!=null?`${cash(v.fair)} Cr，预期价 ${cash(v.target)} Cr，虚拟深度 ${whole(v.depth)}。`:'等待有效的生产与供需样本。')+
-        line('生产样本',`${whole(s.running)} / ${whole(s.modules)} 模块开工，缺料 ${whole(s.blocked)}，在岗 ${whole(s.staff)} 人。`)+
+        (s.network?'':line('生产样本',`${whole(s.running)} / ${whole(s.modules)} 模块开工，缺料 ${whole(s.blocked)}，在岗 ${whole(s.staff)} 人。`))+
         line('经营观察',s.detail)+line('上游原料',s.materials||'暂无可识别的模块原料')+
-        line('下游客户',s.clients||'暂无可比的本地上市客户')+line('关注',s.hint);
+        line('下游客户',s.network==='haul'?'XEN 自动造舰':s.clients||'暂无可比的本地上市客户')+line('关注',s.hint);
     }
     if(effects.length)html+='<h3>影响估算 · 基点</h3><div class="signals">'+effects.map(([key,n])=>`<span>${esc(driverNames[key]||key)} <b class="${pos(n)}">${n>0?'+':''}${amount(n,1)}</b></span>`).join('')+'</div>';
     if(region)html+='<h3>派系观察</h3>'+line(region.code,region.report)+line('货币',region.currency)+line('汇率驱动',region.fxnote);
@@ -574,8 +590,9 @@ function handle(event){
     if(act==='marks')marks=!marks;
     draw();return;
   }
-  if(data.tab||data.channel){
-    if(data.tab)tab=+data.tab;
+  if(data.tab||data.channel||data.scope){
+    if(data.tab){tab=+data.tab;if(tab===3){newsScope='related';channel=0}}
+    if(data.scope){newsScope=data.scope;channel=0}
     if(data.channel)channel=+data.channel;
     if(compact())screen('ledger');
     renderLedger();$('history').scrollTop=0;return;

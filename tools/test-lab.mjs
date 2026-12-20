@@ -19,9 +19,9 @@ const byTime=(a,t)=>a[t+7];
 let weights=0,steps=0;
 function checkTape(f,previous){
   steps++;
-  assert.equal(f.prices.length,215);
-  assert.equal(new Set(f.prices.map(p=>p.code)).size,215);
-  assert.deepEqual([1,2,3,4].map(t=>f.prices.filter(p=>p.type===t).length),[136,22,16,41]);
+  assert.equal(f.prices.length,220);
+  assert.equal(new Set(f.prices.map(p=>p.code)).size,220);
+  assert.deepEqual([1,2,3,4].map(t=>f.prices.filter(p=>p.type===t).length),[139,23,17,41]);
   for(const p of f.prices){
     assert.ok(p.px>0&&Number.isSafeInteger(p.px),p.code);
     assert.ok(p.base>0&&Number.isSafeInteger(p.base));
@@ -41,7 +41,7 @@ function checkTape(f,previous){
   }
   if(!previous)return;
   for(const ix of f.prices.filter(p=>p.type===2)){
-    const constituents=f.prices.filter(p=>p.type===1&&p.sites.length&&(p.id!==10||f.minute>=60)&&
+    const constituents=f.prices.filter(p=>p.type===1&&(p.sites.length||p.network==='haul')&&(p.id!==10||f.minute>=60)&&
       (ix.cc==='XSE'||ix.cc===p.cc)&&(!ix.group||ix.group===p.group));
     let prior=0,diff=0;
     for(const p of constituents){
@@ -59,7 +59,7 @@ const main=play(cases.siege,28);
 const at=t=>byTime(main,t),arg=t=>region(at(t),'ARG');
 for(const [i,f] of main.entries())checkTape(f,main[i-1]);
 assert.ok(main.filter(f=>f.t<3).every(f=>f.prices.every(p=>p.px===p.base)));
-assert.equal(Object.keys(at(0).areas).filter(s=>!s.endsWith('-Y')).length,627);
+assert.equal(Object.keys(at(0).areas).filter(s=>!s.endsWith('-Y')).length,627+27);
 assert.ok(at(2).intel.hp<100);assert.equal(at(2).areas[cases.siege.hq].hp,100);
 assert.equal(at(5).areas[cases.siege.hq].hp,at(2).intel.hp);
 assert.equal(arg(5).halt,5);assert.equal(arg(10).halt,0);
@@ -150,6 +150,10 @@ for(const name of ['border','upset','shipyard','power','dump','quiet','xenon']){
       assert.ok(ten.areas[first.hq].lines[0][7]>0&&effect(end,'ARG-11')<0);break;
     case 'xenon':
       assert.ok(end.contest);assert.equal(stock(end,'ARG-11').cc,'ARG');
+      for(const code of ['XEN-07','XEN-K','XEN-S','XEN-IX','XEN-CR']){
+        assert.ok(frames.some(f=>stock(f,code).active),code);
+        assert.ok(frames.some(f=>effect(f,code)!==0),code);
+      }
       assert.ok(region(end,'ARG').navy>0&&region(end,'ARG').transport>0);
       assert.ok(!wire(b,c,frames,true).some(n=>n.source.startsWith('XEN 作战')));break;
     case 'quiet':

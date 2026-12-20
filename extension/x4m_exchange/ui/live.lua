@@ -103,7 +103,7 @@ local function receive(entity)
   uiEvent({cmd="received"})
   p.positions=p.positions or {}
   p.fills=p.fills or {}
-  p.news=ui.cleanNews(p)
+  p.news=ui.cleanNews(p,true)
   local time=ui.gameTime()
   active.waiting=nil
   active.rev=p.rev

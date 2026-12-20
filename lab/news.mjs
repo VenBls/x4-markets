@@ -23,19 +23,19 @@ export function wire(b,c,frames,intel,topic='all'){
     if(t===-7)emit('BASE',t,t,'交易所数据部','info','economy','市场基准已建立',
       '9A 样本含 627 座生产站。'+(c.background==='tape'?'按游戏分钟回放首段库存及报价，两条路径共用同一段历史。':'无干预路径保持末次采样，便于比较净影响。'),'XSE-ALL');
     if(war){
-      if(c.warning&&A!=='XEN'&&k===-5)emit('F-00',t,-6,'边境商会','rumor','rumor','观察到异常集结',
+      if(c.warning&&A!=='XEN'&&D!=='XEN'&&k===-5)emit('F-00',t,-6,'边境商会','rumor','rumor','观察到异常集结',
         A+' 舰船已在 '+z+' 附近集结。关系转冷，市场开始消化风险，尚无开战确认。',D+'-IX');
       if(t===0&&intel&&lag>0)emit('F-01',t,0,'前线侦察','private','war',A+' 舰队转向'+z,
         '本地传感器发现 '+c.commit+' 艘主力舰。公开行情延迟 '+lag+' 分钟，侦察信息只对你可见。',D+'-IX');
       if(t===2&&intel&&lag>0&&c.hq&&c.damage>0)emit('F-02',t,2,'卫星直报','private','war','总部结构降至 '+tag.hp+'%',
         c.hq+' 回传受击信息，交易所尚未核实本次受损。');
       if(k===0)emit('F-01',t,0,'星海通讯社','urgent','war',A==='XEN'?'XEN 发起突袭':A+' 与 '+D+' 爆发冲突',
-        area+' 进入警戒。'+(A==='XEN'?'既有敌对关系延续，以舰队进入和损失为准。':'此前对开战的预期为 '+pct(r.prior)+'。')+'受影响行业按暴露程度分化。',D+'-IX');
+        area+' 进入警戒。'+(A==='XEN'||D==='XEN'?'既有敌对关系延续，以舰队进入和损失为准。':'此前对开战的预期为 '+pct(r.prior)+'。')+'受影响行业按暴露程度分化。',D+'-IX');
       if(t===Math.max(3,lag)&&lag>0){
         const tag=frames[3+7].intel;
         if(A!=='XEN')emit('F-03',t,3,A+' 作战公报','claim','war',tag.d?A+' 宣称击毁 '+tag.d+' 艘敌舰':A+' 称前进通道已经打开',
           '该方只披露进攻进展与对手损失，没有说明己方代价。独立核验尚未完成。',A+'-IX');
-        emit('F-03',t,3,D+' 防卫通报','claim','war',tag.a?D+' 宣称已击毁 '+tag.a+' 艘来袭舰艇':D+' 称守军仍在作战',
+        if(D!=='XEN')emit('F-03',t,3,D+' 防卫通报','claim','war',tag.a?D+' 宣称已击毁 '+tag.a+' 艘来袭舰艇':D+' 称守军仍在作战',
           z+(c.hq&&tag.hp<100?' 的工业设施已受损，通报没有披露具体程度。':' 的守军仍在集结，未公布自身损失。'),D+'-IX');
       }
       if(k===3){
@@ -48,7 +48,7 @@ export function wire(b,c,frames,intel,topic='all'){
         const outcome=c.result==='capture'?'控制权转至 '+A:c.result==='repel'?D+' 守住'+z:'控制权仍有争议';
         emit('F-04',t,c.length,'星区管理局','verified','war',outcome,
           area+'，主力舰损失 '+A+' '+loss.att+' 艘、'+D+' '+loss.def+' 艘，物流船损失 '+loss.freight+' 艘。'+
-          (c.result==='capture'?(A==='XEN'?'占领方没有挂牌交易所，保留原上市地。':'总部属地须连续三次确认平稳后转板。'):(c.cease?'双方停止交火。':'战事仍在继续。')));
+          (c.result==='capture'?'总部属地须连续三次确认平稳后转板。':c.cease?'双方停止交火。':'战事仍在继续。'));
       }
     }else if(c.kind!=='quiet'&&k===0){
       const action={shipyard:'新增造舰订单',power:'能源供应收紧',dump:'出现集中抛售'}[c.kind];
@@ -69,7 +69,7 @@ export function wire(b,c,frames,intel,topic='all'){
       if(p.origin===symbol&&p.code!==last.code)emit('L-'+t,t,t,'上市委员会','verified','economy',last.code+' 转板至 '+p.cc,
         '新代码 '+p.code+'。股本、持仓、历史行情和本时段涨跌停价格均连续。',p.origin);
       if(p.listed!==D&&p.listed!==c.third&&p.listed!==A)continue;
-      if(p.stress>=1&&last.stress<p.stress&&admit('hull'+p.cc,t,p.stress))emit('F-02',t,Math.max(0,k),'设施监测','urgent','war',p.code+' 总部'+(p.stress>=2?'重创':'遇袭'),
+      if(p.hq&&fr.areas[p.hq]&&p.stress>=1&&last.stress<p.stress&&admit('hull'+p.cc,t,p.stress))emit('F-02',t,Math.max(0,k),'设施监测','urgent','war',p.code+' 总部'+(p.stress>=2?'重创':'遇袭'),
         p.where+'，结构剩余 '+fr.areas[p.hq].hp+'%。'+(p.stress>=2?'重伤期间抑制正面订单刺激。':'请结合开工和停产情况判断。'),p.origin);
       if(!stats.has(p.id))stats.set(p.id,0);
       const duration=p.measured!==0&&p.ratio>=0&&p.ratio<.15?stats.get(p.id)+1:0;
@@ -103,6 +103,33 @@ export function wire(b,c,frames,intel,topic='all'){
       if(p&&p.origin===symbol&&admit('rumor'+p.code+story.category,t))
         emit('R-'+p.id,t,t,story.category===2?'货运圈耳语':'交易所核验',story.category===2?'rumor':'verified','rumor',p.code+' 库存消息',story.body,p.origin);
     }
+    for(const story of fr.history){
+      const s=fr.prices[story.asset-1];
+      if(!s?.network||![1,3].includes(story.category)||!admit('node-'+s.id,t,story.category))continue;
+      emit('X-'+s.id,t,t,'产能监测',story.category===3?'urgent':'info','economy',s.code+' · '+s.firm+'动态',story.body,s.origin);
+    }
   }
   return events.reverse().slice(0,90);
+}
+
+// The offline wire additionally tags both belligerents, which are explicit
+// fixture inputs. No event beyond the public timeline is inspected here.
+export function storyMatch(s,topic,story,scenario){
+  if(!s||!topic)return '';
+  if(s.id===topic.id)return '直接';
+  const home=s.cc===topic.cc||s.listed===topic.cc;
+  const same=s.product&&s.product===topic.product;
+  const input=(a,b)=>b.product&&a.inputs?.includes('|'+b.product+'|');
+  if(s.type===1){
+    if(topic.type===2&&home)return '本所';
+    if(topic.type===2&&s.group===topic.group)return '行业';
+    if(same)return topic.type===4?'产品期货':'同品种';
+    if((home||topic.type===4)&&(input(s,topic)||(s.network==='yard'&&topic.network==='haul')))return '上游';
+    if(home&&(input(topic,s)||(s.network==='haul'&&topic.network==='yard')))return '下游';
+  }
+  if(s.type===2&&(!s.group?(home||s.code==='XSE-ALL'):topic.group===s.group))return topic.type===1?'成分股':'市场';
+  if(s.type===3&&(home||s.quoteCC===topic.cc))return home?'本币':'计价币';
+  if(s.type===4&&(same||input(topic,s)))return same?'生产商':'下游';
+  if(story.kind==='war'&&[scenario.a,scenario.d].includes(s.cc))return '战区';
+  return '';
 }

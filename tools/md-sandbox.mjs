@@ -249,6 +249,7 @@ function makeWorld(tape,legacy=false,seed=111,prepare){
       });
     }
   }
+  for(const id of ['ore','silicon'])ware[id]??={id,name:id};
   faction.ownerless={id:'ownerless'};
   const lookup={faction:{list:Object.values(faction)}};
   for(const s of sites){

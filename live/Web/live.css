@@ -129,6 +129,13 @@ canvas{width:100%;height:100%;display:block;touch-action:pan-y;cursor:crosshair}
 .facts{gap:18px;overflow-x:auto;scrollbar-width:none;white-space:nowrap;border-top:1px solid var(--line);min-height:42px;color:var(--soft);font-size:12px}
 .facts strong{margin-left:6px;color:#dbe9f4}
 .facts button{background:none;padding:5px 0;color:var(--blue)}
+#leadNews{display:flex;align-items:center;gap:10px;width:100%;text-align:left;color:var(--soft);background:transparent;border-top:1px solid var(--line);border-radius:0;padding:7px 0;min-height:30px;font-size:12px}
+#leadNews:hover{color:var(--fg)}
+#leadNews b,.story .relation{flex:none;font-size:12px;font-weight:500;color:var(--blue)}
+#leadNews span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1}
+#leadNews[hidden]{display:none}
+.story .relation{display:inline-block;margin-right:7px}
+.filtersLine button.scope{background:#1b3248;color:var(--blue)}
 .ledger{grid-area:ledger;display:flex;flex-direction:column}
 .tabbar{min-height:46px;border-bottom:1px solid var(--line);padding:0 var(--pad);gap:10px}
 #tabs{display:flex;gap:clamp(10px,1.5vw,28px);flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}

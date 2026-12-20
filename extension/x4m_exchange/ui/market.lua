@@ -325,7 +325,7 @@ local function webPage(t)
 end
 local function header(t,d)
   local r=row(t,true,shade.low)
-  text(r,1,2,"星海交易所  1.14",shade.aqua,"center",nil,true)
+  text(r,1,2,"星海交易所  1.15",shade.aqua,"center",nil,true)
   for i,label in ipairs(tabs) do
     local index=i
     local x=3+(i-1)*2
@@ -375,6 +375,11 @@ matches=function(s,d)
   if menu.sector~="" and menu.group==1 and s.industry~=menu.sector then return false end
   if #menu.query>0 then
     local area=d.regions[s.region]
+    local venue=menu.query:upper():match("^%s*(%a%a%a)%-?%s*$")
+    if menu.query:upper()=="X族" or menu.query:upper()=="X组" then venue="XEN" end
+    if venue then
+      for i,v in ipairs(d.regions) do if v.code==venue then return s.region==i end end
+    end
     local hay=table.concat({s.code,s.origCode or "",s.name,s.industry or "",s.good or "",s.hq or "",s.analogy or "",area and area.title or "",area and area.venue or "",area and area.currency or ""}," ")
     if not hay:lower():find(menu.query:lower(),1,true) then return false end
   end
@@ -384,7 +389,7 @@ local function leftPanel(t,d,height)
   local rows,fields,seen={}, {}, {}
   local options={option(0,"全部交易所")}
   for j,region in ipairs(d.regions) do
-    if region.count>0 then options[#options+1]=option(j,region.code.." · "..region.venue) end
+    if region.count>0 or region.code=="XEN" then options[#options+1]=option(j,region.code.." · "..region.venue) end
   end
   for _,s in ipairs(d.items) do
     if s.industry and not seen[s.industry] and (menu.venue==0 or menu.venue==s.region) then
@@ -742,6 +747,15 @@ if p.side~=0 and yes(p.guard) then
   end
   return levels
 end
+local function openRelated()
+  menu.newsReturn=menu.page==7 and 7 or 1
+  menu.relationScope=0;menu.plainNews=false
+  go(9)
+end
+local function headline(n)
+  if not n then return "暂时没有相关消息" end
+  return stamp(n.minute).."  "..n.reason.."  "..n.text
+end
 local function chartPanel(t,s,d,height)
   local region=d.regions[s.region]
   local col=yes(s.valid) and paint(s.delta,d) or shade.soft
@@ -751,8 +765,12 @@ local function chartPanel(t,s,d,height)
   text(r,10,3,change(s),col,"right",nil,true)
   r=row(t,true)
   local sub = (region and region.venue or "星海交易所").."  /  "..(s.industry or kinds[s.kind])
-  if s.kind==1 and region then sub=region.code.."  ·  "..(s.plants or "—").." 座基地  ·  "..(s.good or "主营待采样") end
-  text(r,1,6,sub,shade.aqua,"left",tipName(s,d))
+  if s.kind==1 and region then
+    local size=s.network=="haul" and ((region.tradeCount or "—").." 艘矿运船") or ((s.plants or "—").." 座基地")
+    sub=region.code.." · "..size.." · "..(s.good or "主营待采样")
+  end
+  text(r,1,4,sub,shade.aqua,"left",sub.."  "..tipName(s,d))
+  button(r,5,2,"相关消息 "..#d.related,openRelated,true,shade.focus,headline(d.related[1]),shade.gold)
   button(r,7,2,s.kind==1 and "公司详情" or "品种详情",function()
     menu.detailPage=1;go(7)
   end,true,shade.focus,"在独立页面查看 "..s.code.." 的完整资料。返回后保留筛选、图表和下单草稿。",shade.aqua)
@@ -1309,7 +1327,8 @@ end
 local factors={{"bid","出厂报价"},{"inventory","库存"},{"run","开工缺料"},{"fleet","造舰军需"},{"construction","建站"},
   {"front","战线"},{"diplomacy","外交商路"},{"competition","玩家竞争"},{"energy","电价"},{"attack","舰队与受袭"},
   {"hq","总部"},{"input","原料成本"},{"clients","下游需求"},{"operations","劳力与仓储"},{"peers","同业"},{"mood","市场情绪"},{"flag","属地变化"},{"war","战事预期"},{"freight","物流损失"},
-    {"yard","造船缺料"},{"news","消息溢价"},{"value","估值回归"},{"trend","趋势"},{"maker","流动性"}}
+    {"yard","造船缺料"},{"news","消息溢价"},{"value","估值回归"},{"trend","趋势"},{"maker","流动性"},
+    {"network","运营规模"},{"territory","XEN 扩张"},{"supply","矿硅补给"}}
 local function drivers(s)
   local values=type(s.drivers)=="table" and s.drivers or {}
   local hits={}
@@ -1335,21 +1354,34 @@ local function showFactors(rows,s,d)
 end
 local function issuerFacts(rows,s,d,region)
   local quoted=(s.samples or 0)>0
-  fact(rows,"主营  "..(s.good or "待采样").."   ·   "..observed(s.samples).." 座报价站   ·   工厂均价 "..(quoted and s.ask and cash(s.ask) or "—").." Cr   ·   库存 "..(quoted and observed(s.stock) or "—"))
-  fact(rows,"上市地  "..(region and region.title or "待核实").."    基地 "..observed(s.plants).." 座    模拟股本 "..observed(s.shares).." 股",shade.aqua)
+  if s.network then
+    local basis=s.network=="haul" and ("中大型矿运船 "..observed(region and region.tradeCount).." 艘") or ("船厂及码头 "..observed(s.plants).." 座")
+    fact(rows,"主营  "..(s.good or "待采样").."   ·   "..basis.."   ·   按运营数据估值")
+    fact(rows,"上市地  "..(region and region.title or "待核实").."    模拟股本 "..observed(s.shares).." 股",shade.aqua)
+    fact(rows,s.detail,shade.aqua)
+  else
+    fact(rows,"主营  "..(s.good or "待采样").."   ·   "..observed(s.samples).." 座报价站   ·   工厂均价 "..(quoted and s.ask and cash(s.ask) or "—").." Cr   ·   库存 "..(quoted and observed(s.stock) or "—"))
+    fact(rows,"上市地  "..(region and region.title or "待核实").."    基地 "..observed(s.plants).." 座    模拟股本 "..observed(s.shares).." 股",shade.aqua)
+  end
   fact(rows,s.hq and s.hq~="" and s.hq or "总部待核实，暂用汇总数据。",(s.stress or 0)>0 and shade.alert or shade.soft)
-  fact(rows,"属地 "..(s.hostName or "待定").."    站主 "..(s.ownerName or "待核实")..(yes(s.contested) and "    争夺中" or ""))
+  if not s.network then fact(rows,"属地 "..(s.hostName or "待定").."    站主 "..(s.ownerName or "待核实")..(yes(s.contested) and "    争夺中" or "")) end
   if (s.proposed or 0)>0 and d.regions[s.proposed] then
     fact(rows,"拟转至 "..(d.regions[s.proposed].venue or "待确认交易所").."   稳定复核 "..(s.stable or 0).." / 3",shade.gold)
   else fact(rows,s.transfer,shade.gold) end
   if s.analogy then fact(rows,"现实类比  "..s.analogy,shade.gold) end
-  if not quoted then fact(rows,"暂未取得有效工厂报价，均价与库存留空。逐站账本只列出你已发现的运营站点。",shade.gold) end
+  if not quoted and not s.network then fact(rows,"暂未取得有效工厂报价，均价与库存留空。逐站账本只列出你已发现的运营站点。",shade.gold) end
   if yes(s.small) then fact(rows,"小盘板  /  样本较少，单站停产可能直接停牌。",shade.alert) end
   local v=s.valuation
   if type(v)=="table" and v.fair and v.target then
     fact(rows,"经营估值 "..cash(v.fair).."    预期溢价 "..(v.premium and fmt("%+.2f%%",v.premium/100) or "—").."    预期价 "..cash(v.target).."    虚拟深度 "..observed(v.depth),shade.gold)
     fact(rows,"按产能、开工与供需平滑估算。资金池依据估值差与均线调节。",shade.soft)
   else fact(rows,"经营估值  —  等待有效的生产与供需样本。",shade.soft) end
+  if s.network then
+    showFactors(rows,s,d)
+    fact(rows,s.network=="yard" and "上游  能量电池、矿石、硅" or "下游  XEN 自动造舰",shade.aqua)
+    fact(rows,s.hint,shade.gold)
+    return
+  end
   local fg=(s.ratio or -1)>=0 and fmt("%.1f%%",s.ratio*100) or "未取得"
   fact(rows,"物资目标水位 "..fg.."    在岗 "..observed(s.staff).."    床位 "..observed(s.homes).."    满产需 "..observed(s.ideal),shade.soft)
   if (d.span or 0)>0 then fact(rows,"主营物资 · 上个 "..d.span.." 游戏分钟窗口监测    实收 "..observed(s.bought).."    实发 "..observed(s.sold),shade.soft) end
@@ -1365,6 +1397,7 @@ local function issuerFacts(rows,s,d,region)
 end
 local function profileRows(s,d,region)
   local rows={}
+  if d.related[1] then fact(rows,headline(d.related[1]),colors[d.related[1].category] or shade.soft) end
   if s.ref then
     local band=s.ceiling and s.bottom and ("      涨停  "..price(s,s.ceiling).."      跌停  "..price(s,s.bottom)) or ""
     if s.kind==2 and region then band="      指数较前收下跌 7% 时本所熔断" end
@@ -1372,7 +1405,7 @@ local function profileRows(s,d,region)
   end
   if s.kind==1 then issuerFacts(rows,s,d,region) end
   fact(rows,s.why or "等待该品种的报价依据。")
-  fact(rows,s.detail,shade.soft)
+  if not s.network then fact(rows,s.detail,shade.soft) end
   if region then
     fact(rows,(region.code or "").."  "..(region.report or "等待交易所报告"),shade.soft)
     fact(rows,"本所最新报价  上涨 "..observed(region.up).." 家   下跌 "..observed(region.down).." 家   敌对贸易派系 "..observed(region.enemies).." 个",shade.soft)
@@ -1388,13 +1421,14 @@ end
 local function company(t,s,d,h,expanded)
   local region=d.regions[s.region]
   local r=row(t,true,shade.low)
-  text(r,1,9,tipName(s,d),shade.aqua)
+  text(r,1,6,tipName(s,d),shade.aqua)
+  button(r,7,3,"相关消息 "..#d.related,openRelated,true,shade.focus,headline(d.related[1]),shade.gold)
   button(r,10,3,expanded and "返回交易台" or "展开资料",function()
     if expanded then go(1) else menu.detailPage=1;go(7) end
   end,true,shade.focus)
   if region and s.kind<=3 then
     r=row(t,true)
-    button(r,1,4,"逐站账本",function() readPlaces(1) end,s.kind==1,false,"查看已发现基地的目标库存、买卖盘、实际交付和劳动力")
+    button(r,1,4,"逐站账本",function() readPlaces(1) end,s.kind==1 and s.network~="haul",false,"查看已发现基地的目标库存、买卖盘、实际交付和劳动力")
     button(r,5,4,"本地船厂",function() readPlaces(2) end)
     button(r,9,4,"全境空间站",function() readPlaces(3) end)
   end
@@ -1419,11 +1453,53 @@ local function company(t,s,d,h,expanded)
     else line(t,item.label,item.col,item.bg) end
   end
 end
+-- One matching policy for both the desk and the optional local bridge. A
+-- linked story is context for the player. It never feeds a price a second time.
+local function relatedBy(s,topic,market)
+  if s.id==topic.id then return "直接" end
+  local here=market>0 and market==s.region
+  local origin=market>0 and market==s.origin
+  local same=s.product and s.product==topic.product
+  local function consumes(client,good)
+    return type(good)=="string" and type(client.inputKeys)=="string" and client.inputKeys:find("|"..good.."|",1,true)
+  end
+  if s.kind==1 then
+    if topic.kind==2 then
+      if here then return "本所" end
+      if origin then return "原属市场" end
+      if s.sector and topic.sector==s.sector then return "行业" end
+    elseif topic.kind==4 then
+      if same then return "产品期货" end
+      if consumes(s,topic.product) then return "原料期货" end
+    elseif topic.kind==1 then
+      if here or origin or (s.origin and s.origin==topic.origin) then
+        if (s.network=="yard" and topic.network=="haul") or consumes(s,topic.product) then return "上游" end
+        if (s.network=="haul" and topic.network=="yard") or consumes(topic,s.product) then return "下游" end
+      end
+      if same then return "同品种" end
+    elseif topic.kind==3 and (here or topic.quoteCountry==s.region) then return "本币" end
+  elseif s.kind==2 then
+    if s.sector then
+      if topic.kind==1 and topic.sector==s.sector then return "行业成分" end
+    elseif (s.region or 0)>0 then
+      if here then return topic.kind==1 and "成分股" or "本所" end
+    elseif s.code=="XSE-ALL" then
+      if topic.kind==1 then return "成分股" elseif topic.kind==2 then return "市场" end
+    end
+  elseif s.kind==3 and market>0 then
+    if here then return s.quoteCountry and "基准币" or "本币" end
+    if s.quoteCountry==market then return "计价币" end
+  elseif s.kind==4 and topic.kind==1 then
+    if same then return "生产商" end
+    if consumes(topic,s.product) then return "下游" end
+  end
+end
 -- History is persisted across versions. A station or instrument can vanish, and
 -- an unresolvable MD field may not even arrive in the Lua table. Decode each
 -- story once, before either the compact feed or the full page draws a row.
-local function cleanNews(d)
-  local feed,keys={},{}
+local function cleanNews(d,web)
+  local feed,keys,cache={},{},{}
+  if not web then d.related={} end
   local source=type(d.news)=="table" and d.news or {}
   for k,v in pairs(source) do
     if type(k)=="number" and type(v)=="table" then keys[#keys+1]=k end
@@ -1442,9 +1518,32 @@ local function cleanNews(d)
     local id=integer(n.id,0)
     local minute=integer(n.minute,d.minute or 0)
     local category=integer(n.category,0)
-    feed[#feed+1]={id=d.items[id] and id or 0,minute=minute,asof=integer(n.asof,minute),
+    local story={id=d.items[id] and id or 0,minute=minute,asof=integer(n.asof,minute),
       category=streams[category] and category or 0,source=field(n.source,""),key=field(n.key,""),
       text=field(n.text,"此条快讯的正文不可用。")}
+    local topic=d.items[story.id]
+    if yes(n.personal) then story.personal=true end
+    if topic and story.category~=4 and not story.personal then
+      story.market=integer(n.market,topic.region or 0)
+      if web then
+        -- A snapshot supports browsing every quote without additional pipe
+        -- traffic. Repeated reports on the same subject share a single lookup.
+        local key=story.id.."/"..story.market
+        if not cache[key] then
+          local links={}
+          for _,s in ipairs(d.items) do
+            local tag=relatedBy(s,topic,story.market)
+            if tag then links["s"..s.id]=tag end
+          end
+          cache[key]=links
+        end
+        story.links=cache[key]
+      elseif d.items[d.selected] then
+        story.reason=relatedBy(d.items[d.selected],topic,story.market)
+        if story.reason then table.insert(d.related,1,story) end
+      end
+    end
+    feed[#feed+1]=story
   end
   return feed
 end
@@ -1452,16 +1551,22 @@ local function newsSource(n)
     if n.source and n.source~="" then return n.source end
     return streams[n.category] or "交易所"
 end
-local function showNews(t,d,narrow,rows)
+local function showNews(t,d,narrow,rows,expanded)
   local items={}
+  local related=expanded or (narrow and not menu.allFeed)
   for j=#d.news,1,-1 do
     local n=d.news[j]
-    if (narrow and n.category~=4) or (not narrow and (menu.channel==0 or menu.channel==n.category)) then
+    local match
+    if related then
+      match=n.reason and (not expanded or menu.relationScope==0 or (menu.relationScope==1 and n.reason=="直接") or (menu.relationScope==2 and n.reason~="直接"))
+    elseif narrow then match=n.category~=4
+    else match=menu.channel==0 or menu.channel==n.category end
+    if match then
       items[#items+1]=n
     end
   end
   if #items==0 then
-    line(t,narrow and "暂无市场快讯。账户消息请到「星海新闻 → 账户」查看。" or "此频道暂无消息。",shade.soft)
+    line(t,related and "此范围暂无相关消息，其他消息可在「星海新闻」查看。" or narrow and "暂无市场快讯。账户消息请到「星海新闻 → 账户」查看。" or "此频道暂无消息。",shade.soft)
     return
   end
   local first,last=pager(t,narrow and "feedpage" or "subpage",#items,rows)
@@ -1471,10 +1576,11 @@ local function showNews(t,d,narrow,rows)
     local c=colors[n.category] or shade.soft
     local label=stamp(n.minute).."  "..newsSource(n)
     local prefix=n.asof<n.minute and ("[发生 "..stamp(n.asof).."] ") or ""
+    if related then prefix="["..n.reason.." · "..d.items[id].code.."]  "..prefix end
     if menu.plainNews then
       line(t,label.."   "..prefix..n.text,c)
     else
-      local linked=id>0 and d.items[id]~=nil
+      local linked=id>0 and d.items[id]~=nil and (not related or id~=d.selected)
       local r=row(t,linked)
       if linked then
         button(r,1,2,label,function() choose(id) end,true,false,n.key.."   "..n.text,c)
@@ -1483,12 +1589,23 @@ local function showNews(t,d,narrow,rows)
     end
   end
 end
+local function relatedPage(t,s,d,h)
+  local r=row(t,true,shade.low)
+  text(r,1,9,s.code.."  "..s.name.."   /   相关消息 "..#d.related.." 条",shade.aqua,"left",nil,true)
+  local back=menu.newsReturn==7 and 7 or 1
+  button(r,10,3,back==7 and "返回资料" or "返回交易台",function() go(back) end,true,shade.focus)
+  r=row(t,true)
+  for i,label in ipairs({"全部相关","直接报道","关联动态"}) do
+    local channel=i-1
+    button(r,1+channel*3,3,label,function() menu.relationScope=channel;menu.subpage=1;rerender() end,true,menu.relationScope==channel)
+  end
+  button(r,10,3,"全市场新闻",function() menu.channel=0;go(3) end)
+  line(t,"点左侧消息来源可切换到关联品种。关联标签仅标记信息来源，传闻与战报仍需核验。",shade.soft)
+  showNews(t,d,false,max(1,floor((h-t:getFullHeight())/menu.step)-1),true)
+end
 local function positions(t,d,small,rows)
   if #d.positions==0 then
     line(t,"暂无持仓。右侧下单后在顶部确认，成交后可在这里逐笔管理。",shade.soft)
-    if #d.news>0 then
-      local n=d.news[#d.news];line(t,newsSource(n).."   "..n.text,colors[n.category])
-    end
     return
   end
   local r=row(t)
@@ -1545,7 +1662,7 @@ local function contextLines(t,s,d,h)
   if available<3 then return end
   local r=row(t,false,shade.low)
   text(r,1,7,"报价依据   /   "..s.code,shade.aqua,"left",nil,true)
-  local signal=s.kind==1 and ((s.samples or "—").." 站 · "..(s.good or "主营待采样")) or kinds[s.kind]
+  local signal=s.kind==1 and ((s.network and "运营样本" or (s.samples or "—").." 站").." · "..(s.good or "主营待采样")) or kinds[s.kind]
   text(r,8,5,signal,shade.soft,"right")
   line(t,s.why,shade.normal)
   available=available-2
@@ -1560,16 +1677,7 @@ local function contextLines(t,s,d,h)
   end
   if s.hint and available>0 then line(t,s.hint,shade.soft);available=available-1 end
   if (s.stress or 0)>0 and s.hq and available>0 then line(t,s.hq,shade.alert);available=available-1 end
-  local seen=0
-  for j=#d.news,1,-1 do
-    local n=d.news[j]
-    if available==0 or seen==2 then break end
-    local topic=d.items[n.id]
-    if n.category~=4 and (n.id==s.id or n.id==0 or (topic and topic.kind==2 and topic.region==s.region)) then
-      line(t,stamp(n.minute).."   "..newsSource(n).."   "..n.text,colors[n.category])
-      available=available-1;seen=seen+1
-    end
-  end
+  if d.related[2] and available>0 then line(t,headline(d.related[2]),colors[d.related[2].category]);available=available-1 end
   if available>=1 and s.detail then line(t,s.detail,shade.soft) end
 end
 local function lowerPanel(t,s,d,h,small)
@@ -1594,7 +1702,16 @@ local function lowerPanel(t,s,d,h,small)
     line(t,"总占用 "..cash(d.invested).." Cr    委托冻结 "..cash(d.locked).."    申购冻结 "..cash(d.frozen).."    个人权益 "..cash(d.personal).."    累计盈亏 "..cash(profit,true),shade.aqua)
     line(t,"点击持仓名称可回到交易台，逐笔补仓、减仓、追加保证金或平仓。",shade.soft)
   end
-  local count=max(2,floor((h-t:getFullHeight())/menu.step)-2)
+  if small and active==1 and d.related[1] then
+    local n=d.related[1]
+    button(row(t,true),1,12,headline(n),openRelated,true,shade.low,newsSource(n).."  "..n.text,colors[n.category] or shade.aqua,"left")
+  elseif small and active==4 then
+    r=row(t,true)
+    button(r,1,5,"当前标的 "..#d.related,function() menu.allFeed=false;menu.feedpage=1;rerender() end,true,not menu.allFeed)
+    button(r,6,3,"全市场",function() menu.allFeed=true;menu.feedpage=1;rerender() end,true,menu.allFeed)
+    button(r,9,4,"展开关联",openRelated,true,shade.focus)
+  end
+  local count=max(1,floor((h-t:getFullHeight())/menu.step)-2)
   if active==1 then
     positions(t,d,small,count)
     if small and #(s.tape or {})>=2 then contextLines(t,s,d,h) end
@@ -1837,7 +1954,7 @@ local function help(t,d)
   button(intro,10,3,"连接说明",function() menu.webReturn=5;go(8) end)
   line(t,"需要 SirNukes 的管道接口。主菜单 → 设置 → 扩展中的「受保护的用户界面模式」会禁用管道。普通交易不需要助手。")
   line(t,"网页和游戏共用仓位。只读分析接口可查行情和持仓。资金划转、借贷和上市只能在游戏内办理。",shade.gold)
-  line(t,"交易设置  /  星海交易所 1.14",shade.aqua,shade.low)
+  line(t,"交易设置  /  星海交易所 1.15",shade.aqua,shade.low)
   local r=row(t,true)
   button(r,1,3,yes(d.red) and "红涨绿跌" or "绿涨红跌",function() send("colors") end)
   text(r,4,4,"上涨 +1.00%",paint(1,d));text(r,8,5,"下跌 -1.00%",paint(-1,d))
@@ -1848,6 +1965,7 @@ local function help(t,d)
   line(t,"入口  /  顶部飞船或泊位交互页的「星海交易所」、地图旁的行情图标、地图右键飞船或空间站。",shade.soft)
   line(t,"检索  /  输入代码、公司、商品或已发现的总部，回车生效。点击星号加入自选，点击现价或涨跌排序。",shade.soft)
   line(t,"资料  /  图表上方点「公司详情」查看完整资料，也可在下方「公司资料」翻页。逐站账本只显示你已发现的运营站点。",shade.soft)
+  line(t,"消息  /  在图表或详情点「相关消息」，可筛选直接报道和关联动态。搜 XEN 可查看零号节点交易所的股票、指数和外汇。",shade.soft)
   line(t,"下单  /  买入、做多和做空都开一笔新仓。点击提交后，在顶部再次确认。换价时撤销未确认操作。")
   line(t,"持仓  /  同一标的可有多笔仓位。选择持仓编号，再按补仓、减仓或平仓。现货普通卖出使用先进先出。",shade.soft)
   line(t,"补仓  /  市价合入原仓，沿用方向和杠杆，按数量计算新均价。追加保证金只改变抵押资金和强平价。")
@@ -1932,6 +2050,7 @@ local function render()
             elseif menu.page==6 then placePanel(t,d,s,space)
     elseif menu.page==7 then company(t,s,d,space,true)
     elseif menu.page==8 then webPage(t)
+    elseif menu.page==9 then relatedPage(t,s,d,space)
       else help(t,d) end
     end
   end
@@ -1952,7 +2071,7 @@ local function update()
     menu.dirty=false
     local ok,err=pcall(render)
     if not ok then
-      if not menu.plainNews and (menu.page==3 or (menu.page==1 and menu.panel==4)) then
+      if not menu.plainNews and (menu.page==3 or menu.page==9 or (menu.page==1 and menu.panel==4)) then
         menu.plainNews=true
         menu.feedback="快讯已切换为纯文本。重新点击新闻可重试跳转按钮。"
         menu.dirty=true
@@ -1979,6 +2098,7 @@ function menu.onShowMenu()
   clearScreen()
   menu.subpage=1;menu.feedpage=1;menu.pospage=1;menu.orderpage=1;menu.fillpage=1
   menu.panel=1;menu.ledger=1;menu.channel=0;menu.ipo=10;menu.plainNews=false
+  menu.allFeed=false;menu.relationScope=0;menu.newsReturn=1
   menu.banking=1;menu.transferPage=1;menu.creditPage=1
   menu.profilePage=1;menu.detailPage=1;menu.placeReturn=1
   menu.webReturn=1
@@ -2084,6 +2204,7 @@ local function onPacket(_,entity)
   menu.feedback=nil
   if not before or before.selected~=packet.selected then
     menu.profilePage=1;menu.detailPage=1
+    menu.allFeed=false;menu.feedpage=1;menu.relationScope=0;menu.subpage=1
     menu.locate=true
     menu.draft=newDraft(s,packet)
     local target=menu.wanted

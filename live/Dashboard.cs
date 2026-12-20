@@ -113,8 +113,19 @@ internal static class Dashboard
         {
             var b=hub.Read(Key(c));
             int id=Num(c,"id",0,0,100000),limit=Num(c,"limit",20,1,90);
+            bool related=Num(c,"related",0,0,1)==1;
+            if (related && id==0) throw new Error(400,"查询关联消息需要标的编号。");
+            if (id!=0) b.Item(id);
+            bool Match(JsonElement n)
+            {
+                if(id==0)return true;
+                if(!related)return n.GetProperty("id").GetInt32()==id;
+                if(n.TryGetProperty("links",out var links) && links.ValueKind==JsonValueKind.Object)
+                    return links.TryGetProperty("s"+id,out _);
+                return n.GetProperty("id").GetInt32()==id && n.GetProperty("category").GetInt32()!=4 && !QuoteSet.Flag(n,"personal");
+            }
             return Results.Json(new {b.Session,b.Rev,b.Minute,
-                news=b.News.Reverse().Where(n=>id==0 || n.GetProperty("id").GetInt32()==id).Take(limit)});
+                news=b.News.Reverse().Where(Match).Take(limit)});
         });
         app.MapGet("/api/v1/instruments/{id:int}",async (HttpContext c,int id)=>
         {

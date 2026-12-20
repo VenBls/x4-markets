@@ -290,6 +290,16 @@ quote["$news"]={{["$minute"]="3",["$category"]=1,["$text"]="公告"},{["$id"]="1
 signal("X4M_Snapshot",404);ui.onUpdate()
 click("交易台");click("5/新闻");click("5/持仓 2");click("星海新闻")
 click("银行上市");click("星海信贷");click("信用报告");click("申购与上市");click("使用说明");click("交易台")
+receive("xenon")
+assert(ui.data.items[ui.data.selected].code=="XEN-S" and #ui.data.related>=2)
+for _,m in ipairs({{1280,720,1},{1920,1080,1.25},{3840,2160,2}}) do
+  Helper.viewWidth=m[1];Helper.viewHeight=m[2];zoom=m[3]
+  click("分时");click("3/相关消息 "..#ui.data.related)
+  click("关联动态");click("直接报道");click("返回交易台")
+  click("3/公司详情");click("2/相关消息 "..#ui.data.related)
+  click("返回资料");click("返回交易台")
+  assert(not ui.simple and not ui.drawFailure)
+end
 assert(graphs>10 and panes>100 and descriptors>800)
 print(string.format("X4 9.00 offline Helper passed: top tabs with SETA and lock, actual axis labels, %d frames, %d panes, %d widget descriptors, %d graphs. No game runtime.",frames,panes,descriptors,graphs))
 `;

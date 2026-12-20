@@ -1,5 +1,7 @@
 # 1.11 · 游戏状态如何影响交易所
 
+> 此页记录 1.11 的市场范围。1.15 起增加 XEN 股票、指数、外汇及按标的筛选的消息，见[当前交易指南](../extension/README.md#市场公司与消息)。
+
 [玩家操作](../extension/README.md) · [战局推演](../lab/index.html) · [脚本](../extension/x4m_exchange/md/x4m_exchange.xml) · [菜单](../extension/x4m_exchange/ui/market.lua)
 
 ## 一场战争，不同结果

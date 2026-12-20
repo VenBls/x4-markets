@@ -75,11 +75,24 @@ async function realtime(){
   assert.equal(Math.fround(script.requests[0].$channel),script.requests[0].$channel);
   assert.equal(b.session,(await state()).session);
   assert.equal(b.rev,w.x.$Revision);assert.equal(b.account.nav,w.x.$NAV);
-  assert.equal(b.items.length,w.book().length);assert.equal(b.items.length,193);
+  assert.equal(b.items.length,w.book().length);assert.equal(b.items.length,198);
   assert.equal(b.selected,key());assert.equal(b.positions[0].ticket,1);
   assert.ok(!JSON.stringify(b).includes('PRIVATE-TRANSFER-MESSAGE'));
   assert.ok(!b.wallet&&!b.bank&&!b.channel);
   assert.ok(b.news.some(n=>n.id===0&&n.text.includes('历史')));
+  const xen=b.items.filter(s=>s.code.startsWith('XEN-'));
+  assert.deepEqual(xen.map(s=>s.code),['XEN-07','XEN-K','XEN-S','XEN-IX','XEN-CR']);
+  assert.ok(xen.every(s=>s.open&&s.valid));
+  const [,builder,haul,index,xenFx]=xen;
+  for(const [s,reason] of [[builder,'直接'],[haul,'下游'],[index,'成分股'],[xenFx,'本币']]){
+    const related=await req('/api/v1/news?id='+s.id+'&related=1');
+    const row=related.news.find(n=>n.text.includes('XEN-K 自动造舰'));
+    assert.equal(row?.links?.['s'+s.id],reason,s.code);
+    assert.ok(related.news.every(n=>n.id>0&&n.category!==4&&!n.personal));
+  }
+  assert.ok(!(await req('/api/v1/news?id='+haul.id)).news.some(n=>n.id===builder.id));
+  await req('/api/v1/news?related=1',readKey,undefined,400);
+  await req('/api/v1/news?related=2&id=1',readKey,undefined,400);
   await req('/api/v1/portfolio','',undefined,403);
   await req('/session',code,{},403,'http://another.invalid');
   auth=(await req('/session',code,{})).token;
@@ -171,7 +184,7 @@ async function realtime(){
     'ORDER|'+ch+'|1|buy|6|'+w.x.$Revision+'|2|1|2|0|0|0|0|0|1');
   await until(()=>!script.lines.length,'malformed or expired packet');
   assert.ok(!script.requests.slice(before).some(ev=>['buy','deposit'].includes(ev.$cmd)));
-  console.log('Live server passed · real Windows message pipe, 193 listings, original Lua + MD, current game revision, two client views, loan/wallet isolation, replay and pause locks.');
+  console.log('Live server passed · real Windows message pipe, 198 listings, related news, original Lua + MD, two client views, loan/wallet isolation, replay and pause locks.');
 }
 async function analyze(){
   mcp=run(['mcp',port]);
@@ -202,6 +215,9 @@ async function analyze(){
     if(t.name==='get_portfolio')assert.equal(data.positions.length,w.x.$Positions.length);
   }
   assert.ok((await rpc('tools/call',{name:'place_order',arguments:{}})).error);
+  const ship=w.book().find(s=>s.$code==='XEN-IX');
+  const linked=await rpc('tools/call',{name:'get_news',arguments:{id:ship.$id,related:1,limit:90}});
+  assert.ok(JSON.parse(linked.result.content[0].text).news.some(n=>n.links?.['s'+ship.$id]==='成分股'));
   assert.ok((await rpc('tools/call',{name:'get_bars',arguments:{id:3,url:'ignored'}})).error);
   assert.ok((await rpc('tools/call',{name:'game_status',arguments:{op:'sell'}})).error);
   assert.ok((await rpc('tools/call',{name:'get_bars',arguments:{id:'not-a-number'}})).error);
@@ -254,10 +270,13 @@ async function website(browserPrefix){
     await click('[data-period="3"]');await click('#periods [data-period="6"]');
     await page.hover('canvas',{position:{x:126,y:80}});
     assert.ok((await text('#ohlc')).includes('开'));
-    await selectTab(3);
-    assert.ok((await text('#history')).includes('历史快讯缺少标的编号'));
+    await click('#leadNews');
+    assert.ok((await text('#history')).includes('直接'));
+    assert.doesNotMatch(await text('#history'),/历史快讯缺少标的编号|XEN-K 自动造舰/);
     await click('[data-channel="2"]');assert.ok((await text('#history')).includes('商会传闻'));
     await shot('news');
+    await click('#history [data-scope="all"]');
+    assert.ok((await text('#history')).includes('历史快讯缺少标的编号'));
     await click('#facts [data-tab="4"]');
     const profile=await text('#history');
     for(const label of ['上市地','主营','属地与站主','报价依据','上游原料','下游客户'])assert.ok(profile.includes(label),label);
@@ -270,6 +289,20 @@ async function website(browserPrefix){
     await page.fill('#search','ARG');await page.fill('#search','');
     await page.selectOption('#region','');
     const original=w.x.$Pick;
+    await page.fill('#search','XEN');
+    assert.equal(await page.locator('#list .asset').count(),3);
+    const haul=w.book().find(s=>s.$code==='XEN-S');
+    await click('#list [data-symbol="'+haul.$id+'"]');
+    await page.waitForFunction(()=>document.querySelector('#ohlc').textContent.length>6);
+    await wait(180);
+    await click('#leadNews');
+    assert.match(await text('#history'),/下游/);assert.match(await text('#history'),/XEN-K 自动造舰/);
+    await shot('related-xen');
+    await selectTab(4);await until(async()=>(await text('#history')).includes('矿石 820/1000'),'machine network');
+    assert.doesNotMatch(await text('#history'),/undefined|NaN|工厂报价/);
+    await shot('xen-profile');
+    await selectTab(0);
+    await page.fill('#search','');
     const next=w.book().find(s=>s.$kind===1&&s.$active&&s.$id!==original&&s.$valid);
     await page.fill('#search',next.$code);
     await click('[data-symbol="'+next.$id+'"]');

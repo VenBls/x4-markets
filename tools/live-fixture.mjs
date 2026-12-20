@@ -6,12 +6,13 @@ import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import {createSandbox} from './md-sandbox.mjs';
+import {machineFixture} from './machine-fixture.mjs';
 
 export function fixture(){
   const xml=readFileSync('extension/x4m_exchange/md/x4m_exchange.xml','utf8');
   const {makeWorld}=createSandbox(xml,assert);
   const tape=JSON.parse(readFileSync('evidence/desk-replay.json','utf8')).tapes[2];
-  const world=makeWorld(tape);
+  const world=makeWorld(tape,false,111,machineFixture);
   assert.equal(world.x.$Cash,0);
   world.request('deposit',{$amount:10000000});
   world.request('confirm',{$confirmop:'deposit',$confirmamount:10000000});
@@ -19,6 +20,14 @@ export function fixture(){
   world.cmd('leave');
   const firms=tape.firms.flatMap(f=>world.book().filter(s=>s.$kind===1&&s.$code.startsWith(f.code)).map(s=>({s,f,i:0})));
   for(let m=1;m<=38;m++){
+    // Only change the observed stocks. The XML supplies the XEN news and prices.
+    const yard=world.world.machine.yard;
+    if(m===4)yard.cargo.ore.count=390;
+    if(m===9)yard.cargo.silicon.count=480;
+    if(m===15)yard.cargo.ore.count=680;
+    if(m===21)yard.cargo.silicon.count=800;
+    if(m===29)yard.cargo.ore.count=230;
+    if(m===38)yard.cargo.ore.count=820;
     for(const company of firms){
       const {s,f}=company;
       while(f.tape[company.i+1]&&f.tape[company.i+1][0]*tape.step<=m*60)company.i++;
@@ -37,6 +46,7 @@ export function fixture(){
   world.trade('long',{$qty:100,$lev:10,$autocap:200000});
   world.x.$History.push({$minute:world.x.$Minute,$id:String(selected.$id),$category:2,$asof:'33',$source:'商会传闻',$text:'船厂已出现原料缺口，等待独立核实。'});
   world.x.$History.push({$minute:world.x.$Minute,$category:1,$text:'历史快讯缺少标的编号。'});
+  assert.ok(world.x.$History.some(n=>n.$text?.includes('XEN-K 自动造舰')));
   world.x.$History.push({$minute:world.x.$Minute,$category:4,$id:0,$text:'PRIVATE-TRANSFER-MESSAGE'});
   world.cmd('open');
   return world;

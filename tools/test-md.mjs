@@ -4,6 +4,7 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const target=new URL('../extension/x4m_exchange/md/x4m_exchange.xml',import.meta.url);
 import {createSandbox} from './md-sandbox.mjs';
+import {machineFixture} from './machine-fixture.mjs';
 const {makeWorld,cache}=createSandbox(readFileSync(target,'utf8'),assert);
 // Rebuild a minimal world from the bundled, anonymous station groups. The aggregate
 // offer and inventory totals come from the replay. Module flags below are fixtures.
@@ -196,6 +197,94 @@ function vessel(ctx,owner,id,role='fight',size='l',value=500000000,sector){
     value,isoperational:true,docked:false};
   ctx.world.ships.push(ship);return ship;
 }
+test('default XEN board trades all five instruments without issuing a grant or fabricating a factory offer',()=>{
+  const w=makeWorld(null,false,111,machineFixture),x=w.x;
+  assert.equal(x.$Cash,0);
+  const ids=['XEN-07','XEN-K','XEN-S','XEN-IX','XEN-CR'];
+  const listed=w.book().filter(q=>q.$country===x.$MachineBoard);
+  assert.deepEqual(listed.map(q=>q.$code),ids);
+  const region=x.$Regions[x.$MachineBoard-1];
+  assert.equal(region.$f,w.faction.xenon);assert.equal(region.$info.$venue,'零号节点交易所');
+  assert.equal(region.$shipyards,1);assert.equal(region.$tradeCount,6);assert.equal(region.$shipCount,2);
+  assert.equal(region.$plants,4);assert.equal(region.$land,1);
+  assert.ok(listed.every(q=>q.$active&&q.$valid&&q.$price>0));
+  assert.ok(x.$History.some(n=>n.$id===region.$indexid&&n.$market===x.$MachineBoard&&n.$text.includes('零号节点')));
+  moveMoney(w,'deposit',5000000);
+  for(const s of listed){
+    w.cmd('select',s.$id);
+    const q=w.packet().$items[s.$id-1];
+    if(q.$network){
+      assert.ok(q.$ask==null&&q.$stock==null);assert.match(q.$detail,/矿石 820\/1000，硅 800\/1000/);
+      assert.ok(q.$valuation.$fair>0);assert.equal(q.$valuation.$base,q.$valuation.$fair);
+    }
+    w.trade('buy',{$qty:1});assert.equal(s.$qty,1);w.trade('sell',{$qty:1});
+    w.trade('short',{$qty:2,$lev:20});assert.equal(x.$Positions[0].$symbol,s.$id);
+    w.trade('close',{$ticket:x.$Positions[0].$ticket});assert.equal(x.$Positions.length,0);
+  }
+  const grid=listed[0];assert.equal(grid.$front,0);assert.equal(grid.$lastN,3);
+  assert.equal(w.book()[18].$price,Math.trunc((1800*9+1511*3)/12));
+  assert.ok(!w.book().some(q=>q.$kind===4&&['ore','silicon'].includes(q.$ware?.id)));
+  assert.deepEqual(w.world.transfers,[-5000000]);
+});
+test('XEN mineral disruption, shipbuilding, expansion, damage, and no repeated territory shock',()=>{
+  const make=()=>makeWorld(null,false,222,machineFixture);
+  const w=make(),z=w.world.machine,x=w.x;
+  const by=(w,c)=>w.book().find(s=>s.$code==='XEN-'+c);
+  const yard=by(w,'K'),supply=by(w,'S'),ix=by(w,'IX'),fx=by(w,'CR'),grid=by(w,'07');
+  const before=[yard,supply,ix,fx,grid].map(s=>s.$price);
+  z.yard.cargo.ore.count=40;z.yard.cargo.silicon.count=55;w.step();
+  assert.ok(yard.$price<before[0]&&supply.$price<before[1]&&ix.$price<before[2]&&fx.$price<before[3]);
+  assert.ok(supply.$drivers.$supply<yard.$drivers.$supply&&yard.$drivers.$supply<0);
+  assert.ok(x.$History.some(n=>n.$id===supply.$id&&n.$text.includes('矿石 40/1000')));
+  w.step();assert.equal(supply.$drivers.$supply,0);
+  z.yard.cargo.ore.count=950;z.yard.cargo.silicon.count=950;
+  z.yard.builds.inprogress=[{isshipbuild:true,iscancelled:false,faction:w.faction.xenon}];w.step();
+  assert.ok(yard.$drivers.$fleet>0&&supply.$drivers.$supply>0);
+  z.yard.hullpercentage=28;w.step();assert.equal(yard.$stress,2);assert.ok(yard.$delta<=0);
+  const victory=make(),control=make();
+  victory.world.sectors[4].owner=victory.faction.xenon;
+  victory.step();control.step();
+  for(const k of ['K','S','IX','CR'])assert.ok(by(victory,k).$price>by(control,k).$price,k);
+  assert.ok(victory.x.$History.some(n=>n.$id===by(victory,'IX').$id&&n.$text.includes('战线热度')));
+  victory.step();assert.equal(by(victory,'K').$drivers.$territory,0);
+  assert.equal(victory.x.$History.filter(n=>n.$text.includes('战线热度')).length,1);
+  const killed=make(),ship=killed.world.machine.ships[0];
+  killed.runCue('HullLoss',{object:ship,param2:'hitbybullet'});ship.isoperational=false;killed.step(3);
+  assert.ok(by(killed,'S').$drivers.$attack<0);
+});
+test('XEN changing or missing inventory targets do not count as a shipment or a shortage',()=>{
+  const w=makeWorld(null,false,222,machineFixture),cargo=w.world.machine.yard.cargo;
+  const supply=w.book().find(s=>s.$code==='XEN-S'),yard=w.book().find(s=>s.$code==='XEN-K');
+  const initial=supply.$delivery;
+  for(const [ore,silicon,mask] of [[1000,0,1],[0,1000,2],[0,0,0],[1000,1000,3]]){
+    cargo.ore.target=ore;cargo.silicon.target=silicon;
+    cargo.ore.count=90;cargo.silicon.count=980;w.step();
+    assert.equal(supply.$lastNode.$mix,mask);
+    assert.equal(supply.$drivers.$supply,0);assert.equal(yard.$drivers.$supply,0);
+    assert.equal(supply.$delivery,initial);
+  }
+  cargo.silicon.count=280;w.step();
+  assert.ok(supply.$delivery<initial&&supply.$drivers.$supply<0&&yard.$drivers.$supply<0);
+});
+test('1.14 migration appends XEN once and keeps every existing symbol, basis, frozen order and diplomacy baseline',()=>{
+  const w=makeWorld(),x=w.x;
+  moveMoney(w,'deposit',5000000);
+  w.trade('long',{$qty:3,$lev:2});w.trade('bid',{$qty:1,$limit:1000});
+  // Reconstruct a pre-enrollment book. Keep live order and position objects.
+  x.$Book=x.$Book.filter(q=>q.$country!==x.$MachineBoard);
+  x.$Stocks=x.$Stocks.filter(id=>id<=x.$Book.length);
+  x.$Factions.pop();x.$Regions.pop();x.$Codes.pop();x.$Offsets.pop();
+  delete x.$MachineBoard;x.$PricedThrough=x.$Book.length;
+  const original=x.$Book.map(q=>[q.$id,q.$code,q.$name,q.$price]);
+  const held=[x.$Cash,x.$Frozen,x.$Positions[0].$basis,x.$Book[0].$limit];
+  w.faction.argon.ishostileto.xenon=true;w.faction.argon.relationto.xenon=-1;
+  w.cmd('open');w.cmd('open');w.runCue('Targets');
+  assert.equal(x.$Book.length,original.length+5);
+  assert.deepEqual(x.$Book.slice(0,original.length).map(q=>[q.$id,q.$code,q.$name,q.$price]),original);
+  assert.deepEqual([x.$Cash,x.$Frozen,x.$Positions[0].$basis,x.$Book[0].$limit],held);
+  assert.equal(x.$Codes.filter(code=>code==='XEN').length,1);
+  w.step();assert.equal(x.$Regions[0].$outbreak,0);assert.equal(x.$Regions[0].$rel,0);
+});
 test('watched capital and freighter kills, removal, completed hulls, missing denominator and trailing-hour rolloff',()=>{
   const w=makeWorld(null,false,111,c=>{c.Exchange.$NewsLag=0;vessel(c,'argon','ship1');vessel(c,'argon','ship2','mine','m',90000000);vessel(c,'argon','ship3','trade');vessel(c,'teladi','ship4')});
   const x=w.x,r=x.$Regions[0],[a,b,c]=w.world.ships;
@@ -333,7 +422,9 @@ test('venue transfer keeps stable IDs, basis, price limits, order locks and phys
   site.trueowner=w.faction.teladi;w.runCue('Targets');w.step();
   assert.equal(w.book().filter(q=>q.$sites?.includes(site)).length,1);
   assert.ok(h.$sites.includes(site));assert.equal(h.$ownerName,'teladi');
-  area.owner=w.faction.xenon;w.step(4);assert.equal(h.$venue,2);
+  area.owner=w.faction.xenon;w.step(2);assert.equal(h.$venue,2);w.step(2);
+  assert.equal(h.$venue,x.$MachineBoard);assert.equal(h.$code,'XEN-ARG-11');
+  assert.equal(site.trueowner,w.faction.teladi);assert.equal(h.$id,initial[0]);
   area.owner=owner;site.trueowner=owner;w.step(3);assert.equal(h.$venue,1);assert.equal(h.$code,'ARG-11');
   assert.equal(x.$Positions.length,1);assert.equal(h.$limit,7123);
   w.trade('cancel');w.trade('close',{$ticket:x.$Positions[0].$ticket});assert.equal(x.$Positions.length,0);
@@ -707,8 +798,8 @@ test('withdrawal confirmation is purpose-bound, revision-bound, single-use and s
 });
 test('startup, packet, exact fee roundtrip, stale requests, close and re-open',()=>{
   const {x,packet,book,cmd,execute,step,runCue}=benchmark();
-  assert.equal(book().length,24);
-  assert.equal(packet().$items.length,24);
+  assert.equal(book().length,29);
+  assert.equal(packet().$items.length,29);
   assert.equal(x.$Cash,10000000);
   execute('buy');assert.equal(x.$Cash,9899900);assert.equal(book()[0].$qty,10);
   const rev=x.$Revision;cmd('buy');cmd('confirm',0,rev);assert.equal(book()[0].$qty,10);
@@ -1093,22 +1184,24 @@ for(const [i,tape] of replay.entries())test('catalogue built from '+tape.id+' re
   const w=makeWorld(tape),x=w.x,items=w.packet().$items;
   assert.equal(w.world.sites.length,[627,586,553][i]);
   const branches=[2,3,3][i];
-  assert.equal(x.$Stocks.length,tape.firms.length+branches);
+  assert.equal(x.$Stocks.length,tape.firms.length+branches+3);
   assert.ok(x.$Regions.every(r=>r.$listingCount>=3));
   const stations=Array.from(x.$Stocks,id=>x.$Book[id-1].$sites).flat();
   assert.equal(new Set(stations).size,w.world.sites.length);
   assert.equal(stations.length,w.world.sites.length);
-  assert.deepEqual([1,2,3,4].map(k=>items.filter(s=>s.$kind===k).length),[tape.firms.length+branches,14+x.$Industries.filter(group=>group.$members>=4).length,16,[41,36,35][i]]);
+  assert.deepEqual([1,2,3,4].map(k=>items.filter(s=>s.$kind===k).length),[tape.firms.length+branches+3,15+x.$Industries.filter(group=>group.$members>=4).length,17,[41,36,35][i]]);
   assert.equal(new Set(items.map(s=>s.$code)).size,items.length);
   assert.ok(items.filter(s=>s.$code.startsWith("XSE-S")).length>=7);
-  assert.ok(x.$Stocks.every(k=>x.$Book[k-1].$shares===10000*x.$Book[k-1].$sites.length));
+  assert.ok(x.$Stocks.every(k=>(x.$Book[k-1].$shares||0)===10000*x.$Book[k-1].$sites.length));
+  assert.deepEqual(items.filter(s=>s.$code.startsWith('XEN-')).map(s=>s.$code),['XEN-07','XEN-K','XEN-S','XEN-IX','XEN-CR']);
+  assert.ok(items.filter(s=>s.$code.startsWith('XEN-')).every(s=>!s.$open)); // No XEN observations in this replay.
   for(const f of tape.firms){
     const item=items.find(s=>s.$code===f.code);assert.ok(item,f.code);
     assert.equal(item.$good,f.good);assert.equal(items.filter(z=>z.$kind===1&&z.$code.startsWith(f.code)).reduce((n,z)=>n+z.$samples,0),f.sites.length);
   }
   const foreign=items.find(s=>s.$code.startsWith('TER-')&&s.$kind===1);
   w.cmd('select',foreign.$id);assert.equal(w.packet().$selected,foreign.$id);
-  assert.equal(items.filter(s=>s.$bars).length,1);assert.equal(x.$Regions.length,13);
+  assert.equal(items.filter(s=>s.$bars).length,1);assert.equal(x.$Regions.length,14);
   const s=w.book()[foreign.$id-1];
   w.step(17);assert.ok(s.$active);
   moveMoney(w,'deposit',10000000);
@@ -1153,7 +1246,7 @@ for(const [i,sample] of historicalRuns.entries()){
   const {w,moves,up,down,printed,steps}=sample;
   test('observed '+replay[i].id+' offers + cargo, '+steps+' minutes, '+printed.size+' issuers changed, '+up+' up / '+down+' down',()=>{
     assert.ok(up>0&&down>0&&moves===up+down);
-    assert.equal(w.x.$Stocks.length,replay[i].firms.length+[2,3,3][i]);
+    assert.equal(w.x.$Stocks.length,replay[i].firms.length+[2,3,3][i]+3);
     assert.ok(w.book().some(s=>s.$kind===2&&s.$tape.some(p=>p.$c!==s.$price)));
     assert.ok(w.book().some(s=>s.$kind===3&&s.$tape.some(p=>p.$c!==s.$price)));
     assert.ok(w.book().some(s=>s.$kind===4&&s.$tape.some(p=>p.$c!==s.$price)));
@@ -1253,6 +1346,10 @@ if(process.argv.includes('--fixture')){
   const emit=(file,w)=>writeFileSync(new URL(file+'.lua',out),'return '+lua(w.packet())+'\n');
   const position=picture();
   emit('empty-account',makeWorld());
+  const machine=makeWorld(null,false,111,machineFixture);
+  machine.world.machine.yard.cargo.ore.count=100;machine.step(4);
+  machine.cmd('select',machine.book().find(s=>s.$code==='XEN-S').$id);
+  emit('xenon',machine);
   emit('position',position);
   position.request('increase',{$ticket:1,$qty:1000,$lev:100});
   emit('pending-add',position);
