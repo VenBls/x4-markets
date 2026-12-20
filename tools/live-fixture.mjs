@@ -12,6 +12,10 @@ export function fixture(){
   const {makeWorld}=createSandbox(xml,assert);
   const tape=JSON.parse(readFileSync('evidence/desk-replay.json','utf8')).tapes[2];
   const world=makeWorld(tape);
+  assert.equal(world.x.$Cash,0);
+  world.request('deposit',{$amount:10000000});
+  world.request('confirm',{$confirmop:'deposit',$confirmamount:10000000});
+  assert.deepEqual(world.world.transfers,[-10000000]);
   world.cmd('leave');
   const firms=tape.firms.flatMap(f=>world.book().filter(s=>s.$kind===1&&s.$code.startsWith(f.code)).map(s=>({s,f,i:0})));
   for(let m=1;m<=38;m++){
@@ -172,8 +176,12 @@ export function engine(prefix,w,forward,game){
     desk.active=true;desk.data={selected=${w.x.$Pick},pending=""}
   `);
   safe=true;
-  run('desk.live.open();assert(not desk.live.active and desk.feedback:find("受保护"))');
+  run('assert(not desk.live.open() and not desk.live.active and desk.feedback:find("受保护"))');
   safe=false;
+  paused=true;
+  run('assert(not desk.live.open() and not desk.live.active and desk.feedback:find("暂停"))');
+  paused=false;
+  assert.equal(requests.length,0,'Unavailable bridges must never request a live snapshot');
   return {lines,requests,run,
     open:()=>run('desk.live.open();assert(desk.live.active,desk.feedback)'),
     changed:()=>run('desk.live.changed('+w.x.$Revision+')'),

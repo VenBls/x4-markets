@@ -313,6 +313,9 @@ export function scenarioLab(createSandbox,b){
     const w=makeWorld(b.tape,false,config.seed,ctx=>prep(ctx,config));
     w.cmd('leave');
     const x=w.x,states=[];
+    // The separate practice sandbox has no wallet or transfer action. Its
+    // advertised demo budget is local to this replay, never to a game save.
+    x.$Cash=10000000;
     assert.ok(orders.length<=150,'本次推演最多保存 150 条操作');
     for(const frame of frames){
       const prices=frame.prices,ordersNow=orders.filter(o=>o.t===frame.t);

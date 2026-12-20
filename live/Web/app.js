@@ -96,6 +96,15 @@ function suspend(message){
   }
   $('lobbyTitle').textContent=state.connected?'请从游戏中打开交易台':names[state.state]||'等待连接';
   $('reason').textContent=message||tip[state.state]||'此标签页尚未获得本局交易权限。请在游戏内点击「网页交易」或「重开网页」。';
+  const status=(id,label,ok)=>{
+    $(id).textContent=label;
+    $(id).dataset.ok=String(ok);
+  };
+  const host=!!state.version,game=state.state==='waiting'||state.state==='connecting'||!!state.connected;
+  status('assistantState',host?'已连接 · '+state.version:'未连接',host);
+  status('gameState',game?'已检测':state.state==='offline'?'未启动':'待检测',game);
+  status('accessState',state.state==='connecting'?'同步中':state.state==='stale'?'已暂停':'未授权',false);
+  $('guardHint').hidden=state.state!=='waiting';
   visible(false);
 }
 function showStatus(){
@@ -207,6 +216,7 @@ function pick(id,t=0,toTrade=false){
   symbol=id;ticket=t||book.positions.find(p=>p.symbol===symbol)?.ticket||0;
   if(changed){
     detail=null;detailError='';resetTicket();
+    if(tab===4)$('history').scrollTop=0;
     if(kind!==current().kind){kind=current().kind;$('search').value='';renderFilters(true);page=1}
   }
   if(compact())screen(toTrade?'trade':'chart');
@@ -248,13 +258,14 @@ function renderQuote(){
   const refs=[['参考价',price(s,s.price-s.delta)]];
   if(s.kind===1){
     if(s.ceiling)refs.push(['涨停',price(s,s.ceiling)],['跌停',price(s,s.bottom)]);
-    if(d.modules!=null)refs.push(['开工',d.running+'/'+d.modules]);
+    if(d.modules!=null)refs.push(['开工',(d.running??'—')+'/'+d.modules]);
     refs.push(['样本站',s.samples??'—']);
   }else{
     refs.push(['品种',kinds[s.kind]],s.kind===4?['距结算',Math.max(0,s.expiry-book.minute)+' 分']:['所属',region?.title||'全市场']);
     if(s.kind===3)refs.push(['每手','100 单位']);
   }
-  $('facts').innerHTML=refs.map(([k,v])=>`<span>${esc(k)}<strong>${esc(v)}</strong></span>`).join('')+'<button data-tab="4">报价依据 ›</button>';
+  $('facts').innerHTML=refs.map(([k,v])=>`<span>${esc(k)}<strong>${esc(v)}</strong></span>`).join('')+
+    '<button data-tab="4">'+(s.kind===1?'公司资料':'品种资料')+' ›</button>';
 }
 function render(){
   if(!book)return;
@@ -294,15 +305,31 @@ function renderLedger(){
       <p>${esc(n.text)}${n.asof<n.minute?'<small>发生于 '+stamp(n.asof)+' · 延迟 '+(n.minute-n.asof)+' 游戏分钟</small>':''}</p>${items.has(n.id)?`<button class="newsLink" data-symbol="${n.id}">${esc(items.get(n.id).code)} ›</button>`:''}</div>`).join('')||empty(no[tab]);
   }else if(tab===4){
     const s=detail?.id===symbol?detail:current(),region=regionOf(s);
-    const driverNames={hq:'总部',war:'战局',input:'原料',clients:'下游',peers:'同业',freight:'航运',news:'消息',trend:'趋势',maker:'流动性',value:'估值',flag:'主权',mood:'情绪',yard:'造船',fair:'经营'};
+    const driverNames={hq:'总部',war:'战局',input:'原料成本',clients:'下游',peers:'同业',freight:'航运',news:'消息',trend:'趋势',maker:'流动性',value:'估值回归',
+      flag:'属地变化',mood:'情绪',yard:'造船缺料',fair:'经营',bid:'出厂报价',inventory:'库存',run:'开工缺料',fleet:'造舰军需',construction:'建站',
+      front:'战线',diplomacy:'外交商路',competition:'玩家竞争',energy:'电价',attack:'舰队与受袭',operations:'劳力与仓储'};
     const effects=Object.entries(s.drivers||{}).filter(([,v])=>typeof v==='number'&&v!==0).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
     const line=(k,v)=>v==null||v===''?'':`<p><span class="muted">${esc(k)}　</span>${esc(v)}</p>`;
-    html=`<div class="report"><p><b>${esc([region?.title,s.industry||kinds[s.kind],s.good].filter(Boolean).join(' · '))}</b></p>`+
-      line('主营',s.analogy)+line('总部',s.hq)+line('报价依据',s.why)+line('经营观察',s.detail)+line('原料',s.materials)+line('客户',s.clients)+line('关注',s.hint);
-    if(s.modules!=null)html+=line('生产样本',`共 ${s.samples} 站，${s.running} / ${s.modules} 模块开工，缺料 ${s.blocked}，在岗 ${whole(s.staff)} 人，成品库存 ${whole(s.stock)}。`);
+    html=`<div class="report"><p><b>${esc([s.code,s.name,s.industry||kinds[s.kind]].filter(Boolean).join(' · '))}</b></p>`;
+    if(s.kind===1){
+      html+=line('上市地',[region?.title,region?.venue,whole(s.plants)+' 座基地',whole(s.shares)+' 股'].filter(Boolean).join(' · '))+
+        line('主营',s.good||'待采样')+line('现实类比',s.analogy)+line('总部',String(s.hq||'').replace(/^总部\s*/,'')||'待核实，暂用汇总数据。')+
+        line('属地与站主',`${s.hostName||'待定'} · ${s.ownerName||'待核实'}${s.contested?' · 争夺中':''}`);
+    }
+    html+=line('报价依据',s.why||detailError||(!detail?'正在读取本局资料…':'等待有效报价。'));
+    if(s.kind===1&&detail?.id===symbol){
+      const v=s.valuation;
+      const quoted=s.samples>0;
+      html+=line('工厂报价',quoted?`${whole(s.samples)} 座报价站，均价 ${cash(s.ask)} Cr，库存 ${whole(s.stock)}。`:'暂未取得有效报价，均价与库存留空。')+
+        line('经营估值',v?.fair!=null?`${cash(v.fair)} Cr，预期价 ${cash(v.target)} Cr，虚拟深度 ${whole(v.depth)}。`:'等待有效的生产与供需样本。')+
+        line('生产样本',`${whole(s.running)} / ${whole(s.modules)} 模块开工，缺料 ${whole(s.blocked)}，在岗 ${whole(s.staff)} 人。`)+
+        line('经营观察',s.detail)+line('上游原料',s.materials||'暂无可识别的模块原料')+
+        line('下游客户',s.clients||'暂无可比的本地上市客户')+line('关注',s.hint);
+    }
     if(effects.length)html+='<h3>影响估算 · 基点</h3><div class="signals">'+effects.map(([key,n])=>`<span>${esc(driverNames[key]||key)} <b class="${pos(n)}">${n>0?'+':''}${amount(n,1)}</b></span>`).join('')+'</div>';
     if(region)html+='<h3>派系观察</h3>'+line(region.code,region.report)+line('货币',region.currency)+line('汇率驱动',region.fxnote);
-    html+=line('状态',detailError)+'</div>';
+    if(s.why)html+=line('状态',detailError);
+    html+='</div>';
   }
   $('history').innerHTML=html||empty(no[tab]);
 }
@@ -333,7 +360,8 @@ function buildOrder(){
   const liq=contract&&qty&&quote?(side===1?Math.floor((gross-Math.ceil(gross*3/(4*lev)))/qty):Math.ceil((gross+Math.ceil(gross*3/(4*lev)))/qty)):0;
   const error=!state.canTrade?'等待游戏恢复交易':!s.valid?'暂无有效报价':!limit&&!s.open?flag(s):limit&&s.order?'已有挂单，请先撤单':
     limit&&!level?'请输入有效价格':!qty?'请输入 1 至 1,000,000 的整数数量':!limit&&blocked?'封板方向暂不可开仓':
-    automated&&!autocap?'请填写自动追保累计上限':qty>max?(selling?'可卖数量不足':'资金不足或超过持仓上限'):'';
+    automated&&!autocap?'请填写自动追保累计上限':!selling&&book.account.cash===0?'可用资金为 0 Cr。请在游戏内「银行上市 → 资金划转」入金。':
+    qty>max?(selling?'可卖数量不足':'资金不足或超过持仓上限'):'';
   return {q:{op,symbol:s.id,price:s.price,rev:book.rev,qty,lev:contract?lev:2,limit:level,trigger,autocap},
     selling,quote,fee,cost,gross,margin,liq,lev,max,error,immediate};
 }
@@ -489,7 +517,8 @@ function help(){
   modal('连接与交易权限',`<p>当前状态　<b class="accent">${esc(names[state.state]||'等待连接')}</b></p>
     <p>在 X4 中进入存档，点「星海交易所 → 网页交易」。网页与交易台使用相同账户。关闭游戏交易台后仍可用，点「断开网页」结束。</p>
     <p>X4 暂停时只可查看当前数据。游戏退出、断线或读档后，需要从游戏重新授权。若切换窗口导致游戏暂停，请检查后台运行设置。</p>
-    <p>依赖 SirNukes Mod Support APIs 的 Windows 管道。「扩展设置」中的「受保护的用户界面模式」开启时管道不可用，助手不会更改安全设置。</p>
+    <p>在 X4 主菜单 → 设置 → 扩展，确认当前账号已启用 SirNukes Mod Support APIs。扩展列表上方的「受保护的用户界面模式」会禁用 Windows 管道。</p>
+    <p>关闭保护会影响所有 UI Mod。只有在信任全部已启用的 UI Mod 时才考虑手动关闭，修改后需要完整重启 X4。保留保护时仍可以在游戏中交易。</p>
     <p>只有游戏内的「银行上市」能操作资金划转、借贷和上市。请勿分享带授权信息的地址。</p>
     <div class="actions"><button class="primary" data-act="back">知道了</button></div>`);
 }

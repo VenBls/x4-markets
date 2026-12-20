@@ -182,9 +182,15 @@ function run(nodes,ctx){
         assert.equal(ctx.event.param3.$confirmamount,value('amount'));
         const paid=Math.min(value('amount'),ctx.world.transferCap,direction===-1?ctx.player.money:Infinity);
         assert.ok(Number.isSafeInteger(paid)&&paid>=0);
-        ctx.player.money+=direction*paid;
-        ctx.world.transfers.push(direction*paid);
-        const [obj,key]=expression(n.result).location(ctx);obj[key]=paid;
+        // The engine side effect and the optional MD result are independent.
+        // Do not let a test double guarantee that the two always agree.
+        const delta=direction*paid+(ctx.world.walletOffset??0);
+        ctx.player.money+=delta;
+        ctx.world.transfers.push(delta);
+        if(n.result&&ctx.world.transferResult!==null){
+          const [obj,key]=expression(n.result).location(ctx);
+          obj[key]=ctx.world.transferResult??paid;
+        }
       }
       else if(n.tag==='raise_lua_event'){
         const name=value('name');

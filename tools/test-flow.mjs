@@ -10,6 +10,7 @@ export function runFlow(world,prefix){
   const L=lauxlib.luaL_newstate();
   lualib.luaL_openlibs(L);
   const {x,runCue,packet}=world;
+  world.world.transferResult=0;
   world.cmd('leave');
   Object.assign(world.book()[4],{$price:10745,$ref:10745,$ceiling:11820,$bottom:9671,$band:0});
   let error,events=0;
@@ -38,8 +39,8 @@ export function runFlow(world,prefix){
     lua.lua_pushnil(L);
     while(lua.lua_next(L,1)){
       const key=lua.lua_tojsstring(L,-2);
-      assert.match(key,/^(cmd|rev|symbol|ticket|qty|lev|limit|amount|term|value|confirmop|confirmamount|trigger|autocap)$/);
-      payload['$'+key]=lua.lua_type(L,-1)===lua.LUA_TNUMBER?lua.lua_tonumber(L,-1):lua.lua_tojsstring(L,-1);
+      assert.match(key,/^(cmd|rev|symbol|ticket|qty|lev|limit|amount|term|value|confirmop|confirmamount|wirecr|wirect|trigger|autocap)$/);
+      payload['$'+key]=lua.lua_type(L,-1)===lua.LUA_TNUMBER?Math.fround(lua.lua_tonumber(L,-1)):lua.lua_tojsstring(L,-1);
       lua.lua_pop(L,1);
     }
     events++;
@@ -69,6 +70,19 @@ local function transact(label,cmd)
 end
 component='ship';parent.prepareActions();entry.script()
 packet=deliver(request);show()
+assert(ui.data.cash==0 and ui.data.wallet.available==0 and ui.data.bank.limit==0)
+assert(not buttons["买入现货 · 开新仓"].active)
+click('前往入金')
+assert(ui.page==4 and not buttons['预览入金'].active and not request)
+change('转账金额','3928516.99');transact('预览入金','deposit')
+assert(ui.data.cash==392851699 and has('实际记账 3,928,516.99 Cr'))
+click('出金 · 股票账户 → 游戏钱包');click('转入 / 转出上限');transact('预览出金','withdraw')
+assert(ui.data.cash==0 and ui.data.wallet.balance==1025000000 and has('3,928,516.99 → 0.00 Cr'))
+click('入金 · 游戏钱包 → 股票账户')
+change('转账金额','100000.00');transact('预览入金','deposit')
+assert(ui.data.cash==10000000 and ui.data.wallet.available==10000000 and ui.data.wallet.gift==0)
+click('持仓委托');assert(has('累计盈亏 +0.00'))
+click('交易台')
 action(ui.data.items[5].name,'select')
 click('合约');click('100×')
 change('数量','1000')
@@ -118,13 +132,18 @@ click('市价');action('买入现货 · 开新仓','buy')
 packet=nextQuote();show()
 assert(ui.data.pending=='' and ui.data.holding==0 and not buttons['确认执行'])
 click('银行上市')
-assert(ui.data.wallet.available==735)
-click('出金 · 股票账户 → 游戏钱包');change('转账金额','7.36')
+assert(ui.data.wallet.available==10000735)
+click('出金 · 股票账户 → 游戏钱包');change('转账金额','100007.36')
 assert(not buttons['预览出金'].active)
 change('转账金额','7.35');transact('预览出金','withdraw')
-assert(ui.data.wallet.available==0 and ui.data.cash==10000000)
+assert(ui.data.wallet.available==10000000 and ui.data.cash==10000000)
+assert(has('上笔回执') and has('已到账') and has('100,007.35 → 100,000.00'))
+assert(ui.wire.amount==0 and not buttons['预览出金'].active)
 click('入金 · 游戏钱包 → 股票账户');change('转账金额','7.35')
-transact('预览入金','deposit');assert(ui.data.wallet.available==735)
+transact('预览入金','deposit');assert(ui.data.wallet.available==10000735)
+assert(has('100,000.00 → 100,007.35') and has('实际记账 7.35 Cr'))
+assert(ui.wire.amount==0 and not buttons['预览入金'].active)
+click('持仓委托');assert(has('累计盈亏 +7.35'));click('银行上市')
 click('星海信贷');click('10 小时 · 7.50%')
 change('借款金额','1200')
 transact('预览借款','loan')
@@ -138,13 +157,18 @@ action('下一站','place');assert(ui.data.survey.number==2)
 action('本地船厂','scope');assert(ui.data.survey.scope==2 and ui.data.survey.count==1)
 action('全境空间站','scope');assert(ui.data.survey.count>4 and has('在岗'))
 action('返回交易台','scope');assert(ui.page==1 and ui.data.survey==nil)
+click('3/公司详情');assert(ui.page==7)
+action('逐站账本','scope');action('本地船厂','scope')
+action('返回资料','scope');assert(ui.page==7 and ui.data.survey==nil)
+click('返回交易台');assert(ui.page==1)
 action('关闭','leave')
 `;
   try{
     const result=lauxlib.luaL_dostring(L,ls(script));
     if(error)throw error;
     if(result!==lua.LUA_OK)throw Error(lua.lua_tojsstring(L,-1));
-    assert.equal(x.$Positions.length,0);assert.equal(x.$Cash,10000735-9000);assert.deepEqual(world.world.transfers,[735,-735]);
+    assert.equal(x.$Positions.length,0);assert.equal(x.$Cash,10000735-9000);
+    assert.deepEqual(world.world.transfers,[-392851699,392851699,-10000000,735,-735]);
     assert.equal(x.$Visible,false);assert.equal(packet(),undefined);
     console.log('Lua / MD offline round trip passed: '+events+' UI events. Account and window agree through trigger orders, automatic funding, custom exits, withdrawals and close.');
   }finally{lua.lua_close(L)}

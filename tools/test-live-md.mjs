@@ -4,7 +4,13 @@ import {readFileSync} from 'node:fs';
 import {createSandbox} from './md-sandbox.mjs';
 const source=readFileSync(new URL('../extension/x4m_exchange/md/x4m_exchange.xml',import.meta.url),'utf8');
 const {makeWorld}=createSandbox(source,assert);
-const w=makeWorld(),x=w.x,native=w.packet(),symbol=2;
+const w=makeWorld(),x=w.x,symbol=2;
+assert.equal(x.$Cash,0);
+// Only a confirmed native deposit funds this fixture. No web command may
+// change the wallet or add to that one transfer.
+w.request('deposit',{$amount:10000000});
+w.request('confirm',{$confirmop:'deposit',$confirmamount:10000000});
+const native=w.packet();
 const item=w.book()[symbol-1];
 assert.ok(item.$active);
 let r=0;
@@ -97,6 +103,6 @@ assert.equal(state(),saved);
 assert.equal(w.player.entity.$X4M_Live,undefined);
 deny('buy',{$channel:77});
 assert.equal(send('sync',{$channel:77}),undefined);
-assert.deepEqual(w.world.transfers,[]);
-assert.equal(w.player.money,1025000000);
+assert.deepEqual(w.world.transfers,[-10000000]);
+assert.equal(w.player.money,1015000000);
 console.log('Live MD passed · 18 market operations, 19 forbidden commands, stale quotes, duplicate receipts, native preview, disconnected game and session changes. No wallet access.');

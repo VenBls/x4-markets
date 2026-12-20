@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<content id="x4m_exchange" name="X4 Markets - Exchange" author="X4 Markets" version="113" date="2026-12-20" save="false" description="Player exchange linked to the X4 economy. Open from the top bar, cockpit or docked menu. Optional local web trading and read-only analytics. Transfers require in-game confirmation. Experimental. Use a separate save slot.">
+<content id="x4m_exchange" name="X4 Markets - Exchange" author="X4 Markets" version="114" date="2026-12-20" save="false" description="Player exchange linked to the X4 economy. Open from the top bar, cockpit or docked menu. Optional local web trading and read-only analytics. Transfers require in-game confirmation. Experimental. Use a separate save slot.">
   <dependency version="900"/>
-  <text language="86" name="星海交易所" description="在顶部地图旁、飞船和停靠交互页进入。支持股票、指数、外汇、期货与信用贷款。可选本机网页交易和只读分析，出入金仅可在游戏内确认。测试版请另存。"/>
+  <text language="86" name="星海交易所" description="在顶部地图旁、飞船和停靠交互页进入。支持股票、指数、外汇、期货与信用贷款。可选本机网页交易和只读分析，新户从 0 Cr 开始，出入金仅可在游戏内确认。测试版请另存。"/>
 </content>

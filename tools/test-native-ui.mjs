@@ -73,7 +73,9 @@ end
 function DebugError(s) error(s) end
 function TraceBack() return debug.traceback() end
 function GetCurTime() return 2500 end
-function RegisterEvent(name,fn) signal=fn end
+function RegisterEvent(name,fn) if name=="X4M_Snapshot" then signal=fn end end
+local protected=true
+function GetUISafeModeOption() return protected end
 function AddUITriggeredEvent(name,control,payload) request=payload end
 function GetNPCBlackboard() return quote end
 function TruncateText(s) return s end
@@ -153,6 +155,10 @@ function widgetPrototypes.frame:display()
   for j,t in ipairs(self.content) do
     local a=t.properties
     local height=t:getVisibleHeight()
+    if (j==5 and ui.panel==5) or (j==2 and (ui.page==7 or ui.page==8)) then
+      assert(not t:hasScrollBar(),string.format("profile or connection page clipped at %dx%d: %d > %d",
+        Helper.viewWidth,Helper.viewHeight,t:getFullHeight(),t:getMaxVisibleHeight()))
+    end
     assert(a.x+a.width<=self.properties.width and a.y+height<=self.properties.height,"pane outside frame")
     for _,r in ipairs(bounds) do
       assert(a.x+a.width<=r.x or r.x+r.w<=a.x or a.y+height<=r.y or r.y+r.h<=a.y,"overlap")
@@ -173,6 +179,7 @@ function widgetPrototypes.frame:display()
 end
 function widgetPrototypes.frame:update() end
 dofile("extension/x4m_exchange/ui/market.lua")
+dofile("extension/x4m_exchange/ui/live.lua")
 Helper.createTopLevelConfig()
 local function topTest(id,lock,accelerated)
   local host={name="Host",cleanup=function() cleaned=true end}
@@ -221,6 +228,33 @@ local function click(name)
   local fn=assert(clicks[name],"missing "..name)
   fn();ui.onUpdate()
 end
+receive("empty-account")
+assert(clicks["4/前往入金"] and not clicks["4/买入现货 · 开新仓"])
+request=nil
+click("网页交易 · 受限")
+assert(ui.page==8 and ui.live.problem:find("受保护") and not ui.live.active and not request)
+click("重试连接");assert(ui.page==8 and not request)
+click("返回上一页");assert(ui.page==1)
+protected=false
+click("前往入金");assert(not clicks["预览入金"] and not request)
+click("交易台");click("网页交易")
+assert(ui.page==8 and ui.live.problem:find("SirNukes") and not ui.live.active and not request)
+click("返回上一页")
+receive("first-quote")
+click("K 线");click("5/公司资料")
+-- Same transition as a newly listed company after nine game minutes.
+assert(clicks["5/展开资料"] and not ui.probe)
+local asset=quote["$items"][1]
+asset["$periods"]={}
+for i=1,3 do
+  table.insert(asset["$bars"],{["$t"]=i*3,["$o"]=15034,["$h"]=16080,["$l"]=15034,["$c"]=15056+i*100})
+end
+signal("X4M_Snapshot",404);ui.onUpdate()
+assert(ui.probe and #ui.probe.bars==4 and clicks["5/资料下页"] and clicks["3/公司详情"])
+click("5/资料下页");assert(ui.profilePage==2)
+click("3/公司详情");assert(ui.page==7 and clicks["2/逐站账本"])
+click("返回交易台");assert(ui.profilePage==2 and ui.probe)
+click("5/持仓 0");click("分时")
 receive("first-quote")
 -- Same incomplete price and history that left the 1.12 loading frame visible.
 local damaged=quote["$items"][1]
@@ -240,9 +274,16 @@ click("4/补仓");receive("pending-add");click("确认执行");receive("added")
 click("4/追加保证金");click("开新仓");click("合约");click("限价")
 receive("full")
 click("合约");click("100×");click("MACD")
-for _,m in ipairs({{1280,720,1},{1920,1080,1.25},{2560,1440,1.5},{3840,2160,2}}) do
+for _,m in ipairs({{1280,720,1},{1366,768,1},{1920,1080,1},{1920,1080,1.25},{2560,1440,1.5},{3840,2160,2}}) do
   Helper.viewWidth=m[1];Helper.viewHeight=m[2];zoom=m[3]
-  click("分时");click("K 线");click("5/公司资料");click("5/持仓 2")
+  click("分时");click("K 线");click("5/公司资料")
+  while clicks["5/资料下页"] do
+    local prior=ui.profilePage;click("5/资料下页")
+    assert(ui.profilePage==prior+1 and ui.profilePage<12)
+  end
+  assert(clicks["5/资料上页"])
+  click("5/展开资料");assert(ui.page==7)
+  click("返回交易台");click("5/持仓 2")
 end
 click("持仓委托");click("委托 1");click("成交");click("星海新闻")
 quote["$news"]={{["$minute"]="3",["$category"]=1,["$text"]="公告"},{["$id"]="1",["$category"]=3,["$text"]="测试",["$asof"]="0"}}

@@ -39,14 +39,21 @@ header{background:#0d1725;border-bottom:1px solid var(--line);flex:none;min-heig
 .timer span{color:var(--soft);font-size:11px}
 .timer b{font-size:17px;line-height:1.25;display:block}
 #lobby{flex:1;min-height:0;overflow:auto;display:grid;place-items:center;padding:36px 20px;background:radial-gradient(ellipse at 50% 28%,#0f2135,transparent 60%),linear-gradient(90deg,#1825334d 1px,transparent 1px) center/72px 72px,linear-gradient(#1825334d 1px,transparent 1px) center/72px 72px}
-#lobby article{width:min(490px,100%);text-align:center}
+#lobby article{width:min(510px,100%);text-align:center;min-width:0}
 .signal{display:grid;place-items:center;margin:0 auto 20px}
 .signal svg{width:94px;height:94px;stroke-width:.8;stroke:#347fa6}
 .signal path{stroke:var(--blue);stroke-width:2}.beacon{fill:#bdffff;stroke:#37dfff}
 .eyebrow{font-size:12px;letter-spacing:3px}
 #lobby h2{font-size:clamp(22px,2.1vw,32px);margin:9px 0}
 #lobby p{color:#b2c6d7;line-height:1.7;min-height:24px}
-#lobby ol{list-style:none;counter-reset:step;text-align:left;border-block:1px solid var(--line);padding:15px 4px;color:#c2d6e9;margin:24px auto;font-size:14px}
+#checks{display:grid;grid-template-columns:repeat(3,1fr);background:#0d1c2b;border:1px solid var(--line);border-radius:7px;padding:13px 0;margin-top:22px}
+#checks div+div{border-left:1px solid var(--line)}
+#checks dt{font-size:12px;color:var(--soft)}
+#checks dd{font-size:14px;margin:3px 0 0;font-weight:600;color:var(--gold)}
+#checks dd[data-ok="true"]{color:var(--blue)}
+#guardHint{border-left:2px solid var(--gold);padding:9px 14px;margin:0 0 20px;text-align:left;background:#251f18;color:#dfc7a8;line-height:1.65;font-size:13px}
+#guardHint b{color:var(--gold);display:block}
+#lobby ol{list-style:none;counter-reset:step;text-align:left;padding:0 4px;color:#c2d6e9;margin:14px auto 18px;font-size:14px}
 #lobby li{display:flex;align-items:baseline;gap:16px;padding:9px 0;counter-increment:step}
 #lobby li:before{content:counter(step,decimal-leading-zero);color:var(--blue);font:600 13px Consolas,monospace}
 .actions{gap:8px;justify-content:center;flex-wrap:wrap}

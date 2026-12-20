@@ -4,7 +4,7 @@
 local desk=Helper and Helper.getMenu and Helper.getMenu("X4M_Desk")
 if not desk or desk.live or not desk.liveHooks then return end
 local ui=desk.liveHooks
-local M={active=false}
+local M={active=false,ready=false}
 desk.live=M
 local pipeName="X4Markets.Live.v1"
 local okFFI,ffi=pcall(require,"ffi")
@@ -13,6 +13,17 @@ if okFFI and ffi.cdef then pcall(ffi.cdef,"bool IsGamePaused(void);") end
 local active,api,tick
 local floor,max,min=math.floor,math.max,math.min
 local function notify(s) if desk.active then ui.touch(s) end end
+-- This query has no side effects. It is also used by the native button.
+-- Do not load the third-party interface or try to connect while protected.
+function M.restriction()
+  local ok,enabled=pcall(GetUISafeModeOption)
+  if not ok or type(enabled)~="boolean" then return "无法确认 X4 界面保护状态，未打开网页管道。" end
+  if enabled then return "X4 已开启「受保护的用户界面模式」，网页管道被禁用。" end
+end
+local function unavailable(reason)
+  M.problem=reason
+  notify(reason)
+end
 local function paused() return not okFFI or ffi.C.IsGamePaused() end
 local function nativeReview() return desk.active and (desk.reviewSent or ui.pending(desk.data)) end
 local function now() return GetCurRealTime() end
@@ -56,7 +67,7 @@ local function json(v,key,level)
 end
 local function shutdown(reason)
   local s=active
-  active=nil;M.active=false;M.refresh=false
+  active=nil;M.active=false;M.ready=false;M.refresh=false
   if s and api then
     if s.channel then
       pcall(AddUITriggeredEvent,"X4M_Web","trade",{cmd="disconnect",channel=s.channel})
@@ -106,6 +117,7 @@ local function receive(entity)
   active.nextBeat=0
   if not active.first then
     active.first=true
+    M.ready=true
     notify("已连接本机网页。关闭交易台后仍可交易，点「断开网页」结束。")
   end
 end
@@ -214,17 +226,17 @@ local function start()
     else notify("正在连接本机网页助手。") end
     return
   end
-  if type(GetUISafeModeOption)=="function" and GetUISafeModeOption() then
-    return notify("受保护的用户界面模式禁用了网页管道。游戏内交易不受影响，详见「使用说明」。")
-  end
+  local restriction=M.restriction()
+  if restriction then return unavailable(restriction) end
   local ok,service=pcall(require,"extensions.sn_mod_support_apis.lua_interface")
   if not ok or type(service)~="table" or not service.Pipes or not service.Time then
-    return notify("缺少 SirNukes Mod Support APIs，无法连接网页。")
+    return unavailable("未加载 SirNukes Mod Support APIs，请在当前账号的扩展列表检查是否已启用。")
   end
-  if not okFFI or not service.Pipes.winpipe_loaded then
-    return notify("Windows 管道未就绪，请检查 SirNukes 接口与受保护的 UI 模式。")
+  if not okFFI or not service.Pipes.winpipe_loaded or type(service.Pipes.Write_Pipe)~="function"
+    or type(service.Pipes.Read_Pipe)~="function" or type(service.Time.Register_NewFrame_Callback)~="function" then
+    return unavailable("SirNukes 已加载，但 Windows 管道未就绪。若刚修改界面保护选项，请完整重启 X4。")
   end
-  if paused() then return notify("请先解除游戏暂停，再打开网页交易。") end
+  if paused() then return unavailable("游戏已暂停。请先恢复游戏时间，再连接网页。") end
   api=service
   local t=now()
   active={started=t,lastTime=t,poll=0,nextBeat=0,gameTime=ui.gameTime(),player=tostring(ffi.C.GetPlayerID())}
@@ -234,6 +246,11 @@ local function start()
   notify("正在连接星海交易助手…")
 end
 function M.open()
+  M.problem=nil
   local ok=pcall(start)
-  if not ok then shutdown("未连接。请先在电脑上运行「启动网页交易.cmd」，再点网页交易。") end
+  if not ok then
+    M.problem="本机助手未响应。请运行「启动网页交易.cmd」并保留窗口，然后重试。"
+    shutdown(M.problem)
+  end
+  return M.active
 end

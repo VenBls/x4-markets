@@ -368,6 +368,17 @@ selectOption("K 线周期",15);assert(ui.period==15)
 click("分时");assert(not ui.kline and points>=21)
 click("MA");assert(points>=21)
 click("5/公司资料");assert(has("主营") and has("总部"))
+do
+  local draft=ui.draft
+  click("3/公司详情");assert(ui.page==7 and has("总部") and has("下游") and buttons["2/逐站账本"])
+  click("返回交易台");assert(ui.draft==draft and ui.panel==5)
+  local selected=packet["$items"][packet["$selected"]]
+  selected["$samples"]=nil;selected["$hq"]=nil;selected["$good"]=nil;selected["$drivers"]=0
+  selected["$valuation"]=0;selected["$clientCount"]=nil;selected["$yardInput"]=0
+  show();assert(has("总部待核实") and has("暂未取得有效工厂报价") and not ui.simple)
+  click("5/展开资料");assert(has("等待有效的生产与供需样本") and not has("库存 0"))
+  click("返回交易台");loadPacket("packet")
+end
 click("5/成交");assert(buttons["5/00:00"])
 click("5/委托 1");assert(buttons["5/撤单"])
 click("5/新闻")
@@ -483,6 +494,9 @@ for _,v in ipairs({{"指数",11},{"外汇",15},{"期货",18},{"股票",1}}) do
   click(v[1]);click(ui.data.items[v[2]].name,"select");assert(request.value==v[2])
   packet["$selected"]=v[2];show()
   if ui.probe then hover(2,v[2]==15 and "汇率" or (v[2]==11 and "指数" or "价格")) end
+  click(v[2]==1 and "3/公司详情" or "3/品种详情")
+  assert(ui.page==7 and not ui.drawFailure)
+  click("返回交易台");assert(ui.data.selected==v[2])
   if v[2]==18 then assert(not buttons["现货"].active);click("做多 · 开新仓","long");show() end
 end
 local box=edits["检索"];box.handlers.onEditBoxActivated()
@@ -497,6 +511,17 @@ for _,v in ipairs({{1280,720,1},{1366,768,1},{1600,900,1.1},{1920,1080,1.25},{25
   assert(current.panels[1]:getFullHeight()<=current.panels[1].opts.maxVisibleHeight)
   hover(2,"价格")
   if v[1]==1280 then trace("compact") end
+  click("5/公司资料")
+  local p=current.panels[5]
+  assert(p:getFullHeight()<=p.opts.maxVisibleHeight and buttons["5/资料下页"].active)
+  click("5/资料下页");assert(ui.profilePage==2)
+  click("5/展开资料")
+  p=current.panels[2];assert(current and ui.page==7 and p:getFullHeight()<=p.opts.maxVisibleHeight)
+  if v[1]==1920 then trace("company-expanded") end
+  click("返回交易台");assert(ui.profilePage==2 and ui.draft.lev==100)
+  click("5/资料上页");assert(ui.profilePage==1)
+  if v[1]==1920 then trace("company") end
+  click("5/持仓 2")
 end
 -- A text edit and button click in the same frame must never use the old quantity.
 local staleSubmit=buttons["做多 · 开新仓"].handlers.onClick
@@ -527,5 +552,8 @@ clock=clock+10;request=nil;ui.onUpdate()
 assert(not request and buttons["重新读取行情"] and has("尚未收到行情"))
 loadPacket("first-quote");assert(#current.panels==5)
 clock=clock+10;request=nil;ui.onUpdate();assert(not request)
+loadPacket("empty-account");assert(buttons["前往入金"].active and not buttons["买入现货 · 开新仓"].active)
+click("前往入金");assert(not request and has("新户从 0 Cr 开始") and not has("旧档受限赠金"))
+click("持仓委托");assert(has("累计盈亏 +0.00"))
 click("关闭","leave")
 print("Mock UI passed: top tab, SETA, axes, crosshairs, 5 panes, 7 viewports, 4 asset groups, line/MA/MACD and candles, filters, 100x, multi-position actions, review, fallback, "..frames.." renders.")

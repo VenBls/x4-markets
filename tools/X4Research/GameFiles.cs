@@ -220,10 +220,17 @@ internal static class GameFiles
         var transfers=md.Descendants("transfer_money").ToArray();
         if((string?)walletCall.Parent?.Attribute("value")!="$Op == 'deposit' or $Op == 'withdraw'" ||
             transfers.Length!=2 || transfers.Any(e=>Owner(e)!="WalletTransfer" ||
-                (string?)e.Attribute("amount")!="($AmountCT)ct" || (string?)e.Attribute("result")!="$Moved") ||
+                (string?)e.Attribute("amount")!="($AmountCT)ct" || e.Attribute("result")!=null) ||
             !transfers.Select(e=>$"{e.Attribute("from")?.Value}->{e.Attribute("to")?.Value}")
                 .SequenceEqual(["faction.player->faction.ownerless","faction.ownerless->faction.player"]))
             throw new InvalidDataException("游戏钱包只能处理确认后的入金或出金。");
+        var boundary=md.Descendants("library").Single(e=>(string?)e.Attribute("name")=="WalletTransfer");
+        var balanceReads=boundary.Descendants("set_value").Where(e=>(string?)e.Attribute("exact")=="(player.money)L").ToArray();
+        if(balanceReads.Length!=2 || (string?)balanceReads[0].Attribute("name")!="$BeforeWallet" ||
+            (string?)balanceReads[1].Attribute("name")!="$Wallet.$balance" ||
+            transfers.Any(t=>XNode.DocumentOrderComparer.Compare(balanceReads[0],t)>=0 ||
+                XNode.DocumentOrderComparer.Compare(t,balanceReads[1])>=0))
+            throw new InvalidDataException("每笔游戏钱包转账都需要在同一动作内读取前后余额。");
         foreach(var op in md.Descendants().Where(e=>e.Name.LocalName is "create_group" or "add_to_group" or "clear_group")) {
             var watch=(string?)op.Attribute("groupname")??(string?)op.Attribute("group");
             if(watch is not ("Exchange.$HullWatch" or "Exchange.$YardWatch"))throw new InvalidDataException("非观察组 "+watch);

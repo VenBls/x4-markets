@@ -36,11 +36,17 @@
     <div class="eyebrow">X4 · 本机连接</div>
     <h2 id="lobbyTitle">正在检查游戏状态</h2>
     <p id="reason" role="status">等待当前游戏授权。</p>
+    <dl id="checks" aria-label="本机连接检查">
+      <div><dt>网页助手</dt><dd id="assistantState">检测中</dd></div>
+      <div><dt>X4 进程</dt><dd id="gameState">检测中</dd></div>
+      <div><dt>本页权限</dt><dd id="accessState">未授权</dd></div>
+    </dl>
     <ol>
-      <li>保持电脑上的「星海交易助手」运行，进入 X4 存档。</li>
-      <li>展开顶部菜单，在飞船或停靠交互页点「星海交易所」。</li>
-      <li>点「网页交易」，在自动打开的新标签页中查看本局行情。</li>
+      <li>保留助手窗口，进入存档并恢复游戏时间。</li>
+      <li>从飞船或泊位交互页打开「星海交易所」。</li>
+      <li>点「网页交易」，使用游戏授权后自动打开的新标签页。</li>
     </ol>
+    <section id="guardHint" hidden><b>游戏提示“网页交易 · 受限”？</b>在主菜单 → 设置 → 扩展查看「受保护的用户界面模式」。此模式会禁用管道，网页无法读取这个开关。详见连接说明。</section>
     <div class="actions"><button class="primary" data-act="refresh">检查连接</button><button data-act="help">连接说明</button><button data-act="api">AI 分析接口</button></div>
     <small>仅在本机共享当前游戏。资金划转、借贷与上市请在游戏内办理。</small>
   </article>

@@ -73,7 +73,7 @@ internal sealed class LiveHub(string analystKey, Func<bool> gameRunning, Action<
             return new {state, connected, session, busy=busy||pending!=null,
                 canTrade=connected&&!paused&&!busy&&pending==null, rev=connected?book!.Rev:-1, minute=connected?book!.Minute:-1,
                 gameSeconds=connected?gameAge:-1, nextSeconds=connected?remaining:-1,
-                heartbeatMs=beat==0?-1:Now-beat,version="1.13"};
+                heartbeatMs=beat==0?-1:Now-beat,version="1.14"};
         }
     }
     public void Show(int id)

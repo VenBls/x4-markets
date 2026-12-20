@@ -9,7 +9,11 @@
         <set_value name="Exchange.$Minute" exact="0"/>
         <set_value name="Exchange.$Open" exact="true"/>
         <set_value name="Exchange.$Visible" exact="false"/>
-        <set_value name="Exchange.$Cash" exact="10000000"/>
+        <!-- v1.14 and later start without a grant. A positive marker survives
+        zero/null coercion and distinguishes an unfunded new account from an
+        older one that has spent or lost its original grant. -->
+        <set_value name="Exchange.$SelfFunded" exact="true"/>
+        <set_value name="Exchange.$Cash" exact="0L"/>
         <set_value name="Exchange.$Debt" exact="0"/>
         <set_value name="Exchange.$Due" exact="0"/>
         <set_value name="Exchange.$Reserved" exact="0"/>
@@ -22,7 +26,7 @@
         <set_value name="Exchange.$Lev" exact="2"/>
         <set_value name="Exchange.$Pick" exact="1"/>
         <set_value name="Exchange.$Pending" exact="''"/>
-        <set_value name="Exchange.$Message" exact="'股票账户已就绪。选中标的后，在右侧确认委托。'"/>
+        <set_value name="Exchange.$Message" exact="'新户余额 0 Cr。请先在「银行上市 → 资金划转」从游戏钱包入金。'"/>
         <set_value name="Exchange.$Report" exact="'等待下一次采样。开市 45 分钟，休市 15 分钟。'"/>
         <set_value name="Exchange.$Codes" exact="['ARG','TEL','PAR']"/>
         <set_value name="Exchange.$Factions" exact="[faction.argon, faction.teladi, faction.paranid]"/>
@@ -2823,21 +2827,24 @@
       <actions>
         <set_value name="$Realized" exact="[0L,Exchange.$NAV - Exchange.$Float].max"/>
         <do_if value="@Exchange.$Wallet == null">
-          <set_value name="Exchange.$Wallet" exact="table[$gift=10000000L,$own=0L,$public=(if Exchange.$Founder == 100 then 0L else ($Realized / 5)L),$deposited=0L,$withdrawn=0L,$history=[]]"/>
+          <set_value name="Exchange.$Wallet" exact="table[$gift=0L,$own=0L,$public=(if Exchange.$Founder == 100 then 0L else ($Realized / 5)L),$deposited=0L,$withdrawn=0L,$history=[]]"/>
         </do_if>
         <set_value name="$Wallet" exact="Exchange.$Wallet"/>
         <set_value name="$Wallet.$public" exact="[$Wallet.$public,$Realized].min"/>
-        <!-- Keep a 100k earnings hurdle, while allowing recovery of net unspent
-        deposits after losses. Never reduce the hurdle because of an opening fee. -->
-        <set_value name="$Wallet.$gift" exact="[10000000L,[0L,$Realized - $Wallet.$public - $Wallet.$own].max].min"/>
+        <!-- Only legacy accounts received a non-cashable grant. Never create
+        a 100k withdrawal hurdle for self-funded capital or its profits. -->
+        <set_value name="$Wallet.$opening" exact="if @Exchange.$SelfFunded then 0L else 10000000L"/>
+        <set_value name="$Wallet.$gift" exact="[$Wallet.$opening,[0L,$Realized - $Wallet.$public - $Wallet.$own].max].min"/>
         <set_value name="$Wallet.$balance" exact="(player.money)L"/>
         <set_value name="$Wallet.$available" exact="[0L,[Exchange.$Cash - Exchange.$Debt,[Exchange.$NAV,$Realized].min - $Wallet.$gift - $Wallet.$public].min].max"/>
         <do_if value="Exchange.$Debt gt 0 and Exchange.$Minute ge Exchange.$Due"><set_value name="$Wallet.$available" exact="0L"/></do_if>
       </actions>
     </library>
 
-    <!-- The only game-wallet boundary. Called only from Execute on a confirmed
-    ticket. Re-read the live balance and settle only the engine's actual result. -->
+    <!-- The only game-wallet boundary. Consume the confirmation before moving
+    money. The optional transfer_money result is not a receipt for faction
+    transfers. Read player.money immediately on both sides of the one native
+    action, in the same action list. Never retry or reconcile from a later tick. -->
     <library name="WalletTransfer" purpose="include_actions">
       <actions>
         <include_actions ref="WalletLimits"/>
@@ -2851,19 +2858,20 @@
           <set_value name="$Answer" exact="'游戏钱包余额不足，未入金。'"/>
         </do_elseif>
         <do_elseif value="not $Incoming and $AmountCT gt $Wallet.$available">
-          <set_value name="$Answer" exact="'超出可取金额，未出金。请核对持仓、赠金及欠款。'"/>
+          <set_value name="$Answer" exact="'超出可取金额，未出金。请核对持仓、受限资金及欠款。'"/>
         </do_elseif>
         <do_else>
-          <set_value name="$Moved" exact="0ct"/>
+          <set_value name="$BeforeWallet" exact="(player.money)L"/>
           <do_if value="$Incoming">
-            <transfer_money from="faction.player" to="faction.ownerless" amount="($AmountCT)ct" result="$Moved"/>
+            <transfer_money from="faction.player" to="faction.ownerless" amount="($AmountCT)ct"/>
           </do_if>
           <do_else>
-            <transfer_money from="faction.ownerless" to="faction.player" amount="($AmountCT)ct" result="$Moved"/>
+            <transfer_money from="faction.ownerless" to="faction.player" amount="($AmountCT)ct"/>
           </do_else>
-          <do_if value="$Moved gt 0ct">
-            <set_value name="$Done" exact="($Moved)L"/>
-            <set_value name="$Wallet.$balance" exact="(player.money)L"/>
+          <set_value name="$Wallet.$balance" exact="(player.money)L"/>
+          <set_value name="$Done" exact="if $Incoming then $BeforeWallet - $Wallet.$balance else $Wallet.$balance - $BeforeWallet"/>
+          <set_value name="$WireReceipt" exact="table[$rev=Exchange.$Revision,$t=Exchange.$Minute,$incoming=$Incoming,$requested=$AmountCT,$before=$BeforeWallet,$balance=$Wallet.$balance,$cashBefore=Exchange.$Cash,$cash=Exchange.$Cash,$amount=0L]"/>
+          <do_if value="$Done gt 0L and $Done le $AmountCT">
             <do_if value="$Incoming">
               <set_value name="Exchange.$Cash" operation="add" exact="$Done"/>
               <set_value name="$Wallet.$own" operation="add" exact="$Done"/>
@@ -2874,11 +2882,20 @@
               <set_value name="$Wallet.$own" exact="[0L,$Wallet.$own - $Done].max"/>
               <set_value name="$Wallet.$withdrawn" operation="add" exact="$Done"/>
             </do_else>
-            <append_to_list name="$Wallet.$history" exact="table[$t=Exchange.$Minute,$incoming=$Incoming,$amount=$Done,$balance=$Wallet.$balance,$cash=Exchange.$Cash]"/>
+            <set_value name="$WireReceipt.$amount" exact="$Done"/>
+            <set_value name="$WireReceipt.$cash" exact="Exchange.$Cash"/>
+            <append_to_list name="$Wallet.$history" exact="$WireReceipt"/>
             <do_if value="$Wallet.$history.count gt 32"><remove_value name="$Wallet.$history.{1}"/></do_if>
-            <set_value name="$Answer" exact="(if $Done == $AmountCT then '' else '部分到账 · ') + (if $Incoming then '已从游戏钱包转入股票账户 ' else '已从股票账户转出至游戏钱包 ') + $Moved.formatted.{'%cs'}"/>
+            <set_value name="$Answer" exact="(if $Done == $AmountCT then '' else '部分到账 · ') + (if $Incoming then '已从游戏钱包转入股票账户 ' else '已从股票账户转出至游戏钱包 ') + (($Done)ct).formatted.{'%cs'}"/>
           </do_if>
-          <do_else><set_value name="$Answer" exact="'游戏未完成转账，股票账户保持不变。'"/></do_else>
+          <do_elseif value="$Done == 0L">
+            <set_value name="$Answer" exact="'未检测到钱包变动，股票账户未记账。请核对余额，勿重复确认。'"/>
+          </do_elseif>
+          <do_else>
+            <set_value name="$WireReceipt.$unexpected" exact="true"/>
+            <set_value name="$Answer" exact="'钱包变动方向或金额超出确认范围，未自动记账。请核对资金划转页的回执。'"/>
+          </do_else>
+          <set_value name="$Wallet.$last" exact="$WireReceipt"/>
         </do_else>
       </actions>
     </library>
@@ -3454,7 +3471,7 @@
         <include_actions ref="Targets"/>
         <include_actions ref="ProcessTick"/>
         <set_value name="Exchange.$Quotes113" exact="true"/>
-        <debug_text filter="general" chance="100" context="false" text="'X4M|READY|game=%s|assets=%s|version=113'.[player.age,Exchange.$Book.count]"/>
+        <debug_text filter="general" chance="100" context="false" text="'X4M|READY|game=%s|assets=%s|version=114'.[player.age,Exchange.$Book.count]"/>
       </actions>
       <cues>
         <cue name="Observers" namespace="this" checktime="1s" checkinterval="5s">
@@ -3595,6 +3612,17 @@
             <include_actions ref="EnsureDesk"/>
             <set_value name="$Request" exact="event.param3"/>
             <set_value name="$Command" exact="@$Request.$cmd"/>
+            <!-- Large monetary values may lose cents in a float UI event.
+            Decode exactly one representation. The normal amount, operation,
+            revision, balance and confirmation checks below still apply. -->
+            <do_if value="($Command == 'deposit' or $Command == 'withdraw' or $Command == 'confirm') and ($Request.$wirecr? or $Request.$wirect?)">
+              <set_value name="$WireInput" exact="-1L"/>
+              <do_if value="not $Request.$amount? and not $Request.$confirmamount? and (typeof @$Request.$wirecr).isnumeric and (typeof @$Request.$wirect).isnumeric and $Request.$wirecr ge 0 and $Request.$wirecr le 10000000 and $Request.$wirecr == ($Request.$wirecr)i and $Request.$wirect ge 0 and $Request.$wirect le 99 and $Request.$wirect == ($Request.$wirect)i">
+                <set_value name="$WireInput" exact="($Request.$wirecr)L * 100L + ($Request.$wirect)L"/>
+              </do_if>
+              <do_if value="$Command == 'confirm'"><set_value name="$Request.$confirmamount" exact="$WireInput"/></do_if>
+              <do_else><set_value name="$Request.$amount" exact="$WireInput"/></do_else>
+            </do_if>
             <do_if value="$Command == 'open'">
               <set_value name="Exchange.$Pending" exact="''"/>
               <set_value name="Exchange.$Visible" exact="true"/>

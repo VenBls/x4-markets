@@ -118,6 +118,15 @@ local function send(cmd,n,extra)
   payload.cmd=cmd
   payload.value=n or 0
   payload.rev=payload.rev or (d and d.rev or -1)
+  -- Above 2^24 not all cent amounts survive a single-precision UI event.
+  -- Both components of a wallet transfer are exact even at the 10M Cr cap.
+  local key=(cmd=="deposit" or cmd=="withdraw") and "amount" or (cmd=="confirm" and payload.confirmop and "confirmamount")
+  local ct=key and tonumber(payload[key])
+  if ct and ct>=16777216 then
+    payload.wirecr=floor(ct/100)
+    payload.wirect=ct%100
+    payload[key]=nil
+  end
   AddUITriggeredEvent(menu.name,"action",payload)
 end
 local function go(page)
@@ -212,15 +221,15 @@ end
 local function option(id,label)
   return {id=tostring(id),text=label,icon="",displayremoveoption=false}
 end
-local function pager(t,key,count,size,always)
+local function pager(t,key,count,size,always,detail)
   local pages=max(1,ceil(count/size))
   local page=clamp(menu[key] or 1,1,pages)
   menu[key]=page
   if always or pages>1 then
     local r=row(t,true)
-    button(r,1,3,"上一页",function() menu[key]=page-1;rerender() end,page>1)
-    text(r,4,6,page.." / "..pages.." · "..count.." 项",shade.aqua,"center")
-    button(r,10,3,"下一页",function() menu[key]=page+1;rerender() end,page<pages)
+    button(r,1,3,detail and "资料上页" or "上一页",function() menu[key]=page-1;rerender() end,page>1)
+    text(r,4,6,page.." / "..pages.." · "..count..(detail and " 行" or " 项"),shade.aqua,"center")
+    button(r,10,3,detail and "资料下页" or "下一页",function() menu[key]=page+1;rerender() end,page<pages)
   end
   return (page-1)*size+1,min(count,page*size)
 end
@@ -277,9 +286,46 @@ if cmd=="atexit" then return label.."    "..conditionText(d.trigger)..price(s,d.
   local qualifier=(d.trigger or 0)~=0 and ("  "..conditionText(d.trigger)) or "  @ "
 return label.."  "..group(cmd=="close" and p and p.qty or d.units)..unit(s)..qualifier..price(s,d.limit>0 and d.limit or s.price)..((d.autocap or 0)>0 and ("    自动追保上限 "..cash(d.autocap).." Cr") or "")
 end
+-- The web assistant is opt-in. Rendering either page may query the X4 safety
+-- flag, but only a player's explicit click may initiate a connection.
+local function webProblem()
+  local live=menu.live
+  if not live then return "网页组件未加载。请检查安装包内的 ui/live.lua，然后完整重启 X4。" end
+  return live.restriction() or live.problem
+end
+local function openWeb()
+  if menu.reviewSent or pending(menu.data) then return end
+  if menu.live and menu.live.open() then
+    if menu.page==8 then
+      local msg=menu.feedback
+      go(menu.webReturn or 1)
+      menu.feedback=msg
+    end
+  elseif menu.page~=8 then
+    menu.webReturn=menu.page==6 and 1 or menu.page
+    go(8)
+  else rerender() end
+end
+local function webPage(t)
+  local r=row(t,true,shade.low)
+  text(r,1,6,"网页交易  /  本机连接",shade.aqua,"left",nil,true)
+  button(r,7,3,"重试连接",openWeb,not menu.reviewSent,shade.action)
+  button(r,10,3,"返回上一页",function() go(menu.webReturn or 1) end)
+  line(t,webProblem() or "请保持游戏运行并启动本机助手，然后点击「重试连接」。",shade.gold)
+  line(t,"游戏内交易可以独立使用。开启网页交易前，请依次核对以下条件。",shade.soft)
+  line(t,"01    X4 主菜单 → 设置 → 扩展",shade.aqua,shade.low)
+  line(t,"确认当前账号已启用 SirNukes Mod Support APIs。扩展列表上方的「受保护的用户界面模式」开启时会禁用网页连接。")
+  line(t,"关闭保护会影响所有 UI Mod。仅在信任全部已启用的 UI Mod 时自行决定是否关闭，修改后完整重启 X4。",shade.alert)
+  line(t,"02    在 Windows 上启动星海交易助手",shade.aqua,shade.low)
+  line(t,"双击项目目录的「启动网页交易.cmd」或独立包中的 X4Markets.Live.exe，保留助手窗口。两种方式任选一种。")
+  line(t,"可在本机浏览器打开 http://127.0.0.1:47641 查看连接状态。直接输入地址不会授予交易权限。",shade.soft)
+  line(t,"03    在本局授权",shade.aqua,shade.low)
+  line(t,"恢复游戏时间，完成待确认操作，再点「网页交易」。助手收到行情后会自动打开已授权的浏览器标签页。")
+  line(t,"网页和游戏共用持仓。点「断开网页」可停止共享。钱包划转、借贷和上市只能在游戏内办理。",shade.confirm)
+end
 local function header(t,d)
   local r=row(t,true,shade.low)
-  text(r,1,2,"星海交易所  1.13",shade.aqua,"center",nil,true)
+  text(r,1,2,"星海交易所  1.14",shade.aqua,"center",nil,true)
   for i,label in ipairs(tabs) do
     local index=i
     local x=3+(i-1)*2
@@ -308,10 +354,10 @@ local function header(t,d)
     local linked=live and live.active
     text(r,1,linked and 4 or 6,menu.feedback or d.message,menu.feedback and shade.gold or shade.normal)
     if linked then button(r,5,2,"断开网页",live.stop,true,false,"立即撤销本局网页与分析接口的访问权。已提交的委托仍由游戏处理。") end
-    button(r,7,2,linked and "重开网页" or "网页交易",function()
-      if live then live.open() else touch("网页组件未加载，游戏交易仍可用。") end
-    end,not menu.reviewSent,linked and shade.action or shade.focus,
-    "打开本机网页交易台并允许本机只读分析。请先启动星海交易助手。出入金与银行操作仅限游戏内。")
+    local blocked=live and not linked and live.restriction()
+    local caption=linked and (live.ready and "重开网页" or "连接中") or blocked and "网页交易 · 受限" or "网页交易"
+    button(r,7,2,caption,openWeb,not menu.reviewSent and (not linked or live.ready),linked and shade.action or shade.focus,
+      blocked and (blocked.." 点击查看连接说明。") or "打开本机网页交易台并允许本机只读分析。请先启动星海交易助手。出入金与银行操作仅限游戏内。",blocked and shade.gold or shade.normal)
     if d.debt>0 then
       local wait=d.due-d.minute
       text(r,9,3,(wait>0 and ("还款余 "..wait.." 分") or "逾期").." · "..cash(d.debt),wait<=15 and shade.alert or shade.gold,"right","银行上市 → 星海信贷。仅从股票账户扣款。")
@@ -703,12 +749,15 @@ local function chartPanel(t,s,d,height)
   text(r,1,6,s.name.."  "..s.code,shade.normal,"left",tipName(s,d),true)
   text(r,7,3,yes(s.valid) and price(s,s.price) or "—",col,"right",nil,true)
   text(r,10,3,change(s),col,"right",nil,true)
-  r=row(t)
+  r=row(t,true)
   local sub = (region and region.venue or "星海交易所").."  /  "..(s.industry or kinds[s.kind])
-    if s.kind==1 and region then sub=region.code.."  ·  "..(s.plants or s.samples or 0).." 座基地  ·  "..(s.good or "") end
-    text(r,1,7,sub,shade.aqua,"left",tipName(s,d))
+  if s.kind==1 and region then sub=region.code.."  ·  "..(s.plants or "—").." 座基地  ·  "..(s.good or "主营待采样") end
+  text(r,1,6,sub,shade.aqua,"left",tipName(s,d))
+  button(r,7,2,s.kind==1 and "公司详情" or "品种详情",function()
+    menu.detailPage=1;go(7)
+  end,true,shade.focus,"在独立页面查看 "..s.code.." 的完整资料。返回后保留筛选、图表和下单草稿。",shade.aqua)
   local clock=region and s.kind<=2 and (" · "..venueTime(region,d)) or ""
-  text(r,8,5,state(s,d)..clock,yes(s.open) and shade.confirm or shade.gold,"right")
+  text(r,9,4,state(s,d)..clock,yes(s.open) and shade.confirm or shade.gold,"right")
   r=row(t,true)
   button(r,1,2,"分时",function() menu.kline=false;menu.macd=false;touch() end,true,not menu.kline and not menu.macd,"每游戏分钟一次成交参考价")
   button(r,3,2,"K 线",function() menu.kline=true;menu.macd=false;touch() end,true,menu.kline and not menu.macd)
@@ -1139,6 +1188,11 @@ local function ticketPanel(t,s,d)
   end
   local primary=editing and shade.action or (q.selling or q.side<0)==yes(d.red) and shade.sell or shade.buy
   button(row(t,true),1,12,label,submit,not e.error,primary,"提交预览后，在顶部核对并确认")
+  if d.cash==0 and not editing and not q.selling then
+    button(row(t,true),1,12,"前往入金",function()
+      menu.banking=1;menu.wire.op="deposit";go(4)
+    end,true,shade.action,"前往银行上市 → 资金划转。需手动输入金额并再次确认。")
+  end
   if not editing then positionCard(t,s,d,p,picks,index) end
   if s.order~=0 then
     r=row(t,true)
@@ -1164,6 +1218,7 @@ local function sectorStats(entity,survey)
     if ok then survey.population=n;survey.recruitment=bonus end
 end
 local function readPlaces(scope)
+  if menu.page~=6 then menu.placeReturn=menu.page end
     menu.placepage=1
     go(6)
     send("scope",scope)
@@ -1175,7 +1230,8 @@ local function placePanel(t,d,s,h)
     button(r,1,3,"公司基地",function() readPlaces(1) end,s.kind==1,mode==1)
     button(r,4,3,"本地船厂",function() readPlaces(2) end,true,mode==2)
     button(r,7,3,"全境空间站",function() readPlaces(3) end,true,mode==3)
-    button(r,10,3,"返回交易台",function() go(1) end)
+  local back=menu.placeReturn==7 and 7 or 1
+  button(r,10,3,back==7 and "返回资料" or "返回交易台",function() go(back) end)
     if not a then line(t,"读取已发现的空间站…",shade.gold);return end
     local area=d.regions[a.region]
     line(t,(area and area.title or "").."  ·  "..s.code.."   /   仅列出玩家已发现且可运转的站点。公司基地按实体站主取样，船厂按当前上市地取样。",shade.soft)
@@ -1231,15 +1287,22 @@ local function placePanel(t,d,s,h)
         text(r,12,1,fill and group(max(0,target-v.count)) or "—",shade.soft,"right")
     end
 end
-local function sovereign(t,r)
-    if not r then return end
-    line(t,r.title.."  /  "..r.venue.."  ·  "..(r.currency or "Cr"),shade.aqua,shade.low)
-    line(t,"控制星区 "..group(r.land).."    在航主力舰 "..group(r.military).."    船厂 "..group(r.yards).." 座    在建 / 排队 "..group(r.building).." / "..group(r.queued))
-    line(t,"上市基地 "..group(r.plants).."    开工 "..group(r.running).." / "..group(r.capacity).." 模块    在岗 "..group(r.staff).." 人    满产需 "..group(r.ideal).." 人")
-    line(t,"原料目标覆盖 "..((r.links or 0)>0 and fmt("%.1f%%",(r.buffer or 0)*100) or "—").."    造船物资缺口 "..((r.parts or 0)>0 and fmt("%.1f%%",(r.shortage or 0)*100) or "—").."    战事烈度 "..fmt("%.1f%%",(r.intensity or 0)*100),shade.soft)
-    line(t,"近一游戏小时主力舰被毁 "..group(r.warLost).."    运输及采矿船被毁 "..group(r.tradeLost).."    同类新造 "..group(r.deliveries).."    损失 / 交付估值 "..((r.replacement or -1)>=0 and fmt("%.2f×",r.replacement) or "无交付样本"),shade.soft)
-    line(t,"监测样本中对外来承运商净售出估值 "..cash(r.flow or 0,true).." Cr。非完整进出口额。",shade.soft)
-    if r.fxnote then line(t,r.fxnote,shade.gold) end
+-- Build the complete set of observations before touching the native table.
+-- This keeps the navigation and the station actions available even when a
+-- newly selected issuer has an incomplete snapshot. Missing is not zero.
+local function fact(rows,label,col,bg)
+  if label and label~="" then rows[#rows+1]={label=label,col=col,bg=bg} end
+end
+local function observed(n) return tonumber(n) and group(tonumber(n)) or "—" end
+local function sovereign(rows,r)
+  if not r then return end
+  fact(rows,(r.title or "派系待确认").."  /  "..(r.venue or "交易所待确认").."  ·  "..(r.currency or "Cr"),shade.aqua,shade.low)
+  fact(rows,"控制星区 "..observed(r.land).."    在航主力舰 "..observed(r.military).."    船厂 "..observed(r.yards).." 座    在建 / 排队 "..observed(r.building).." / "..observed(r.queued))
+  fact(rows,"上市基地 "..observed(r.plants).."    开工 "..observed(r.running).." / "..observed(r.capacity).." 模块    在岗 "..observed(r.staff).." 人    满产需 "..observed(r.ideal).." 人")
+  fact(rows,"原料目标覆盖 "..((r.links or 0)>0 and r.buffer and fmt("%.1f%%",r.buffer*100) or "—").."    造船物资缺口 "..((r.parts or 0)>0 and r.shortage and fmt("%.1f%%",r.shortage*100) or "—").."    战事烈度 "..(r.intensity and fmt("%.1f%%",r.intensity*100) or "—"),shade.soft)
+  fact(rows,"近一游戏小时主力舰被毁 "..observed(r.warLost).."    运输及采矿船被毁 "..observed(r.tradeLost).."    同类新造 "..observed(r.deliveries).."    损失 / 交付估值 "..((r.replacement or -1)>=0 and fmt("%.2f×",r.replacement) or "无交付样本"),shade.soft)
+  fact(rows,"监测样本中对外来承运商净售出估值 "..(r.flow and cash(r.flow,true) or "—").." Cr。非完整进出口额。",shade.soft)
+  fact(rows,r.fxnote,shade.gold)
 end
 
 -- Components are game-state signals in approximate basis points before caps.
@@ -1248,80 +1311,113 @@ local factors={{"bid","出厂报价"},{"inventory","库存"},{"run","开工缺�
   {"hq","总部"},{"input","原料成本"},{"clients","下游需求"},{"operations","劳力与仓储"},{"peers","同业"},{"mood","市场情绪"},{"flag","属地变化"},{"war","战事预期"},{"freight","物流损失"},
     {"yard","造船缺料"},{"news","消息溢价"},{"value","估值回归"},{"trend","趋势"},{"maker","流动性"}}
 local function drivers(s)
-  local values=s.drivers or {}
+  local values=type(s.drivers)=="table" and s.drivers or {}
   local hits={}
   for _,pair in ipairs(factors) do
-    local v=values[pair[1]] or 0
+    local v=tonumber(values[pair[1]]) or 0
     if v~=0 then hits[#hits+1]={val=v,name=pair[2]} end
   end
   table.sort(hits,function(a,b) return abs(a.val)>abs(b.val) or (abs(a.val)==abs(b.val) and a.name<b.name) end)
   return hits
 end
-local function showFactors(t,s,d)
+local function showFactors(rows,s,d)
   local hits=drivers(s)
-  if #hits==0 then line(t,"本轮没有足够的可比变化。",shade.soft);return end
-  line(t,"本轮影响   /   限幅前估算，100 基点约为 1%。价格还受估值、溢价衰减与限幅影响。",shade.aqua,shade.low)
+  if #hits==0 then fact(rows,"本轮没有足够的可比变化。",shade.soft);return end
+  fact(rows,"本轮影响   /   限幅前估算，100 基点约为 1%。价格还受估值、溢价衰减与限幅影响。",shade.aqua,shade.low)
   for i=1,#hits,3 do
-    local r=row(t)
-    for j=0,2 do
-      local v=hits[i+j]
-      if v then text(r,1+j*4,4,v.name.." "..fmt("%+d",v.val),paint(v.val,d),"center") end
+    local cells={}
+    for j=i,min(#hits,i+2) do
+      local v=hits[j]
+      cells[#cells+1]={label=v.name.." "..fmt("%+d",v.val),col=paint(v.val,d)}
     end
+    rows[#rows+1]={cells=cells}
   end
 end
-local function issuerFacts(t,s,d,region)
-    if region then line(t,"上市地  "..region.title.."    基地 "..group(s.plants).." 座    模拟股本 "..group(s.shares).." 股",shade.aqua) end
-    line(t,s.hq,(s.stress or 0)>0 and shade.alert or shade.soft)
-    line(t,"属地 "..(s.hostName or "待定").."    站主 "..(s.ownerName or "待核实")..(yes(s.contested) and "    争夺中" or ""))
-    if (s.proposed or 0)>0 and d.regions[s.proposed] then
-        line(t,"拟转至 "..d.regions[s.proposed].venue.."   稳定复核 "..(s.stable or 0).." / 3",shade.gold)
-    elseif s.transfer then line(t,s.transfer,shade.gold) end
-    if s.analogy then line(t,"现实类比  "..s.analogy,shade.gold) end
-    if s.valuation then
-        local v=s.valuation
-        line(t,"经营估值 "..cash(v.fair).."    预期溢价 "..fmt("%+.2f%%",(v.premium or 0)/100).."    预期价 "..cash(v.target).."    虚拟深度 "..group(v.depth),shade.gold)
-        line(t,"按产能、开工与供需平滑估算。资金池依据估值差与均线调节。",shade.soft)
-    end
-    local fg=(s.ratio or -1)>=0 and fmt("%.1f%%",s.ratio*100) or "未取得"
-    line(t,"物资目标水位 "..fg.."    在岗 "..group(s.staff).."    床位 "..group(s.homes).."    满产需 "..group(s.ideal),shade.soft)
-    if (d.span or 0)>0 then line(t,"主营物资 · 上个 "..d.span.." 游戏分钟窗口监测    实收 "..group(s.bought).."    实发 "..group(s.sold),shade.soft) end
-    if s.yardInput then
-        local y=s.yardInput
-        line(t,"本地船厂采购 "..s.good.."    在库 "..group(y.stored).." / "..group(y.target).."    挂买 "..group(y.requested).."    实收 "..group(y.received),shade.aqua)
-    end
-end
-local function company(t,s,d)
-  local region=d.regions[s.region]
-  line(t,tipName(s,d),shade.aqua,shade.low)
-    if region and s.kind<=3 then
-        local r=row(t,true)
-        button(r,1,4,"逐站账本",function() readPlaces(1) end,s.kind==1,false,"查看已发现基地的目标库存、买卖盘、实际交付和劳动力")
-        button(r,5,4,"本地船厂",function() readPlaces(2) end)
-        button(r,9,4,"全境空间站",function() readPlaces(3) end)
-    end
-  if s.ref then line(t,"前收  "..price(s,s.ref)..(s.ceiling and ("      涨停  "..price(s,s.ceiling).."      跌停  "..price(s,s.bottom)) or "      指数较前收下跌 7% 时本所熔断"),shade.gold) end
-  if s.kind==1 then
-    line(t,"主营  "..s.good.."   ·   "..s.samples.." 座报价站   ·   工厂均价 "..(s.samples>0 and cash(s.ask) or "—").." Cr   ·   库存 "..group(s.stock or 0))
-    issuerFacts(t,s,d,region)
-    if yes(s.small) then line(t,"小盘板  /  样本较少，单站停产可能直接停牌。",shade.alert) end
-    showFactors(t,s,d)
-    line(t,"上游  "..(s.materials and s.materials~="" and s.materials or "暂无可识别的模块原料"),shade.normal)
-    line(t,"下游  "..(s.clients and s.clients~="" and (s.clients.." 等 "..s.clientCount.." 家本地企业") or "暂无可比的本地上市客户"),shade.normal)
-    line(t,"敌方主力覆盖 "..(s.exposure or 0).." 站   停机 "..(s.paused or 0).." 模块   仓满 "..(s.storage or 0).." 模块",shade.soft)
-    line(t,s.hint,shade.gold)
+local function issuerFacts(rows,s,d,region)
+  local quoted=(s.samples or 0)>0
+  fact(rows,"主营  "..(s.good or "待采样").."   ·   "..observed(s.samples).." 座报价站   ·   工厂均价 "..(quoted and s.ask and cash(s.ask) or "—").." Cr   ·   库存 "..(quoted and observed(s.stock) or "—"))
+  fact(rows,"上市地  "..(region and region.title or "待核实").."    基地 "..observed(s.plants).." 座    模拟股本 "..observed(s.shares).." 股",shade.aqua)
+  fact(rows,s.hq and s.hq~="" and s.hq or "总部待核实，暂用汇总数据。",(s.stress or 0)>0 and shade.alert or shade.soft)
+  fact(rows,"属地 "..(s.hostName or "待定").."    站主 "..(s.ownerName or "待核实")..(yes(s.contested) and "    争夺中" or ""))
+  if (s.proposed or 0)>0 and d.regions[s.proposed] then
+    fact(rows,"拟转至 "..(d.regions[s.proposed].venue or "待确认交易所").."   稳定复核 "..(s.stable or 0).." / 3",shade.gold)
+  else fact(rows,s.transfer,shade.gold) end
+  if s.analogy then fact(rows,"现实类比  "..s.analogy,shade.gold) end
+  if not quoted then fact(rows,"暂未取得有效工厂报价，均价与库存留空。逐站账本只列出你已发现的运营站点。",shade.gold) end
+  if yes(s.small) then fact(rows,"小盘板  /  样本较少，单站停产可能直接停牌。",shade.alert) end
+  local v=s.valuation
+  if type(v)=="table" and v.fair and v.target then
+    fact(rows,"经营估值 "..cash(v.fair).."    预期溢价 "..(v.premium and fmt("%+.2f%%",v.premium/100) or "—").."    预期价 "..cash(v.target).."    虚拟深度 "..observed(v.depth),shade.gold)
+    fact(rows,"按产能、开工与供需平滑估算。资金池依据估值差与均线调节。",shade.soft)
+  else fact(rows,"经营估值  —  等待有效的生产与供需样本。",shade.soft) end
+  local fg=(s.ratio or -1)>=0 and fmt("%.1f%%",s.ratio*100) or "未取得"
+  fact(rows,"物资目标水位 "..fg.."    在岗 "..observed(s.staff).."    床位 "..observed(s.homes).."    满产需 "..observed(s.ideal),shade.soft)
+  if (d.span or 0)>0 then fact(rows,"主营物资 · 上个 "..d.span.." 游戏分钟窗口监测    实收 "..observed(s.bought).."    实发 "..observed(s.sold),shade.soft) end
+  local y=s.yardInput
+  if type(y)=="table" then
+    fact(rows,"本地船厂采购 "..(s.good or "主营物资").."    在库 "..observed(y.stored).." / "..observed(y.target).."    挂买 "..observed(y.requested).."    实收 "..observed(y.received),shade.aqua)
   end
-  line(t,s.why)
-  if s.detail then line(t,s.detail,shade.soft) end
+  showFactors(rows,s,d)
+  fact(rows,"上游  "..(s.materials and s.materials~="" and s.materials or "暂无可识别的模块原料"))
+  fact(rows,"下游  "..(s.clients and s.clients~="" and (s.clients.." 等 "..observed(s.clientCount).." 家本地企业") or "暂无可比的本地上市客户"))
+  fact(rows,"敌方主力覆盖 "..observed(s.exposure).." 站   停机 "..observed(s.paused).." 模块   仓满 "..observed(s.storage).." 模块",shade.soft)
+  fact(rows,s.hint,shade.gold)
+end
+local function profileRows(s,d,region)
+  local rows={}
+  if s.ref then
+    local band=s.ceiling and s.bottom and ("      涨停  "..price(s,s.ceiling).."      跌停  "..price(s,s.bottom)) or ""
+    if s.kind==2 and region then band="      指数较前收下跌 7% 时本所熔断" end
+    fact(rows,"前收  "..price(s,s.ref)..band,shade.gold)
+  end
+  if s.kind==1 then issuerFacts(rows,s,d,region) end
+  fact(rows,s.why or "等待该品种的报价依据。")
+  fact(rows,s.detail,shade.soft)
   if region then
-    line(t,region.code.."  "..region.report,shade.soft)
-    line(t,"本所最新报价  上涨 "..(region.up or 0).." 家   下跌 "..(region.down or 0).." 家   敌对贸易派系 "..(region.enemies or 0).." 个",shade.soft)
+    fact(rows,(region.code or "").."  "..(region.report or "等待交易所报告"),shade.soft)
+    fact(rows,"本所最新报价  上涨 "..observed(region.up).." 家   下跌 "..observed(region.down).." 家   敌对贸易派系 "..observed(region.enemies).." 个",shade.soft)
   end
-  if s.kind==4 then line(t,"到期自动现金结算，未成交委托同时撤回。无实物交割。",shade.gold) end
-  if s.kind==2 or s.kind==3 then sovereign(t,region) end
-    if s.kind==3 then
-        line(t,"1 手等于 100 单位。成交金额按每手折算，汇率保留四位小数。",shade.soft)
-        if s.quoteCountry then sovereign(t,d.regions[s.quoteCountry]) end
-    end
+  if s.kind==4 then fact(rows,"到期自动现金结算，未成交委托同时撤回。无实物交割。",shade.gold) end
+  if s.kind==2 or s.kind==3 then sovereign(rows,region) end
+  if s.kind==3 then
+    fact(rows,"1 手等于 100 单位。成交金额按每手折算，汇率保留四位小数。",shade.soft)
+    if s.quoteCountry then sovereign(rows,d.regions[s.quoteCountry]) end
+  end
+  return rows
+end
+local function company(t,s,d,h,expanded)
+  local region=d.regions[s.region]
+  local r=row(t,true,shade.low)
+  text(r,1,9,tipName(s,d),shade.aqua)
+  button(r,10,3,expanded and "返回交易台" or "展开资料",function()
+    if expanded then go(1) else menu.detailPage=1;go(7) end
+  end,true,shade.focus)
+  if region and s.kind<=3 then
+    r=row(t,true)
+    button(r,1,4,"逐站账本",function() readPlaces(1) end,s.kind==1,false,"查看已发现基地的目标库存、买卖盘、实际交付和劳动力")
+    button(r,5,4,"本地船厂",function() readPlaces(2) end)
+    button(r,9,4,"全境空间站",function() readPlaces(3) end)
+  end
+  local ok,rows=pcall(profileRows,s,d,region)
+  if not ok then
+    DebugError("X4M|PROFILE| "..s.code.." "..tostring(rows))
+    line(t,"本轮资料有缺项，等待下一次采样。仍可切换标的或查看站点。",shade.gold)
+    return
+  end
+  -- One candle leaves most of the column free. As soon as a graph is created
+  -- the same profile must fit under it without depending on native scrolling.
+  local room=h-t:getFullHeight()
+  local step=Helper.scaleY(menu.th)+(Helper.borderSize or 2)
+  local size=max(1,floor(room/step))
+  if #rows>size then size=max(1,floor((room-menu.step)/step)) end
+  local first,last=pager(t,expanded and "detailPage" or "profilePage",#rows,size,false,true)
+  for i=first,last do
+    local item=rows[i]
+    if item.cells then
+      r=row(t)
+      for j,c in ipairs(item.cells) do text(r,1+(j-1)*4,4,c.label,c.col,"center") end
+    else line(t,item.label,item.col,item.bg) end
+  end
 end
 -- History is persisted across versions. A station or instrument can vanish, and
 -- an unresolvable MD field may not even arrive in the Lua table. Decode each
@@ -1449,7 +1545,7 @@ local function contextLines(t,s,d,h)
   if available<3 then return end
   local r=row(t,false,shade.low)
   text(r,1,7,"报价依据   /   "..s.code,shade.aqua,"left",nil,true)
-  local signal=s.kind==1 and (s.samples.." 站 · "..s.good) or kinds[s.kind]
+  local signal=s.kind==1 and ((s.samples or "—").." 站 · "..(s.good or "主营待采样")) or kinds[s.kind]
   text(r,8,5,signal,shade.soft,"right")
   line(t,s.why,shade.normal)
   available=available-2
@@ -1488,11 +1584,14 @@ local function lowerPanel(t,s,d,h,small)
     button(r,x,small and j<5 and 2 or 4,titles[j],function()
       menu[key]=j;menu.subpage=1
       if small and j==4 then menu.feedpage=1;menu.plainNews=false end
+      if small and j==5 then menu.profilePage=1 end
       rerender()
     end,true,active==j)
   end
   if not small then
-    line(t,"总占用 "..cash(d.invested).." Cr    委托冻结 "..cash(d.locked).."    申购冻结 "..cash(d.frozen).."    个人权益 "..cash(d.personal).."    累计盈亏 "..cash(d.personal-10000000-(d.wallet and d.wallet.deposited or 0)+(d.wallet and d.wallet.withdrawn or 0),true),shade.aqua)
+    local wallet=d.wallet or {}
+    local profit=d.personal-(wallet.opening or 0)-(wallet.deposited or 0)+(wallet.withdrawn or 0)
+    line(t,"总占用 "..cash(d.invested).." Cr    委托冻结 "..cash(d.locked).."    申购冻结 "..cash(d.frozen).."    个人权益 "..cash(d.personal).."    累计盈亏 "..cash(profit,true),shade.aqua)
     line(t,"点击持仓名称可回到交易台，逐笔补仓、减仓、追加保证金或平仓。",shade.soft)
   end
   local count=max(2,floor((h-t:getFullHeight())/menu.step)-2)
@@ -1502,7 +1601,7 @@ local function lowerPanel(t,s,d,h,small)
   elseif active==2 then orders(t,d,small,count)
   elseif active==3 then fills(t,d,small,count)
   elseif active==4 then showNews(t,d,true,count)
-  else company(t,s,d) end
+  else company(t,s,d,h,false) end
 end
 local function news(t,d,h)
   line(t,d.xen,shade.gold)
@@ -1542,6 +1641,19 @@ local function submitBank(q,op,amount,term)
   end
   review(op,{amount=amount,term=term})
 end
+local function wireReceipt(t,w)
+  local v=w.last
+  if not v or not v.before or not v.cashBefore then return end
+  local posted=(v.amount or 0)>0
+  local status=yes(v.unexpected) and "钱包变动异常，请核对，勿重复划转" or
+    not posted and "未检测到钱包变动，未记账" or v.amount<v.requested and "部分到账" or "已到账"
+  local col=posted and v.amount==v.requested and shade.confirm or shade.alert
+  line(t,"上笔回执  "..stamp(v.t).."  "..(yes(v.incoming) and "入金" or "出金").."  ·  "..status..
+    "    申请 "..cash(v.requested).." Cr    实际记账 "..cash(v.amount).." Cr",col,shade.low)
+  local r=row(t)
+  text(r,1,6,"游戏钱包  "..cash(v.before).." → "..cash(v.balance).." Cr",shade.aqua)
+  text(r,7,6,"股票可用  "..cash(v.cashBefore).." → "..cash(v.cash).." Cr",shade.aqua)
+end
 local function wirePanel(t,d)
   local w,q=d.wallet,menu.wire
   local incoming=q.op=="deposit"
@@ -1564,11 +1676,14 @@ local function wirePanel(t,d)
   r=row(t,true)
   local diff=incoming and amount or -amount
   local why=amount==0 and "请填写大于零的金额，最多两位小数。" or "本次最多 "..cash(cap).." Cr"
-  text(r,1,8,ok and ("转账后   游戏钱包  "..cash(w.balance-diff).." Cr      股票可用  "..cash(d.cash+diff).." Cr") or why,ok and shade.normal or shade.alert)
+  text(r,1,8,ok and ("预计划转后   游戏钱包  "..cash(w.balance-diff).." Cr      股票可用  "..cash(d.cash+diff).." Cr") or why,ok and shade.normal or (q.raw=="" and shade.soft or shade.alert))
   local op=q.op
   button(r,9,4,incoming and "预览入金" or "预览出金",function() submitBank(q,op,amount) end,ok,ok and shade.action,"顶部核对后才会转账")
-  line(t,"赠金余额 "..cash(w.gift).."    受限募集款 "..cash(w.public).."    待偿 "..cash(d.debt).."    冻结 "..cash(d.locked+d.frozen).." Cr",shade.gold)
-  line(t,"可提自有本金和已结算收益。保留赠金、募集款及应还资金，浮盈平仓后可取。每笔转账最多 1,000 万 Cr。",shade.soft)
+  wireReceipt(t,w)
+  local legacy=(w.opening or 0)>0
+  local gift=legacy and ("旧档受限赠金 "..cash(w.gift).."    ") or ""
+  line(t,gift.."受限募集款 "..cash(w.public).."    待偿 "..cash(d.debt).."    冻结 "..cash(d.locked+d.frozen).." Cr",shade.gold)
+  line(t,"可提自有本金和已结算收益。保留受限资金与应还款，浮盈平仓后可取。每笔转账最多 1,000 万 Cr。",shade.soft)
   if d.debt>0 and d.minute>=d.due then
     line(t,"逾期暂停出金。入金会增加股票账户现金，下一次扣款将用于偿还欠款。",shade.alert)
   else
@@ -1576,7 +1691,10 @@ local function wirePanel(t,d)
   end
   line(t,"资金流水   /   累计转入 "..cash(w.deposited).." Cr      累计转出 "..cash(w.withdrawn).." Cr",shade.aqua,shade.low)
   local history=w.history or {}
-  if #history==0 then line(t,"暂无转账记录。首次赠金已在账户中，交易无需先入金。",shade.soft);return end
+  if #history==0 then
+    line(t,legacy and "暂无已记账的划转。旧档赠金可以交易，不能转回游戏钱包。" or "新户从 0 Cr 开始。选择入金，输入金额后回车，再预览并确认。",shade.soft)
+    return
+  end
   local first,last=pager(t,"transferPage",#history,7)
   r=row(t)
   for j,k in ipairs({"游戏时长","方向","转账金额","游戏钱包余额","股票可用余额"}) do text(r,({1,3,5,7,10})[j],j>3 and 3 or 2,k,shade.soft,"center") end
@@ -1653,7 +1771,7 @@ if a then
 line(t,"授信依据    /    自 "..stamp(a.from).." 开始记录，按游戏分钟更新。已采样 "..a.observed.." / 15。",shade.aqua,shade.low)
 line(t,"历史资金规模  "..cash(a.high).." Cr    当前净资金  "..cash(a.now).."    当前认可  "..cash(a.accepted).."    资金基础  "..cash(a.base))
 line(t,"连续 15 分钟都达到的最高金额才计入历史。资金基础按历史与当前较高者的 60% 加当前认可的 40% 计算。",shade.soft)
-line(t,"新户起始认可最多 10 万 Cr。历史规模上升后放宽，浮盈、未还款项与发行募集款均不增加净资金。",shade.soft)
+line(t,"新户无本金时授信为 0。首次入金按实际净资金计算，最多认可 10 万 Cr，历史规模上升后放宽。",shade.soft)
 line(t,"有效操盘  "..group(a.tickets).." 笔    累计实际本金  "..cash(a.turnover).."    操盘加成  +"..cash(a.tradePlus).." Cr",shade.normal)
 line(t,"无借款时持仓满 5 分钟，按本金计 6%，加成最多为基础的 50%。同一笔补仓只计新增部分，杠杆不放大记录。",shade.soft)
 line(t,"履约入档  "..group(a.good).." 笔    累计合格本金  "..cash(a.repaid).."    还款加成  +"..cash(a.payPlus).." Cr")
@@ -1714,19 +1832,22 @@ local function bank(t,d)
   text(r,5,8,d.founder<100 and "已完成发行" or (d.apply>=0 and ("第 "..d.apply.." 分钟复核") or "下一次联邦开盘时复核"),shade.gold)
 end
 local function help(t,d)
-  line(t,"网页交易  /  在电脑上启动星海交易助手，再点顶部「网页交易」。仅本局有效。点「断开网页」停止共享。",shade.aqua)
-  line(t,"需要 SirNukes 的管道接口。「扩展设置」中的「受保护的用户界面模式」会禁用管道。普通交易不需要助手。")
+  local intro=row(t,true,shade.low)
+  text(intro,1,9,"网页交易  /  运行「启动网页交易.cmd」，再点顶部「网页交易」。点「断开网页」停止共享。",shade.aqua)
+  button(intro,10,3,"连接说明",function() menu.webReturn=5;go(8) end)
+  line(t,"需要 SirNukes 的管道接口。主菜单 → 设置 → 扩展中的「受保护的用户界面模式」会禁用管道。普通交易不需要助手。")
   line(t,"网页和游戏共用仓位。只读分析接口可查行情和持仓。资金划转、借贷和上市只能在游戏内办理。",shade.gold)
-  line(t,"交易设置  /  星海交易所 1.13",shade.aqua,shade.low)
+  line(t,"交易设置  /  星海交易所 1.14",shade.aqua,shade.low)
   local r=row(t,true)
   button(r,1,3,yes(d.red) and "红涨绿跌" or "绿涨红跌",function() send("colors") end)
   text(r,4,4,"上涨 +1.00%",paint(1,d));text(r,8,5,"下跌 -1.00%",paint(-1,d))
   line(t,"行情每 60 游戏秒采样。游戏暂停时停表，SETA 下加快。开市 45 分钟，休市 15 分钟，各交易所错峰。")
-  line(t,"资金  /  银行上市 → 资金划转。仅手动确认出入金会改变游戏钱包。赠金和借款可交易，不能直接提走。")
+  line(t,"资金  /  新户从 0 Cr 开始。银行上市 → 资金划转，手动确认后才会改变游戏钱包。旧档赠金和借款不能直接提走。")
   line(t,"贷款  /  银行只扣股票账户可用现金，逾期会加收滞纳金、降低评级并暂停开仓。信用报告可查明细。",shade.soft)
   line(t,"授信  /  历史资金规模、持仓实际本金和合格还款共同决定个人额度。银行上市 → 信用报告中可以查看计算过程。",shade.soft)
   line(t,"入口  /  顶部飞船或泊位交互页的「星海交易所」、地图旁的行情图标、地图右键飞船或空间站。",shade.soft)
   line(t,"检索  /  输入代码、公司、商品或已发现的总部，回车生效。点击星号加入自选，点击现价或涨跌排序。",shade.soft)
+  line(t,"资料  /  图表上方点「公司详情」查看完整资料，也可在下方「公司资料」翻页。逐站账本只显示你已发现的运营站点。",shade.soft)
   line(t,"下单  /  买入、做多和做空都开一笔新仓。点击提交后，在顶部再次确认。换价时撤销未确认操作。")
   line(t,"持仓  /  同一标的可有多笔仓位。选择持仓编号，再按补仓、减仓或平仓。现货普通卖出使用先进先出。",shade.soft)
   line(t,"补仓  /  市价合入原仓，沿用方向和杠杆，按数量计算新均价。追加保证金只改变抵押资金和强平价。")
@@ -1809,6 +1930,8 @@ local function render()
       elseif menu.page==3 then news(t,d,space)
       elseif menu.page==4 then bank(t,d)
             elseif menu.page==6 then placePanel(t,d,s,space)
+    elseif menu.page==7 then company(t,s,d,space,true)
+    elseif menu.page==8 then webPage(t)
       else help(t,d) end
     end
   end
@@ -1857,7 +1980,9 @@ function menu.onShowMenu()
   menu.subpage=1;menu.feedpage=1;menu.pospage=1;menu.orderpage=1;menu.fillpage=1
   menu.panel=1;menu.ledger=1;menu.channel=0;menu.ipo=10;menu.plainNews=false
   menu.banking=1;menu.transferPage=1;menu.creditPage=1
-  menu.wire={raw="10000",amount=1000000,op="deposit"}
+  menu.profilePage=1;menu.detailPage=1;menu.placeReturn=1
+  menu.webReturn=1
+  menu.wire={raw="",amount=0,op="deposit"}
   menu.loan={raw="20000",amount=2000000,term=2}
   menu.period=menu.period or 3
   if menu.ma==nil then menu.ma=true end
@@ -1958,6 +2083,7 @@ local function onPacket(_,entity)
   menu.reviewSent=false
   menu.feedback=nil
   if not before or before.selected~=packet.selected then
+    menu.profilePage=1;menu.detailPage=1
     menu.locate=true
     menu.draft=newDraft(s,packet)
     local target=menu.wanted
@@ -1971,6 +2097,10 @@ local function onPacket(_,entity)
     menu.wanted=nil
   elseif pending(before) and not pending(packet) then
     menu.draft.mode="new";menu.draft.error=nil
+    local receipt=packet.wallet and packet.wallet.last
+    if (before.pending=="deposit" or before.pending=="withdraw") and receipt and receipt.rev==before.rev then
+      menu.wire.amount=0;menu.wire.raw="";menu.transferPage=1
+    end
 if before.pending=="long" or before.pending=="short" or before.pending=="limitlong" or before.pending=="limitshort" then
   menu.draft.enableAuto=false
 end

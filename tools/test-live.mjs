@@ -235,6 +235,12 @@ async function website(browserPrefix){
   try{
     await page.goto(origin+'/');
     await page.getByText('请从游戏中打开交易台').waitFor();
+    assert.ok((await text('#assistantState')).includes('已连接'));
+    assert.equal(await text('#gameState'),'已检测');
+    assert.equal(await text('#accessState'),'未授权');
+    await click('#lobby [data-act="help"]');
+    assert.ok((await text('#modal')).includes('主菜单 → 设置 → 扩展'));
+    await click('[data-act="back"]');
     await shot('unpaired');
     script.open();
     const pair=await appWindow();
@@ -252,7 +258,11 @@ async function website(browserPrefix){
     assert.ok((await text('#history')).includes('历史快讯缺少标的编号'));
     await click('[data-channel="2"]');assert.ok((await text('#history')).includes('商会传闻'));
     await shot('news');
-    await selectTab(4);assert.ok((await text('#history')).includes('报价依据'));
+    await click('#facts [data-tab="4"]');
+    const profile=await text('#history');
+    for(const label of ['上市地','主营','属地与站主','报价依据','上游原料','下游客户'])assert.ok(profile.includes(label),label);
+    assert.doesNotMatch(profile,/undefined|NaN/);
+    await shot('company');
     await selectTab(0);
     await click('#next');assert.ok((await text('#pages')).startsWith('2 /'));
     await click('#prev');await page.selectOption('#region','1');
@@ -265,6 +275,10 @@ async function website(browserPrefix){
     await click('[data-symbol="'+next.$id+'"]');
     await page.waitForFunction(()=>document.querySelector('#ohlc').textContent.length>6);
     assert.equal(w.x.$Pick,original);
+    await selectTab(4);
+    await until(async()=>(await text('#history')).includes('上游原料'),'second company profile');
+    assert.ok((await text('#history')).includes(next.$code));
+    await selectTab(0);
     await page.fill('#search','');
     await click('[data-position="1"]');
     await click('[data-period="1"]');
@@ -338,8 +352,24 @@ async function disconnect(){
   script.run('signals.X4M_Live_End("X4M_Live_End",0);assert(not desk.live.active)');
   await at('waiting');
   await req('/api/v1/snapshot',readKey,undefined,503);
+  const page=web?.contexts()[0].pages()[0];
+  if(page){
+    await page.waitForSelector('#guardHint');
+    assert.equal(await page.locator('#gameState').textContent(),'已检测');
+    assert.equal(await page.locator('#accessState').textContent(),'未授权');
+    assert.equal(await page.locator('#list .asset').count(),0);
+    await page.setViewportSize({width:1366,height:768});
+    await page.screenshot({path:dir+'waiting.png'});
+    await page.setViewportSize({width:390,height:844});
+    assert.ok(await page.evaluate(()=>document.querySelector('#lobby').scrollWidth<=innerWidth));
+    await page.screenshot({path:dir+'waiting-mobile.png'});
+  }
   write('EXIT');await at('offline');
-  assert.equal(w.player.money,wallet);assert.deepEqual(w.world.transfers,[]);
+  if(page){
+    await page.waitForSelector('#guardHint',{state:'hidden'});
+    assert.equal(await page.locator('#gameState').textContent(),'未启动');
+  }
+  assert.equal(w.player.money,wallet);assert.deepEqual(w.world.transfers,[-10000000]);
   assertOK();
   console.log('Disconnected safely · stale heartbeat, save reload, game exit, no access to cached data and no wallet changes.');
 }

@@ -52,8 +52,10 @@ internal static class Program
         try
         {
             await app.StartAsync();
-            Console.WriteLine("星海交易助手  1.13     仅本机  "+Origin);
-            Console.WriteLine("请保留此窗口。进入游戏 → 星海交易所 → 网页交易。");
+            Console.WriteLine("星海交易助手  1.14     仅本机  "+Origin);
+            Console.WriteLine("请保留此窗口。进入存档 → 星海交易所 → 网页交易。授权后会自动打开网页。");
+            Console.WriteLine("直接打开上方地址可检查状态。若游戏提示受限，请点「网页交易 · 受限」查看原因。");
+            Console.WriteLine("网页需要 SirNukes Mod Support APIs。主菜单 → 设置 → 扩展中的界面保护会禁用管道，助手不会修改此选项。");
             Console.WriteLine("助手不启动游戏。断开请点游戏里的「断开网页」。退出助手请输入 q 并回车，或按 Ctrl+C。");
             var stop=app.Lifetime.ApplicationStopping;
             var pipe=PipeServer.ListenAsync(hub,stop);

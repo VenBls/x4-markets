@@ -8,10 +8,23 @@ const {makeWorld,cache}=createSandbox(readFileSync(target,'utf8'),assert);
 // Rebuild a minimal world from the bundled, anonymous station groups. The aggregate
 // offer and inventory totals come from the replay. Module flags below are fixtures.
 const replay=JSON.parse(readFileSync(new URL('../evidence/desk-replay.json',import.meta.url),'utf8')).tapes;
+// Model an existing 1.13 save for tests that use a historical 100k starting
+// balance. makeWorld() itself always exercises the current, unfunded start.
+function priorAccount(tape,legacy,seed,prepare){
+  const w=makeWorld(tape,legacy,seed,prepare);
+  assert.equal(w.x.$Cash,0);
+  delete w.x.$SelfFunded;
+  delete w.x.$Wallet.$opening;
+  w.x.$Cash=10000000;
+  w.x.$CreditFile.$window=[10000000];
+  w.cmd('open');
+  assert.equal(w.packet().$wallet.$gift,10000000);
+  return w;
+}
 // Fix only the reference prices for the existing exact-cent accounting and factor
 // comparisons. Catalogue, history replay and new-game cases run unmodified prices.
 function benchmark(){
-  const w=makeWorld(null,false,111,ctx=>{ctx.Exchange.$NewsLag=0});
+  const w=priorAccount(null,false,111,ctx=>{ctx.Exchange.$NewsLag=0});
   for(const s of w.book()){
     if(s.$kind===4)continue;
     s.$price=10000;
@@ -120,6 +133,7 @@ test('first invalid print falls back to saved opening basis, with no anchor ther
 });
 test('news cooldown writes MD string keys and does not expose the key prefix in bulletin IDs',()=>{
   const w=makeWorld(),x=w.x,r=x.$Regions[0];
+  moveMoney(w,'deposit',10000000);
   w.trade('buy',{$qty:10});w.step();
   assert.ok(x.$CreditFile.$lots.$p1);
   const queue=n=>w.world.yards[0].builds.queued=Array.from({length:n},()=>({isshipbuild:true,iscancelled:false}));
@@ -431,7 +445,7 @@ test('skipped clocks, public issue proceeds and uncrystallised P&L cannot manufa
 });
 test('loan calculator, exact-cent rounding, terms and automatic settlement without player money',()=>{
   for(const [term,rate] of [[2,200],[4,360],[8,640],[10,750]]){
-    const w=makeWorld(),x=w.x,bank=x.$Bank,amount=1278900;
+    const w=priorAccount(),x=w.x,bank=x.$Bank,amount=1278900;
     const fee=Math.ceil(amount*rate/10000);
     w.trade('loan',{$amount:amount,$term:term});
     assert.equal(bank.$bp,rate);assert.equal(bank.$interest,fee);
@@ -445,7 +459,7 @@ test('loan calculator, exact-cent rounding, terms and automatic settlement witho
   }
 });
 test('invalid or over-limit borrowing rejected, partial early payment preserves total interest',()=>{
-  const w=makeWorld(),x=w.x;
+  const w=priorAccount(),x=w.x;
   for(const q of [{},{$term:2},{$amount:1000},{$amount:10,$term:2},{$amount:12345,$term:2},{$amount:1000,$term:'2'},{$amount:1e9+1,$term:2},{$amount:10,$term:9}]){
     w.request('loan',q);assert.equal(x.$Pending,'');assert.equal(x.$Debt,0);
   }
@@ -456,7 +470,7 @@ test('invalid or over-limit borrowing rejected, partial early payment preserves 
   x.$Cash=x.$Debt;w.trade('repay');assert.equal(x.$Debt,0);assert.equal(x.$Bank.$settled,1);
 });
 test('short automatic debit, retries, non-compounding fee, downgrade, credit and IPO recovery',()=>{
-  const w=makeWorld(),x=w.x,b=x.$Bank,wallet=w.player.money;
+  const w=priorAccount(),x=w.x,b=x.$Bank,wallet=w.player.money;
   w.trade('loan',{$amount:2000000,$term:2});
   x.$Cash=40000;fastForward(w,120);
   assert.equal(x.$Cash,0);assert.equal(x.$Debt,2020000);assert.equal(b.$score,75);
@@ -498,14 +512,66 @@ test('frozen funds count as a failed debit, long arrears cap, history and deposi
   w.trade('cancel');fastForward(w,50*60);assert.equal(b.$score,100);
 });
 test('legacy debt retains its due date and amount without charging retroactive fees',()=>{
-  const w=makeWorld(),x=w.x;delete x.$Bank;delete x.$Wallet;
+  const w=priorAccount(),x=w.x;delete x.$Bank;delete x.$Wallet;
   x.$Debt=44444;x.$Due=73;x.$Cash=0;
   w.cmd('open');assert.ok(x.$Bank.$legacy);assert.equal(x.$Debt,44444);assert.equal(x.$Due,73);
   fastForward(w,1000);assert.equal(x.$Bank.$fees,445);assert.equal(x.$Bank.$misses,1);
   w.cmd('open');w.cmd('open');assert.equal(x.$Bank.$fees,445);
 });
-test('wallet boundary: start-up grant locked, screenshot earnings, deposits and exact balances',()=>{
-  const w=makeWorld(),x=w.x,b=w.player.money;
+test('new 1.14 account: zero grant, no credit before funding and no hidden barrier to withdrawing profit',()=>{
+  const raw=readFileSync(target,'utf8');
+  for(const zeroEqualsNull of [true,false]){
+    const w=createSandbox(raw,assert,{zeroEqualsNull}).makeWorld();
+    const x=w.x,start=w.player.money;
+    assert.equal(x.$SelfFunded,true);
+    const checkEmpty=()=>{
+      const p=w.packet();
+      for(const n of [p.$nav,p.$personal,p.$cash,p.$wallet.$opening,p.$wallet.$gift,p.$wallet.$available,
+        p.$bank.$available,p.$bank.$profile.$now,p.$bank.$profile.$base])assert.equal(n,0);
+      assert.equal(w.player.money,start);assert.deepEqual(w.world.transfers,[]);
+    };
+    checkEmpty();
+    w.trade('buy',{$qty:1});w.trade('long',{$qty:1,$lev:100});
+    w.trade('loan',{$amount:100,$term:2});moveMoney(w,'withdraw',1);
+    assert.equal(x.$Positions.length,0);assert.equal(x.$Debt,0);
+    w.cmd('leave');w.step();w.cmd('open');checkEmpty();
+    moveMoney(w,'deposit',350001);
+    assert.equal(x.$Bank.$limit,175000);
+    assert.equal(x.$Wallet.$available,350001);
+    w.trade('buy',{$qty:2});
+    assert.equal(x.$Positions.length,1);
+    w.book()[0].$price+=1000;w.cmd('open');
+    assert.equal(x.$Float,2000);assert.equal(x.$Wallet.$available,x.$Cash);
+    w.trade('sell',{$qty:2});
+    const after=x.$Cash,gain=after-350001;
+    assert.ok(gain>0&&after<10000000);
+    assert.equal(x.$Wallet.$available,after);
+    moveMoney(w,'withdraw',after);
+    assert.equal(w.player.money,start+gain);assert.equal(x.$Cash,0);
+    assert.equal(x.$Wallet.$withdrawn-x.$Wallet.$deposited,gain);
+    assert.equal(x.$Wallet.$gift,0);assert.equal(x.$Wallet.$available,0);
+    w.step(15);w.cmd('leave');w.cmd('open');
+    assert.equal(x.$Bank.$limit,0);assert.equal(x.$Cash,0);
+  }
+});
+test('1.14 cannot cash out borrowed funds, and the legacy threshold survives with a spent grant',()=>{
+  const w=makeWorld();
+  moveMoney(w,'deposit',500000);
+  w.trade('loan',{$amount:200000,$term:2});
+  assert.equal(w.x.$Cash,700000);assert.equal(w.x.$Debt,204000);
+  assert.equal(w.x.$Wallet.$available,496000);
+  moveMoney(w,'withdraw',496001);assert.equal(w.x.$Cash,700000);
+  moveMoney(w,'withdraw',496000);assert.equal(w.x.$Cash,204000);
+  assert.equal(w.x.$Wallet.$available,0);
+  const old=priorAccount();
+  old.x.$Cash=0;old.cmd('open');assert.equal(old.x.$Wallet.$gift,0);
+  old.cmd('leave');old.cmd('open');assert.equal(old.x.$Wallet.$opening,10000000);
+  moveMoney(old,'deposit',100);
+  assert.equal(old.x.$Cash,100);assert.equal(old.x.$Wallet.$available,100);
+  assert.equal(old.x.$Wallet.$gift,0);
+});
+test('legacy wallet boundary: start-up grant locked, screenshot earnings, deposits and exact balances',()=>{
+  const w=priorAccount(),x=w.x,b=w.player.money;
   assert.equal(w.packet().$wallet.$available,0);
   moveMoney(w,'withdraw',100);assert.equal(w.world.transfers.length,0);
   x.$Cash=13779897;w.cmd('open');assert.equal(w.packet().$wallet.$available,3779897);
@@ -518,6 +584,91 @@ test('wallet boundary: start-up grant locked, screenshot earnings, deposits and 
   x.$Cash=7000000;w.cmd('open');moveMoney(w,'deposit',100000);
   assert.equal(w.packet().$wallet.$available,100000);
   moveMoney(w,'withdraw',100000);assert.equal(x.$Cash,7000000);
+});
+test('wallet readback: both directions reconcile the 1.13 screenshot even without a usable transfer result',()=>{
+  const w=priorAccount(),x=w.x,amount=392851699;
+  const initial=1203554800,stock=402851699;
+  w.player.money=initial;x.$Cash=stock;w.cmd('open');
+  assert.equal(w.packet().$wallet.$available,amount);
+  for(const result of [0,null,1,amount+1]){
+    w.world.transferResult=result;
+    const count=x.$Wallet.$history.length;
+    let snap=moveMoney(w,'withdraw',amount);
+    assert.equal(w.player.money,1596406499);
+    assert.equal(snap.$cash,10000000);
+    assert.equal(snap.$nav,10000000);
+    assert.equal(snap.$wallet.$available,0);
+    assert.equal(snap.$wallet.$history.length,count+1);
+    assert.equal(snap.$wallet.$history.at(-1).$amount,amount);
+    assert.equal(snap.$wallet.$balance,w.player.money);
+    assert.equal(snap.$cash+w.player.money,stock+initial);
+    w.request('confirm',{$confirmop:'withdraw',$confirmamount:amount});
+    assert.equal(w.player.money,1596406499);
+    w.cmd('leave');w.cmd('open');
+    snap=moveMoney(w,'deposit',amount);
+    assert.equal(snap.$cash,stock);assert.equal(snap.$nav,stock);
+    assert.equal(snap.$wallet.$balance,initial);
+    assert.equal(snap.$wallet.$available,amount);
+    assert.equal(snap.$wallet.$history.length,count+2);
+    assert.equal(w.player.money,initial);assert.equal(snap.$cash+w.player.money,stock+initial);
+  }
+  assert.equal(x.$Wallet.$withdrawn,4*amount);
+  assert.equal(x.$Wallet.$deposited,4*amount);
+  assert.equal(w.world.transfers.length,8);
+});
+test('large transfers preserve fractional credits, reject conflicting inputs and post whole-credit partial payments',()=>{
+  const w=priorAccount(),x=w.x,wire={$wirecr:3928516,$wirect:99};
+  const b=w.player.money;
+  for(const p of [{$wirecr:1},{$wirect:90},{...wire,$wirect:-1},{...wire,$wirect:100},{...wire,$wirecr:3.5},
+    {...wire,$wirect:2.5},{...wire,$wirect:'99'},{...wire,$amount:1},{...wire,$wirecr:10000000}]){
+    w.request('deposit',p);assert.equal(x.$Pending,'');
+  }
+  x.$Cash=402851699;w.cmd('open');
+  w.request('withdraw',wire);assert.equal(x.$Amount,392851699);
+  const confirm={$confirmop:'withdraw',...wire};
+  w.request('confirm',{...confirm,$wirect:98});assert.equal(x.$Cash,402851699);
+  w.request('withdraw',wire);w.request('confirm',{...confirm,$confirmamount:392851699});
+  assert.deepEqual(w.world.transfers,[]);
+  w.world.transferCap=392851600;w.world.transferResult=0;
+  w.request('withdraw',wire);w.request('confirm',confirm);
+  assert.equal(x.$Cash,10000099);assert.equal(x.$Wallet.$available,99);
+  assert.equal(x.$Wallet.$withdrawn,392851600);assert.equal(w.player.money,b+392851600);
+  assert.equal(x.$Wallet.$last.$requested,392851699);assert.equal(x.$Wallet.$last.$amount,392851600);
+  assert.match(x.$Message,/部分到账/);
+  assert.equal(x.$Cash+w.player.money,402851699+b);
+});
+test('wallet readback: check exact receipts, stale previews, partial execution and unrelated money',()=>{
+  const w=priorAccount(),x=w.x;
+  w.player.money=125000000001;w.world.transferResult=0;w.world.transferCap=12345;
+  w.request('deposit',{$amount:392851699});
+  const revision=x.$Revision;
+  w.player.money+=107; // station pays the wallet between preview and confirmation
+  w.request('confirm',{$confirmop:'deposit',$confirmamount:392851699});
+  let last=x.$Wallet.$last;
+  assert.equal(last.$rev,revision);
+  assert.equal(last.$before,125000000108);assert.equal(last.$balance,last.$before-12345);
+  assert.equal(last.$amount,12345);assert.equal(last.$requested,392851699);
+  assert.equal(last.$cashBefore,10000000);assert.equal(last.$cash,10012345);
+  assert.equal(x.$Wallet.$deposited,12345);assert.match(x.$Message,/部分到账/);
+  w.world.transferCap=1;
+  moveMoney(w,'withdraw',12345);assert.equal(x.$Cash,10012344);
+  assert.equal(x.$Wallet.$withdrawn,1);assert.equal(x.$Wallet.$last.$amount,1);
+  w.world.transferResult=100;w.world.transferCap=0;
+  moveMoney(w,'deposit',100);assert.equal(x.$Cash,10012344);
+  assert.equal(x.$Wallet.$last.$amount,0);
+  assert.equal(x.$Wallet.$history.length,2);
+  assert.match(x.$Message,/未检测到钱包变动/);
+  for(const offset of [400,-400]){
+    w.world.walletOffset=offset;
+    moveMoney(w,'withdraw',123);
+    assert.equal(x.$Cash,10012344);assert.equal(x.$Wallet.$withdrawn,1);
+    assert.equal(x.$Wallet.$last.$unexpected,true);assert.equal(x.$Wallet.$last.$amount,0);
+    assert.equal(x.$Wallet.$history.length,2);
+  }
+  const calls=w.world.transfers.length;
+  w.cmd('leave');w.step(2);w.cmd('open');
+  assert.equal(w.world.transfers.length,calls);
+  assert.equal(x.$Cash,10012344);
 });
 test('wallet boundary: no paper gains, frozen cash, loan proceeds or newly raised capital',()=>{
   const w=benchmark(),x=w.x;
@@ -534,7 +685,7 @@ test('wallet boundary: no paper gains, frozen cash, loan proceeds or newly raise
   assert.ok(frozen.x.$Frozen>10000000);assert.equal(frozen.packet().$wallet.$available,frozen.x.$Cash);
 });
 test('withdrawal confirmation is purpose-bound, revision-bound, single-use and settles actual native amount',()=>{
-  const w=makeWorld(),x=w.x;const b=w.player.money;
+  const w=priorAccount(),x=w.x;const b=w.player.money;
   for(const p of [{},{$amount:0},{$amount:1.1},{$amount:-1},{$amount:1000000001},{$amount:'200'}]){
     w.request('deposit',p);assert.equal(x.$Pending,'');
   }
@@ -922,6 +1073,7 @@ test('invalid quantity, ticket, symbol, amount, leverage, revision and stale con
 test('old book upgrades on open and on clock, preserves outstanding tickets and cash exactly once',()=>{
   for(const first of ['open','clock']){
     const w=makeWorld(undefined,true),x=w.x,s=w.book()[0];
+    delete x.$SelfFunded;
     x.$Cash=7200211;x.$Debt=50000;x.$Due=50;x.$Reserved=500000;
     for(const a of w.book())Object.assign(a,{$active:true,$ok:true});
     for(const r of x.$Regions)r.$report='legacy';
@@ -959,6 +1111,7 @@ for(const [i,tape] of replay.entries())test('catalogue built from '+tape.id+' re
   assert.equal(items.filter(s=>s.$bars).length,1);assert.equal(x.$Regions.length,13);
   const s=w.book()[foreign.$id-1];
   w.step(17);assert.ok(s.$active);
+  moveMoney(w,'deposit',10000000);
   w.trade('buy',{$qty:4});assert.equal(s.$qty,4);
   const before=s.$price;
   s.$sites[0].sellprice[s.$ware.id]*=2;w.step();assert.ok(s.$price>before);
@@ -1085,7 +1238,7 @@ test('OHLC extrema and independent 3/6/15/30 minute histories exceed MACD warm-u
 });
 console.log(count+' MD fixture scenarios passed, '+cache.size+' expression forms parsed. No X4 runtime involved.');
 if(process.argv.includes('--fixture')){
-  const w=makeWorld();
+  const w=priorAccount();
   w.execute('buy');w.execute('short');w.execute('bid');w.execute('loan20');
   for(let j=0;j<20;j++){
     w.book()[0].$sites[0].cargo.hullparts.count=400+j*3;
@@ -1095,10 +1248,11 @@ if(process.argv.includes('--fixture')){
   const out=new URL('../local/lua/',import.meta.url);
   mkdirSync(out,{recursive:true});
   const lua=v=>Array.isArray(v)?'{'+v.map(lua).join(',')+'}':typeof v==='object'&&v!=null?'{'+Object.entries(v).map(([k,x])=>'['+JSON.stringify(k)+']='+lua(x)).join(',')+'}':JSON.stringify(v);
-  writeFileSync(new URL('first-quote.lua',out),'return '+lua(makeWorld().packet())+'\n');
+  writeFileSync(new URL('first-quote.lua',out),'return '+lua(priorAccount().packet())+'\n');
   writeFileSync(new URL('packet.lua',out),'return '+lua(w.packet())+'\n');
   const emit=(file,w)=>writeFileSync(new URL(file+'.lua',out),'return '+lua(w.packet())+'\n');
   const position=picture();
+  emit('empty-account',makeWorld());
   emit('position',position);
   position.request('increase',{$ticket:1,$qty:1000,$lev:100});
   emit('pending-add',position);
@@ -1106,7 +1260,7 @@ if(process.argv.includes('--fixture')){
   emit('added',position);
   position.trade('short',{$qty:48,$lev:12});
   emit('two',position);
-  const full=makeWorld(replay[0]);
+  const full=priorAccount(replay[0]);
   const b=full.book()[0];
   // Only the UI stress test perturbs stock to cover 72 samples on both axes.
   for(let j=0;j<92;j++){
@@ -1116,6 +1270,7 @@ if(process.argv.includes('--fixture')){
   full.trade('long',{$qty:311,$lev:20});full.trade('buy',{$qty:9});full.trade('limitshort',{$qty:33,$lev:75,$limit:b.$price+100});
   emit('full',full);
   const historic=historicalRuns[2].w;
+  moveMoney(historic,'deposit',10000000);
   historic.cmd('select',5);historic.trade('long',{$lev:100,$qty:1000});
   emit('historic',historic);
 }
