@@ -1,7 +1,7 @@
 // Same interpreter for the game-script fixture suite and the offline scenario lab.
 // No dynamic code generation. Unrecognised MD actions and invalid operations fail closed.
 // Native object identities, event delivery, timing and callbacks remain fixture inputs.
-export function createSandbox(xml,assert) {
+export function createSandbox(xml,assert,{zeroEqualsNull=false}={}) {
 const source=xml.replace(/<!--[\s\S]*?-->/g,'');
 const root={kids:[]},stack=[root],blocks={};
 for(const [,end,tag,attrs,close] of source.matchAll(/<(\/?)(\w+)\b([^>]*?)(\/?)>/g)){
@@ -16,7 +16,10 @@ assert.equal(stack.length,1);
 const trees=Object.fromEntries(Object.entries(blocks).map(([id,b])=>[id,b.kids.find(n=>n.tag==='actions').kids]));
 const cache=new Map();
 const ops={or:1,and:2,'==':3,'!=':3,lt:3,gt:3,ge:3,le:3,'+':4,'-':4,'*':5,'/':5,'%':5};
-const binary={'==':(a,b)=>a===b,'!=':(a,b)=>a!==b,lt:(a,b)=>a<b,gt:(a,b)=>a>b,ge:(a,b)=>a>=b,le:(a,b)=>a<=b,
+// Reproduce X4's observed zero/missing comparison separately from the
+// stricter replay model. In both modes a member-presence test is unambiguous.
+const same=(a,b)=>a===b||(zeroEqualsNull&&((a===null&&b===0)||(a===0&&b===null)));
+const binary={'==':same,'!=':(a,b)=>!same(a,b),lt:(a,b)=>a<b,gt:(a,b)=>a>b,ge:(a,b)=>a>=b,le:(a,b)=>a<=b,
   '+':(a,b)=>a+b,'-':(a,b)=>a-b,'*':(a,b)=>a*b,'/':(a,b)=>a/b,'%':(a,b)=>a%b};
 const constant=v=>()=>v;
 function keyOf(o,k){return Array.isArray(o)&&typeof k==='number'?k-1:typeof k==='object'&&k?k.id:k}

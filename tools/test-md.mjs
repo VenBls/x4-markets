@@ -32,6 +32,27 @@ function benchmark(){
 }
 let count=0;
 const test=(name,fn)=>{fn();count++;console.log('OK',name)};
+test('an explicit zero pricing cursor seeds all nine original companies even under zero/null coercion',()=>{
+  const {makeWorld:coercing}=createSandbox(readFileSync(target,'utf8'),assert,{zeroEqualsNull:true});
+  for(const seed of [111,42,750]){
+    const a=coercing(null,false,seed),b=makeWorld(null,false,seed);
+    const nominal=w=>w.book().map(s=>[s.$name,s.$price,s.$ref,s.$ceiling,s.$bottom]);
+    const before=nominal(a);
+    assert.deepEqual(before,nominal(b));
+    assert.ok(new Set(before.slice(0,9).map(([,p])=>p)).size>=8);
+    assert.ok(a.book().slice(0,9).every(s=>s.$brand&&s.$ref===s.$price&&s.$band===0));
+    assert.equal(a.book()[9].$price,10000);
+    assert.ok(a.book().slice(10,14).every(s=>s.$price>50000));
+    a.runCue('Targets');assert.deepEqual(nominal(a),before);
+    for(const bad of [{$qty:0},{$symbol:0},{$lev:0}]){
+      a.request('long',bad);assert.equal(a.x.$Pending,'');
+    }
+    a.step(2);b.step(2);assert.deepEqual(nominal(a),nominal(b));
+    const current=nominal(a);
+    delete a.x.$PricedThrough;a.runCue('Targets');
+    assert.deepEqual(nominal(a),current);
+  }
+});
 test('session zero and partial same-session bands initialise before the first price clamp',()=>{
   const w=benchmark(),x=w.x,s=w.book()[0];
   assert.equal(x.$Regions[0].$session,0);

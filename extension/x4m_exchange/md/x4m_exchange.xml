@@ -857,7 +857,7 @@
     <library name="ObserveScarcity" purpose="include_actions">
       <actions>
         <do_if value="$S.$measured gt 0 and $S.$ratio ge 0.0 and $S.$ratio lt 0.15 and $S.$ok and not $S.$retired">
-          <do_if value="@$S.$lowLast == null or $S.$lowLast != Exchange.$Minute - 1 or not $S.$comparable">
+          <do_if value="not $S.$lowLast? or $S.$lowLast != Exchange.$Minute - 1 or not $S.$comparable">
             <set_value name="$S.$lowSince" exact="Exchange.$Minute"/>
           </do_if>
           <set_value name="$S.$lowLast" exact="Exchange.$Minute"/>
@@ -881,7 +881,7 @@
         <set_value name="$StoryID" exact="$R.$indexid"/>
         <set_value name="$SeenAt" exact="Exchange.$Minute"/>
         <set_value name="$Category" exact="1"/>
-        <do_if value="$R.$queued ge 15 and (@$R.$lastQ == null or $R.$lastQ lt 15 or ($R.$lastQ lt 25 and $R.$queued ge 25))">
+        <do_if value="$R.$queued ge 15 and (not $R.$lastQ? or $R.$lastQ lt 15 or ($R.$lastQ lt 25 and $R.$queued ge 25))">
           <set_value name="$SourceText" exact="'船厂采购'"/>
           <set_value name="$Topic" exact="'orders'"/>
           <set_value name="$Rank" exact="if $R.$queued ge 25 then 2 else 1"/>
@@ -908,7 +908,7 @@
           <set_value name="$SourceText" exact="'收市经营报'"/>
           <set_value name="$KeyText" exact="'ops-' + $R.$info.$code"/>
           <set_value name="$Operating" exact="($R.$working)f / $R.$capacity"/>
-          <set_value name="$Diff" exact="if @$R.$lastReport != null then '，较上期变化 %s 基点'.[(10000.0 * ($Operating - $R.$lastReport))i] else ''"/>
+          <set_value name="$Diff" exact="if $R.$lastReport? then '，较上期变化 %s 基点'.[(10000.0 * ($Operating - $R.$lastReport))i] else ''"/>
           <set_value name="$Story" exact="'%s 在岗 %s 人，模块开工 %s/%s%s。交付同类船 %s 艘。'.[$R.$info.$code,$R.$staff,$R.$working,$R.$capacity,$Diff,$R.$deliveries]"/>
           <include_actions ref="Dispatch"/>
           <set_value name="$R.$lastReport" exact="$Operating"/>
@@ -1089,7 +1089,7 @@
           <set_value name="$Client.$drivers.$input" exact="(0 - $Client.$costPressure)i"/>
           <set_value name="$Client.$drivers.$clients" exact="($Pull)i"/>
           <set_value name="$Pulse" exact="$Client.$raw + $Pull - $Client.$costPressure"/>
-          <set_value name="$Mood" exact="if $Client.$comparable and @$MarketRef.$breadth != null then $MarketRef.$breadth * [14.0,abs($Pulse) * 0.1].min else 0.0"/>
+          <set_value name="$Mood" exact="if $Client.$comparable and $MarketRef.$breadth? then $MarketRef.$breadth * [14.0,abs($Pulse) * 0.1].min else 0.0"/>
           <set_value name="$Client.$drivers.$mood" exact="($Mood)i"/>
           <set_value name="$Client.$raw" exact="[[($Pulse + $Mood),600.0].min,-600.0].max"/>
           <do_if value="$Client.$stress ge 2 or $Client.$stalled"><set_value name="$Client.$raw" exact="[$Client.$raw,0.0].min"/></do_if>
@@ -1105,7 +1105,7 @@
         <set_value name="$PriorHeat" exact="@$Nation.$heat"/>
         <set_value name="$Nation.$exposed" exact="$Nation.$frontModules / [$Nation.$capacity,1].max"/>
         <set_value name="$Nation.$heat" exact="[1.0,0.48 * $Nation.$exposed + 0.23 * $Nation.$lastRisk + 0.10 * $Nation.$lastPortRisk + 0.35 * (1.0 - $Nation.$health) + 0.65 * $Nation.$burn].min"/>
-        <set_value name="$HeatMove" exact="if $PriorHeat == null then 0.0 else $Nation.$heat - $PriorHeat"/>
+        <set_value name="$HeatMove" exact="if not (typeof $PriorHeat).isnumeric then 0.0 else $Nation.$heat - $PriorHeat"/>
         <set_value name="$Nation.$alert" exact="0.0"/>
         <set_value name="$Nation.$intensity" exact="$Nation.$heat"/>
         <set_value name="$Nation.$surprise" exact="0.0"/>
@@ -1158,8 +1158,8 @@
         <!-- Foreign carrier turnover is explicitly an estimate, not true national
         trade flows. Exclude unknown prices. Normalise by an activity floor. -->
         <set_value name="$Balance" exact="$Nation.$flow / [$Nation.$turnover,100000000.0].max"/>
-        <set_value name="$Nation.$commerce" exact="0.86 * (if @$Nation.$commerce == null then 0.0 else $Nation.$commerce) + 0.14 * $Balance"/>
-        <set_value name="$Nation.$funding" exact="if @$Nation.$supplyLast == null then 0.0 else 60.0 * ($Nation.$supplyLast - $Nation.$shortage)"/>
+        <set_value name="$Nation.$commerce" exact="0.86 * (if not $Nation.$commerce? then 0.0 else $Nation.$commerce) + 0.14 * $Balance"/>
+        <set_value name="$Nation.$funding" exact="if not $Nation.$supplyLast? then 0.0 else 60.0 * ($Nation.$supplyLast - $Nation.$shortage)"/>
         <set_value name="$Nation.$supplyLast" exact="$Nation.$shortage"/>
       </actions>
     </library>
@@ -1232,8 +1232,10 @@
     <library name="Targets" purpose="include_actions">
       <actions>
         <include_actions ref="BuildGlossary"/>
-        <do_if value="@Exchange.$NewsLag == null"><set_value name="Exchange.$NewsLag" exact="3"/></do_if>
-        <do_if value="@Exchange.$PricedThrough == null"><set_value name="Exchange.$PricedThrough" exact="Exchange.$Book.count"/></do_if>
+        <do_if value="not Exchange.$NewsLag?"><set_value name="Exchange.$NewsLag" exact="3"/></do_if>
+        <!-- A new book explicitly starts at 0. Only a pre-pricing save
+             with no cursor should skip the original 20 instruments. -->
+        <do_if value="not Exchange.$PricedThrough?"><set_value name="Exchange.$PricedThrough" exact="Exchange.$Book.count"/></do_if>
         <do_if value="@Exchange.$Journal == null">
           <set_value name="Exchange.$WindowStart" exact="Exchange.$Minute"/>
           <set_value name="Exchange.$Journal" exact="table[]"/>
@@ -1250,7 +1252,7 @@
           </do_if>
         </do_for_each>
         <do_for_each in="Exchange.$Regions" name="$Region" counter="$RI">
-          <do_if value="@$Region.$foreignNet == null">
+          <do_if value="not $Region.$foreignNet?">
             <set_value name="$Region.$foreignNet" exact="0.0"/>
             <set_value name="$Region.$foreignVolume" exact="0.0"/>
           </do_if>
@@ -1569,8 +1571,8 @@
           <set_value name="$R.$risk" exact="if $R.$ready then $Risk - $R.$lastRisk else 0.0"/>
           <set_value name="$R.$portChange" exact="if $R.$ready and $PortCount gt 0 and $PortCount == $R.$lastPorts then $PortRisk - $R.$lastPortRisk else 0.0"/>
           <set_value name="$R.$expansion" exact="if $R.$ready then [[($R.$projects - $R.$lastProjects) / 3.0,1.0].min,-1.0].max else 0.0"/>
-          <set_value name="$R.$outbreak" exact="if @$R.$enemies == null then 0 else [[$Enemies - $R.$enemies,2].min,-2].max"/>
-          <set_value name="$R.$rel" exact="if $R.$ready and @$R.$enemies != null then [[($Relations - $R.$lastRel),1.0].min,-1.0].max else 0.0"/>
+          <set_value name="$R.$outbreak" exact="if not $R.$enemies? then 0 else [[$Enemies - $R.$enemies,2].min,-2].max"/>
+          <set_value name="$R.$rel" exact="if $R.$ready and $R.$enemies? then [[($Relations - $R.$lastRel),1.0].min,-1.0].max else 0.0"/>
           <set_value name="$Phase" exact="(Exchange.$Minute + 60 - Exchange.$Offsets.{$RI}) % 60"/>
           <set_value name="$R.$scheduled" exact="$Phase lt 45"/>
           <do_if value="not $R.$session? or not $R.$halt? or ($R.$scheduled and $R.$session != Exchange.$Minute - $Phase)">
@@ -1726,8 +1728,8 @@
             <set_value name="$Security" exact="(0.45 * $R.$risk + 0.55 * ($Front - $S.$front)) * $Profile.$front"/>
             <set_value name="$Politics" exact="$Profile.$trade * ((if $R.$outbreak != 0 then 0.0 else 0.24 * $R.$rel) - $R.$portChange)"/>
             <set_value name="$Competition" exact="200.0 * ($Share - $S.$share)"/>
-            <set_value name="$Operations" exact="if @$S.$efficiency == null then 0.0 else [[$Efficiency - $S.$efficiency,150.0].min,-150.0].max"/>
-            <set_value name="$Disruption" exact="if @$S.$riskScore == null then 0.0 else $RiskScore - $S.$riskScore"/>
+            <set_value name="$Operations" exact="if not $S.$efficiency? then 0.0 else [[$Efficiency - $S.$efficiency,150.0].min,-150.0].max"/>
+            <set_value name="$Disruption" exact="if not $S.$riskScore? then 0.0 else $RiskScore - $S.$riskScore"/>
             <set_value name="$S.$offerMove" exact="$AskMove"/>
             <set_value name="$S.$utilMove" exact="$U - $S.$use"/>
             <set_value name="$S.$delivery" exact="$Deliver"/>
@@ -3277,7 +3279,7 @@
       <actions>
         <set_value name="$Packet.$seconds" exact="[0,((Exchange.$NextAt - player.age) / 1s)f].max"/>
         <do_for_each name="$R" in="Exchange.$Regions">
-          <append_to_list name="$Packet.$regions" exact="table[$open=$R.$open,$halt=@$R.$halt,$report=$R.$report,$venue=$R.$info.$venue,$code=$R.$info.$code,$title=$R.$info.$title,$currency=$R.$info.$cashname,$offset=$R.$info.$shift,$count=(if @$R.$listingCount != null then $R.$listingCount else $R.$issuers),$up=@$R.$up,$down=@$R.$down,$total=@$R.$total,$enemies=@$R.$enemies,$land=@$R.$land,$military=@$R.$shipCount,$yards=@$R.$shipyards,$plants=@$R.$plants,$running=@$R.$working,$capacity=@$R.$capacity,$buffer=@$R.$buffer,$links=@$R.$links,$fxnote=@$R.$fxnote,$shortage=@$R.$shortage,$parts=@$R.$parts,$queued=@$R.$queued,$building=@$R.$building,$flow=@$R.$flow,$turnover=@$R.$turnover,$warLost=@$R.$warLost,$tradeLost=@$R.$tradeLost,$killedValue=@$R.$killedValue,$builtValue=@$R.$builtValue,$deliveries=@$R.$deliveries,$replacement=@$R.$replacement,$tradeCount=@$R.$tradeCount,$warCount=@$R.$warCount,$health=@$R.$health,$alert=@$R.$alert,$surprise=@$R.$surprise,$priorAlert=@$R.$priorAlert,$intensity=@$R.$intensity,$panic=@$R.$panic,$commerce=@$R.$commerce,$staff=@$R.$staff,$ideal=@$R.$ideal,$exposed=@$R.$exposed,$burn=@$R.$burn]"/>
+          <append_to_list name="$Packet.$regions" exact="table[$open=$R.$open,$halt=@$R.$halt,$report=$R.$report,$venue=$R.$info.$venue,$code=$R.$info.$code,$title=$R.$info.$title,$currency=$R.$info.$cashname,$offset=$R.$info.$shift,$count=(if $R.$listingCount? then $R.$listingCount else $R.$issuers),$up=@$R.$up,$down=@$R.$down,$total=@$R.$total,$enemies=@$R.$enemies,$land=@$R.$land,$military=@$R.$shipCount,$yards=@$R.$shipyards,$plants=@$R.$plants,$running=@$R.$working,$capacity=@$R.$capacity,$buffer=@$R.$buffer,$links=@$R.$links,$fxnote=@$R.$fxnote,$shortage=@$R.$shortage,$parts=@$R.$parts,$queued=@$R.$queued,$building=@$R.$building,$flow=@$R.$flow,$turnover=@$R.$turnover,$warLost=@$R.$warLost,$tradeLost=@$R.$tradeLost,$killedValue=@$R.$killedValue,$builtValue=@$R.$builtValue,$deliveries=@$R.$deliveries,$replacement=@$R.$replacement,$tradeCount=@$R.$tradeCount,$warCount=@$R.$warCount,$health=@$R.$health,$alert=@$R.$alert,$surprise=@$R.$surprise,$priorAlert=@$R.$priorAlert,$intensity=@$R.$intensity,$panic=@$R.$panic,$commerce=@$R.$commerce,$staff=@$R.$staff,$ideal=@$R.$ideal,$exposed=@$R.$exposed,$burn=@$R.$burn]"/>
         </do_for_each>
         <do_for_each in="Exchange.$Book" name="$Leg">
           <set_value name="$Mark" exact="table[$id=$Leg.$id,$name=$Leg.$name,$code=$Leg.$code,$kind=$Leg.$kind,$region=$Leg.$country,$price=$Leg.$price,$delta=$Leg.$delta,$open=$Leg.$active,$valid=$Leg.$valid,$qty=$Leg.$qty,$lots=$Leg.$lots,$fav=$Leg.$fav,$order=$Leg.$order,$limit=$Leg.$limit,$size=$Leg.$size,$orderlev=$Leg.$orderlev,$trigger=@$Leg.$trigger,$autocap=@$Leg.$ordercap,$locked=$Leg.$locked,$expiry=$Leg.$expiry,$retired=$Leg.$retired,$pnl=$Leg.$pnl]"/>
@@ -3434,7 +3436,7 @@
         </do_if>
         <include_actions ref="BuildGlossary"/>
         <include_actions ref="SetupBank"/>
-        <do_if value="@Exchange.$Monitor == null or @Exchange.$NewsLag == null"><include_actions ref="Targets"/></do_if>
+        <do_if value="@Exchange.$Monitor == null or not Exchange.$NewsLag?"><include_actions ref="Targets"/></do_if>
         <do_if value="not @Exchange.$Quotes113"><include_actions ref="RestoreQuotes"/></do_if>
       </actions>
     </library>
@@ -3644,20 +3646,20 @@
                 <do_elseif value="$Command == 'colors'"><set_value name="Exchange.$RedUp" exact="not Exchange.$RedUp"/></do_elseif>
                 <do_elseif value="$Command == 'dismiss'"><set_value name="Exchange.$Message" exact="'已取消待确认操作'"/></do_elseif>
                 <do_elseif value="['buy','sell','long','short','close','add','fund','increase','reduce','bid','ask','limitlong','limitshort','cancel','guard','autofund','stopfund','atexit','noexit','loan','loan20','loan50','repay','deposit','withdraw','subscribe','unsubscribe','issue'].indexof.{$Command}">
-                  <set_value name="$ValidTicket" exact="@$Request.$symbol == null or $Request.$symbol == Exchange.$Pick"/>
-                  <do_if value="@$Request.$qty != null and not ((typeof @$Request.$qty).isnumeric and $Request.$qty ge 1 and $Request.$qty le 1000000 and $Request.$qty == ($Request.$qty)i)"><set_value name="$ValidTicket" exact="false"/></do_if>
-                  <do_if value="@$Request.$lev != null and not ((typeof @$Request.$lev).isnumeric and $Request.$lev ge 2 and $Request.$lev le 100 and $Request.$lev == ($Request.$lev)i)"><set_value name="$ValidTicket" exact="false"/></do_if>
-                  <do_if value="@$Request.$amount != null and not ((typeof @$Request.$amount).isnumeric and $Request.$amount ge 1 and $Request.$amount le (if $Command == 'loan' then 214748364700L else 1000000000L) and $Request.$amount == ($Request.$amount)L)"><set_value name="$ValidTicket" exact="false"/></do_if>
-                  <do_if value="@$Request.$ticket != null and not ((typeof @$Request.$ticket).isnumeric and $Request.$ticket ge 0 and $Request.$ticket le 2000000000 and $Request.$ticket == ($Request.$ticket)i)"><set_value name="$ValidTicket" exact="false"/></do_if>
-                  <do_if value="@$Request.$limit != null and not ((typeof @$Request.$limit).isnumeric and $Request.$limit ge 0 and $Request.$limit le 10000000 and $Request.$limit == ($Request.$limit)i)"><set_value name="$ValidTicket" exact="false"/></do_if>
-                  <do_if value="['increase','reduce','fund','autofund','stopfund','atexit','noexit'].indexof.{$Command} and (@$Request.$ticket == null or @$Request.$ticket == 0)"><set_value name="$ValidTicket" exact="false"/></do_if>
-                  <do_if value="['loan','withdraw','deposit'].indexof.{$Command} and @$Request.$amount == null"><set_value name="$ValidTicket" exact="false"/></do_if>
+                  <set_value name="$ValidTicket" exact="not $Request.$symbol? or $Request.$symbol == Exchange.$Pick"/>
+                  <do_if value="$Request.$qty? and not ((typeof @$Request.$qty).isnumeric and $Request.$qty ge 1 and $Request.$qty le 1000000 and $Request.$qty == ($Request.$qty)i)"><set_value name="$ValidTicket" exact="false"/></do_if>
+                  <do_if value="$Request.$lev? and not ((typeof @$Request.$lev).isnumeric and $Request.$lev ge 2 and $Request.$lev le 100 and $Request.$lev == ($Request.$lev)i)"><set_value name="$ValidTicket" exact="false"/></do_if>
+                  <do_if value="$Request.$amount? and not ((typeof @$Request.$amount).isnumeric and $Request.$amount ge 1 and $Request.$amount le (if $Command == 'loan' then 214748364700L else 1000000000L) and $Request.$amount == ($Request.$amount)L)"><set_value name="$ValidTicket" exact="false"/></do_if>
+                  <do_if value="$Request.$ticket? and not ((typeof @$Request.$ticket).isnumeric and $Request.$ticket ge 0 and $Request.$ticket le 2000000000 and $Request.$ticket == ($Request.$ticket)i)"><set_value name="$ValidTicket" exact="false"/></do_if>
+                  <do_if value="$Request.$limit? and not ((typeof @$Request.$limit).isnumeric and $Request.$limit ge 0 and $Request.$limit le 10000000 and $Request.$limit == ($Request.$limit)i)"><set_value name="$ValidTicket" exact="false"/></do_if>
+                  <do_if value="['increase','reduce','fund','autofund','stopfund','atexit','noexit'].indexof.{$Command} and (not $Request.$ticket? or @$Request.$ticket == 0)"><set_value name="$ValidTicket" exact="false"/></do_if>
+                  <do_if value="['loan','withdraw','deposit'].indexof.{$Command} and not $Request.$amount?"><set_value name="$ValidTicket" exact="false"/></do_if>
                   <do_if value="$Command == 'loan' and $ValidTicket and (not (typeof @$Request.$term).isnumeric or not Exchange.$Bank.$terms.indexof.{$Request.$term} or ($Request.$amount % 100) != 0)">
                     <set_value name="$ValidTicket" exact="false"/>
                   </do_if>
-                  <set_value name="$RequestedTrigger" exact="if @$Request.$trigger == null then 0 else $Request.$trigger"/>
-                  <set_value name="$Budget" exact="if @$Request.$autocap == null then 0L else $Request.$autocap"/>
-                  <do_if value="not (typeof $RequestedTrigger).isnumeric or not [-1,0,1].indexof.{$RequestedTrigger} or ($RequestedTrigger != 0 and (not ['bid','ask','limitlong','limitshort','atexit'].indexof.{$Command} or @$Request.$limit == null or not $ValidTicket or $Request.$limit lt 1)) or ($Command == 'atexit' and $RequestedTrigger == 0)">
+                  <set_value name="$RequestedTrigger" exact="if not $Request.$trigger? then 0 else $Request.$trigger"/>
+                  <set_value name="$Budget" exact="if not $Request.$autocap? then 0L else $Request.$autocap"/>
+                  <do_if value="not (typeof $RequestedTrigger).isnumeric or not [-1,0,1].indexof.{$RequestedTrigger} or ($RequestedTrigger != 0 and (not ['bid','ask','limitlong','limitshort','atexit'].indexof.{$Command} or not $Request.$limit? or not $ValidTicket or $Request.$limit lt 1)) or ($Command == 'atexit' and $RequestedTrigger == 0)">
                     <set_value name="$ValidTicket" exact="false"/>
                   </do_if>
                   <do_if value="not (typeof $Budget).isnumeric or $Budget lt 0 or $Budget gt 1000000000L or $Budget != ($Budget)L or ($Budget gt 0 and not ['long','short','limitlong','limitshort','autofund'].indexof.{$Command}) or ($Command == 'autofund' and $Budget == 0)">
@@ -3666,13 +3668,13 @@
                   <do_if value="$ValidTicket">
                     <set_value name="Exchange.$Trigger" exact="($RequestedTrigger)i"/>
                     <set_value name="Exchange.$AutoBudget" exact="($Budget)L"/>
-                    <set_value name="Exchange.$Qty" exact="if @$Request.$qty == null then Exchange.$Qty else ($Request.$qty)i"/>
-                    <set_value name="Exchange.$Lev" exact="if @$Request.$lev == null then Exchange.$Lev else ($Request.$lev)i"/>
-                    <set_value name="Exchange.$Amount" exact="if @$Request.$amount == null then 50000L else ($Request.$amount)L"/>
+                    <set_value name="Exchange.$Qty" exact="if not $Request.$qty? then Exchange.$Qty else ($Request.$qty)i"/>
+                    <set_value name="Exchange.$Lev" exact="if not $Request.$lev? then Exchange.$Lev else ($Request.$lev)i"/>
+                    <set_value name="Exchange.$Amount" exact="if not $Request.$amount? then 50000L else ($Request.$amount)L"/>
                     <set_value name="Exchange.$Term" exact="if $Command == 'loan' then ($Request.$term)i else 2"/>
                     <do_if value="$Command == 'loan20' or $Command == 'loan50'"><set_value name="Exchange.$Amount" exact="if $Command == 'loan20' then 2000000 else 5000000"/></do_if>
-                    <set_value name="Exchange.$Ticket" exact="if @$Request.$ticket == null then 0 else ($Request.$ticket)i"/>
-                    <set_value name="Exchange.$Limit" exact="if @$Request.$limit == null then 0 else ($Request.$limit)i"/>
+                    <set_value name="Exchange.$Ticket" exact="if not $Request.$ticket? then 0 else ($Request.$ticket)i"/>
+                    <set_value name="Exchange.$Limit" exact="if not $Request.$limit? then 0 else ($Request.$limit)i"/>
                     <set_value name="Exchange.$Pending" exact="$Command"/>
                   </do_if>
                   <do_else><set_value name="Exchange.$Message" exact="'参数无效，请检查金额、期限、价格、数量和持仓编号'"/></do_else>
