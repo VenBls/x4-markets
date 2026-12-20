@@ -56,7 +56,7 @@ export function runPlayer(native,prefix){
     assert.equal(s.$holding,s.$positions.length);
     assert.equal(s.$orders,s.$items.filter(p=>p.$order).length);
     assert.ok(s.$access.$xp>=(records.at(-1)?.xp??0));
-    assert.equal(s.$maxlev,Math.min(s.$access.$owned,s.$access.$cap));
+    assert.equal(s.$maxlev,s.$access.$owned);
     assert.ok(s.$wallet.$available>=0&&s.$wallet.$available<=cash);
     assert.equal(wallet,start+w.world.transfers.reduce((a,v)=>a+v,0));
     records.push({minute:s.$minute,cmd,op:key,code:s.$items[s.$selected-1].$code,rev:s.$rev,

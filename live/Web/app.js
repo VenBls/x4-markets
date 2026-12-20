@@ -25,6 +25,12 @@ let newsScope='related';
 const relevance=(n,id=symbol)=>n.links?.['s'+id]??(n.links==null&&!n.personal&&n.category!==4&&n.id===id?'直接':'');
 const relatedNews=()=>book.news.filter(n=>relevance(n)).reverse();
 const sources=['全部','已核实','传闻','风险','账户','复核'];
+function matchesChannel(n,k){
+  if(!k)return true;
+  if(k===2)return n.category===2&&!n.rumour;
+  if(k===9)return n.rumour;
+  return k===n.category||k===n.beat||(k===4&&n.personal);
+}
 const names={offline:'游戏未启动',waiting:'等待游戏授权',connecting:'同步行情中',stale:'连接中断',paused:'游戏暂停',seta:'SETA 加速',running:'游戏运行中',lost:'助手离线'};
 const tip={offline:'助手已就绪，等待本机 X4 启动。',waiting:'已检测到 X4，尚未收到本局行情。',connecting:'游戏正在发送首笔行情。',stale:'游戏心跳中断，交易已锁定。恢复连接后将读取最新账本。',lost:'无法连接本机助手。请启动「启动网页交易.cmd」并从游戏重新打开。'};
 const row=(k,v,cls='')=>`<div class="row"><span>${esc(k)}</span><strong class="${cls}">${esc(v)}</strong></div>`;
@@ -44,7 +50,7 @@ const favorites=new Set(getPref('fav','').split(',').filter(Boolean));
 const steps=[1,10,100,1000],storedStep=+getPref('qtyStep','1');
 let quantityStep=steps.includes(storedStep)?storedStep:1;
 const maxLev=()=>book?.account?.maxlev??5;
-const paused=s=>Math.abs(s.order)===2&&s.orderlev>maxLev();
+const paused=s=>Math.abs(s.order)===2&&(s.legacyhold||s.orderlev>maxLev());
 function sizeTools(s,id){
   return steps.slice(1).map(n=>`<button data-input="${id}" data-size="${n}">${whole(n)}${unit(s)}</button>`).join('')+
     `<select id="${id}Step" data-qty-step aria-label="${id==='quantity'?'数量':'调仓数量'}步长">${steps.map(n=>`<option value="${n}"${n===quantityStep?' selected':''}>步长 ${whole(n)}</option>`).join('')}</select>`;
@@ -314,7 +320,7 @@ function renderLedger(){
     }).join(''));
   }else if(tab===1&&orders.length){
     html=table(['标的','方向','触发 / 限价','数量','冻结 Cr','操作'],orders.map(s=>`<tr><td>${stockLink(s)}</td>
-      <td>${orderName[s.order]}${Math.abs(s.order)===2?' '+s.orderlev+'×':''}${paused(s)?' · 超上限暂停':''}</td>
+      <td>${orderName[s.order]}${Math.abs(s.order)===2?' '+s.orderlev+'×':''}${s.legacyhold?' · 旧单暂停，请撤单后重挂':paused(s)?' · 超上限暂停':''}</td>
       <td>${s.trigger===1?'≥ ':s.trigger===-1?'≤ ':''}${price(s,s.limit)}</td><td>${whole(s.size)}</td><td>${cash(s.locked)}</td>
       <td><button class="danger" data-cancel="${s.id}" ${state.canTrade?'':'disabled'}>撤单</button></td></tr>`).join(''));
   }else if(tab===2){
@@ -322,10 +328,12 @@ function renderLedger(){
     html=fills.map(f=>`<div class="story"><time>${stamp(f.minute)}</time><p>${esc(f.text)}</p>${items.has(f.id)?`<button class="newsLink" data-symbol="${f.id}">${esc(items.get(f.id).code)}</button>`:''}</div>`).join('');
   }else if(tab===3){
     const scoped=newsScope!=='all',pool=scoped?relatedNews():[...book.news].reverse();
-    const data=pool.filter(n=>(!channel||channel===n.category)&&(newsScope!=='direct'||n.id===symbol));
+    const channels=book.channels?.length?book.channels:sources.map(name=>({name}));
+    const data=pool.filter(n=>matchesChannel(n,channel)&&(newsScope!=='direct'||n.id===symbol));
     html='<div class="filtersLine">'+[['related',current().code+' 相关'],['direct','直接报道'],['all','全市场']].map(([key,label])=>
       `<button class="${newsScope===key?'scope':''}" data-scope="${key}">${esc(label)}</button>`).join('')+
-      sources.map((name,i)=>scoped&&i===4?'':`<button class="${i===channel?'on':''}" data-channel="${i}">${name}</button>`).join('')+'</div>';
+      channels.map(({name,hint},i)=>scoped&&i===4?'':`<button class="${i===channel?'on':''}" data-channel="${i}" title="${esc(hint||'')}">${esc(name)}</button>`).join('')+'</div>';
+    if(channels[channel]?.hint)html+='<p class="newsHint muted">'+esc(channels[channel].hint)+'</p>';
     html+=data.map(n=>`<div class="story"><time>${stamp(n.minute)}</time><span class="source ${['','accent','gold','danger','muted','accent'][n.category]||'muted'}">${esc(n.source||sources[n.category]||'交易所')}</span>
       <p>${scoped?'<span class="relation">'+esc(relevance(n))+'</span>':''}${esc(n.text)}${n.asof<n.minute?'<small>发生于 '+stamp(n.asof)+' · 延迟 '+(n.minute-n.asof)+' 游戏分钟</small>':''}</p>${items.has(n.id)?`<button class="newsLink" data-symbol="${n.id}">${esc(items.get(n.id).code)} ›</button>`:''}</div>`).join('')||empty(scoped?'该标的暂无符合条件的消息。可切换到全市场查看。':no[tab]);
   }else if(tab===4){
@@ -333,7 +341,7 @@ function renderLedger(){
     const driverNames={hq:'总部',war:'战局',input:'原料成本',clients:'下游',peers:'同业',freight:'航运',news:'消息',trend:'趋势',maker:'流动性',value:'估值回归',
       flag:'属地变化',mood:'情绪',yard:'造船缺料',fair:'经营',bid:'出厂报价',inventory:'库存',run:'开工缺料',fleet:'造舰军需',construction:'建站',
       front:'战线',diplomacy:'外交商路',competition:'玩家竞争',energy:'电价',attack:'舰队与受袭',operations:'劳力与仓储',
-      network:'运营规模',territory:'XEN 扩张',supply:'矿硅补给',opening:'开盘校正'};
+      network:'运营规模',territory:'XEN 扩张',supply:'矿硅补给',opening:'开盘校正',launch:'船坞交付',funds:'席位净买卖',lanes:'航路遇险'};
     const effects=Object.entries(s.drivers||{}).filter(([,v])=>typeof v==='number'&&v!==0).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
     const line=(k,v)=>v==null||v===''?'':`<p><span class="muted">${esc(k)}　</span>${esc(v)}</p>`;
     html=`<div class="report"><p><b>${esc([s.code,s.name,s.industry||kinds[s.kind]].filter(Boolean).join(' · '))}</b></p>`;
@@ -412,8 +420,7 @@ function estimate(){
   if(+$('leverage').value>top)$('leverage').value=String(top);
   const rank=account.rank;
   $('leverageNote').textContent=(rank?'Lv.'+rank.tier+' '+rank.name+' · ':'')+'当前上限 '+top+'×'+
-    (rank?.target?' · '+whole(rank.xp)+' / '+whole(rank.target)+' XP 升至 '+rank.next+'×':'')+
-    (rank?.owned>top?' · 个人上限可在游戏银行调整':'');
+    (rank?.target?' · '+whole(rank.xp)+' / '+whole(rank.target)+' XP 升至 '+rank.next+'×':'');
   for(const button of $('leverageSteps').children)button.hidden=+button.dataset.lev>top;
   $('multiplier').textContent=$('leverage').value+'×';
   chosen('leverageSteps','lev',$('leverage').value);

@@ -1,0 +1,131 @@
+local mapRef,discovered,operational,unlocked,mapped=804,true,true,true,nil
+local api={
+ GetCurrentLanguage=function() return language end, GetCurrentGameTime=GetCurTime,
+ IsSetaActive=function() return seta end, GetTextWidth=function(s,_,n) return #s*n*0.6 end,
+ GetTextHeight=function(_,_,n) return n*1.5 end,
+ IsKnownToPlayer=function(n) assert(n==mapRef);return discovered end,
+ IsComponentOperational=function(n) return n==mapRef and operational end,
+ IsStoryFeatureUnlocked=function(key) assert(key=="x4ep1_map");return unlocked end
+}
+package.loaded.ffi={C=api,cdef=function() end}
+function ConvertStringTo64Bit(s) return tonumber(s) end
+function ConvertStringToLuaID(s) return tonumber(s) end
+function GetComponentData(id,key)
+  assert(key=="idcode")
+  return id==804 and packet["$mapcode"] or "NOT-THIS-HQ"
+end
+function Helper.closeMenuAndOpenNewMenu(m,nextMenu,args)
+  assert(m==ui and nextMenu=="MapMenu" and args[1]==0 and args[2]==0 and args[3]==true)
+  mapped=args[4]
+end
+function GetNPCBlackboard(id,key)
+  assert(id==404)
+  if key=="$X4M_HQ" then return mapRef end
+  assert(key=="$X4M_Exchange_Snapshot");return packet
+end
+dofile("extension/x4m_exchange/ui/locale.lua")
+local locale=assert(Helper.x4mLocale)
+assert(locale.english==(language==44))
+local L=locale.label
+local function check(s,want)
+  local actual=locale.display(s)
+  assert(actual==want,s.." -> "..actual.." != "..want)
+end
+-- Apply format cases
+if language==44 then
+  check("ARG 在岗 20 人，模块开工 4/8。交付同类船 3 艘。","ARG has 20 workers, 4/8 modules running. Same-class deliveries 3.")
+end
+dofile("extension/x4m_exchange/ui/market.lua")
+assert(Helper.topLevelMenus[3].name==L("星海交易所"))
+OpenMenu(ui.name);ui.onUpdate()
+click(L("使用说明"));assert(has(L("第一笔现货交易")))
+click(L("交易时段"));assert(#labels>5)
+click(L("交易台"));show()
+assert(not ui.live and not buttons[L("网页交易")])
+assert(ui.data.regions[1].lens.note and ui.data.mapstate=="known")
+assert(ui.data.items[ui.data.selected].code==packet["$items"][packet["$selected"]]["$code"])
+local function englishOnly(s)
+  if language==44 then assert(not s:find("[\228-\233]"),"untranslated: "..s) end
+end
+local function scan()
+  for _,s in ipairs(labels)do englishOnly(s) end
+  for s,_ in pairs(buttons)do englishOnly(s) end
+end
+scan()
+for _,name in ipairs({"full","position","added","xenon","historic","max-rank","first-quote"})do
+  loadPacket(name)
+  for _,s in ipairs(ui.data.items)do
+    for _,k in ipairs({"name","industry","good","analogy","hint","why","detail","hq"})do
+      if s[k] then englishOnly(s[k]) end
+    end
+  end
+  for _,v in ipairs(ui.data.news)do englishOnly(v.text);englishOnly(v.source or "") end
+  scan()
+end
+for _,size in ipairs({{1920,1080,1},{1280,720,1.1}})do
+  resize(size[1],size[2],size[3])
+  click(L(ui.narrow and "说明" or "使用说明"))
+  for _,tab in ipairs({"新手入门","看盘与消息","买卖与持仓","合约与风控","银行与上市","交易时段"})do
+    click(L(tab));assert(#labels>8);scan()
+  end
+  click(L("银行上市"));click(L("交易员等级"))
+  assert(next(drop)==nil and has("1,000") or (next(drop)==nil and has("1000")));scan()
+  click(L("交易台"))
+  click(L("资金排行"));assert(has(L("资金排行   ")));scan()
+  click(L("我的排名"));assert(has(L("最大持仓  ")) and ui.rankFocus==0)
+  for _,section in ipairs({"主权与平准","央行","专业","职业散户","全部席位"})do
+    click(L(section));assert(has(L("最大持仓  ")));scan()
+    for _,pane in ipairs(current.panels) do
+      assert(pane:getFullHeight()<=pane.opts.maxVisibleHeight+1,"rank display clipped")
+    end
+  end
+  click(L("净值 Cr"));assert(ui.metric=="nav");click(L("降序 ↓"));assert(ui.lowFirst==true)
+  click(L("星海新闻"))
+  for _,section in ipairs({"星闻总汇","实锤财经","各执一舰","舱位告急","钱包有话说","谣言粉碎舰","星门联播","造舰有财","舰闻前线","道听途赚","股海名舰"}) do
+    click(L(section));assert(#labels>4);scan()
+  end
+  local oldnews=packet["$news"]
+  local function report(key,source,category,text)
+    return {["$source"]=source,["$key"]=key,["$category"]=category,["$text"]=text,["$id"]=1,["$minute"]=10}
+  end
+  packet["$news"]={report("ARG-claim-10","ARG 单方战报",2,"#claim"),report("ARG-damage-10","战损核验",5,"#audit"),
+    report("ARG-LANE-10","航路通报",3,"#lane"),report("INT-EASE-ARG-10","道听途说",2,"#hearsay"),
+    report("INT-EASE-ARG-10","政策核验",5,"#policy"),report("TEL-BUILD-10","船坞交付",1,"#yards"),
+    report("7-10","商会传闻",2,"#rumour"),report("7-09","账户",4,"#ledger")}
+  show()
+  local stories={"claim","audit","lane","hearsay","policy","yards","rumour","ledger"}
+  for _,route in ipairs({{"实锤财经","yards"},{"各执一舰","claim"},{"舱位告急","lane"},{"钱包有话说","ledger"},
+    {"谣言粉碎舰","audit policy"},{"星门联播","hearsay policy"},{"造舰有财","yards"},{"舰闻前线","claim audit lane"},
+    {"道听途赚","hearsay rumour"},{"股海名舰",""}}) do
+    click(L(route[1]));scan()
+    for _,tag in ipairs(stories) do
+      assert((not not has("#"..tag))==(route[2]:find(tag,1,true)~=nil),route[1].." "..tag)
+    end
+  end
+  packet["$news"]={{["$source"]="人物动态",["$category"]=1,["$id"]=1,["$key"]="TAPE-1-10",
+     ["$seat"]=14,["$minute"]=10,["$text"]="ARG「仓位不菲特」对 ARG-07 增持 23 份，现持 100 份。"}}
+  show();scan();assert(buttons[L("看席位")] and has(L("仓位不菲特")))
+  click(L("看席位"));assert(ui.page==11 and ui.rankFocus==14 and has(L("专业交易员")));scan()
+  packet["$news"]=oldnews;show()
+  click(L("交易台"))
+end
+local native="CN 混合 Name ABC"
+packet["$regions"][1]["$official"]=native
+packet["$regions"][1]["$lore"]=string.rep(native.."  ",20)
+show();click(L("势力档案"))
+assert(has(L("市场偏好 · 交易所模型")) and has(native))
+click(L("下一势力"));assert(ui.country==2)
+selectOption(L("选择势力"),1);assert(ui.country==1)
+click(L("返回交易台"));assert(buttons[L("定位总部")].active)
+for _,state in ipairs({"unknown","pending","network"})do
+  packet["$mapstate"]=state;show()
+  assert(not buttons[L("定位总部")])
+end
+packet["$mapstate"]="known";show()
+unlocked=false;click(L("定位总部"));assert(ui.active and not mapped);unlocked=true
+operational=false;click(L("定位总部"));assert(ui.active and not mapped);operational=true
+discovered=false;click(L("定位总部"));assert(ui.active and not mapped);discovered=true
+mapRef=806;click(L("定位总部"));assert(ui.active and not mapped);mapRef=804
+click(L("定位总部"),"leave")
+assert(not ui.active and mapped==804)
+print("Locale OK",language,frames,"frames, guide, rank, native names and HQ callbacks")

@@ -42,7 +42,7 @@ foreach ($name in @('app.js','chart.js')) {
     & node --check (Join-Path $root "live/Web/$name")
     if ($LASTEXITCODE -ne 0) { throw "网页交易脚本语法错误 $name" }
 }
-foreach ($entry in @('build-lite.mjs','build-universe.mjs','build-desk.mjs','build-lab.mjs','test-desk.mjs','test-lite.mjs','test-md.mjs','test-live-md.mjs','test-lab.mjs')) {
+foreach ($entry in @('build-lite.mjs','build-universe.mjs','build-desk.mjs','build-lab.mjs','test-desk.mjs','test-lite.mjs','test-md.mjs','test-factions.mjs','test-economy.mjs','test-upgrade.mjs','test-live-md.mjs','test-lab.mjs')) {
     & node (Join-Path $PSScriptRoot $entry) --check
     if ($LASTEXITCODE -ne 0) { throw "模拟交易所检查失败 $entry" }
 }
@@ -61,10 +61,12 @@ if ($LuaPrefix) {
     $runner = Join-Path $prefix 'node_modules/.bin/fengari.cmd'
     Push-Location -LiteralPath $root
     try {
-        & node -e "for(const file of ['market','live'])require(process.argv[1]+'/node_modules/luaparse').parse(require('node:fs').readFileSync('extension/x4m_exchange/ui/'+file+'.lua','utf8'),{luaVersion:'5.1'})" $prefix
+        & node -e "for(const file of ['locale','market','live'])require(process.argv[1]+'/node_modules/luaparse').parse(require('node:fs').readFileSync('extension/x4m_exchange/ui/'+file+'.lua','utf8'),{luaVersion:'5.1'})" $prefix
         if($LASTEXITCODE -ne 0){ throw '游戏菜单 Lua 5.1 语法检查失败' }
         & node tools/test-md.mjs --fixture --flow $prefix | Select-Object -Last 2
         if($LASTEXITCODE -ne 0){ throw '模拟 MD 账户生成失败' }
+        & node tools/test-locales.mjs $prefix
+        if($LASTEXITCODE -ne 0){ throw '中英文界面或翻译检查失败' }
         $result = & $runner tools/test-menu.lua
         if ($LASTEXITCODE -ne 0 -or !($result -match 'Mock UI passed:')) { throw 'Lua 控件模拟未通过' }
         Write-Output $result

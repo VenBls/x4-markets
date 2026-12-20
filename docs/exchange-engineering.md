@@ -2,6 +2,26 @@
 
 [玩法设计](player-exchange.md) · [扩展说明](../extension/README.md) · [打包脚本](../tools/package-exchange.ps1) · [本机基础证据](evidence.md) · [v1.11 数据、定价与信用口径](market-111.md)
 
+## v1.18 · 说明页、双语市场与模拟交易员
+
+[派系、新闻和资金模型](market-118.md) · [工坊准备与回退](release-workshop.md) · [扩展语言表](../extension/x4m_exchange/ui/locale.lua)
+
+一次 1.17 会话的原生控件日志报告表格最小高度 1,033 像素，剩余空间 873 像素。该行未标注菜单名称，与玩家点击使用说明后只剩顶栏的现象相符。新版把说明并入顶栏所在的可见表格，用六个主题和交易时段分页控制高度。等待行情时也可读。1080p、100% 和 125% 缩放的原版 Helper 离线回放中，六页最大高度为 522 像素，测试会检查公开版和可选版在同一限制下都能排下。
+
+公开版的清单只加载 `locale.lua` 和 `market.lua`。前者通过 X4 的 `GetCurrentLanguage` 选择界面语言。MD 身份、交易指令、原生站点、角色名与玩家文本不按显示语言改变。按事件号和源类型给消息分类，在游戏界面与可选网页中使用相同的频道名及解释。网页只通过 `-WithWeb` 构建启用，不发送总部对象或模拟交易员的原生引用。
+
+1.18 将 `event_build_finished` 的按船厂交付计数与主力舰战损账分开。受监控的货船和矿船使用 `event_object_attacked`、`event_object_launched_distressdrone`、`event_object_abandoned` 和 `event_object_changed_true_owner` 归并证据。只读派系的 `hasownaccount` 为真时才将账户数值纳入预算权重。模拟持仓和模拟流动性不会调用 `transfer_money`。
+
+| 离线检查 | 覆盖 |
+|---|---|
+| [升级回放](../tools/test-upgrade.mjs) | 取 Git 版本 `f75de15` 的原始 MD 建立有贷款、两笔仓位和暂停委托的账本。重绑到当前脚本，以两种空值规则分别先开菜单和先走时钟。无历史时可将旧版 XML 路径作为参数 |
+| [派系测试](../tools/test-factions.mjs) | 剧情加入、旧编号、24 个派系、对外关系、三类冲击，同一总部从已知到不可用 |
+| [市场参与者](../tools/test-economy.mjs) | 真实对象映射的替身、财政约束、收入与成本、政策复核、造舰与遇险去重、12 游戏小时的资金和单轮影响上限 |
+| [双语界面](../tools/test-locales.mjs) | 字典、参数类型、新闻分类、席位跳转、等级只读、无行情说明页、未知站点和角色原名 |
+| [原版界面](../tools/test-native-ui.mjs) | 读取本机 X4 9.00 的 Helper，构建两种包的控件描述，核对可见高度和滑块同排限制 |
+
+这些检查没有启动游戏。MD 事件的实际分发、与其他 UI Mod 同开的表现、已订阅工坊条目的实际更新和游戏存盘反序列化仍需实机确认。
+
 ## v1.17 合约和期货界面重载
 
 1.16 的新局记录先出现 `X4M|READY`，列出 244 个标的。约 90 秒后，`CWidgetController::UpdateFrame()` 报第 5 行第 4 列的 `Slidercell` 与同行控件冲突，随后出现 `X4M|DRAW` 和 `Reloading UI`。切换合约会绘制杠杆滑块，期货默认使用合约。关窗时 MD 保留选中的标的，所以重开交易台也可能再次触发错误。1.17 把上限按钮移到下单标题右侧，滑块同排只保留文字。行情、资金与存档字段不变。
@@ -22,7 +42,7 @@
 - 请求经 `AddUITriggeredEvent` 发送命令名、标的、数量、杠杆、价格条件、仓位编号和行情版本。`event_ui_triggered` 检查版本和选项白名单，确认后从脚本账本取数量、价格及杠杆。不能由 UI 指定成交价、现金或盈亏。换标的、改数量、新报价都会使原确认失效。脚本把精简快照写入 `player.entity.$X4M_Exchange_Snapshot`，以 `raise_lua_event` 唤醒窗口。菜单读取后重新排版。只有选中标的附带 72 个有效分时价和各周期最近 32 根 K 线。3、6、15、30 分钟分别聚合。先计算均线和 MACD，再截取最近 24 根 K 线用于绘制。通信方式可参照[官方说明](https://wiki.egosoft.com/X4%20Foundations%20Wiki/Modding%20Support/UI%20Modding%20support/Talking%20with%20MD%20and%20AI%20scripts/)。
 - [桌面离线试盘](../lite/index.html)是独立交互实验。[企业研究室](../universe/index.html)是根据两个独立快照做的敏感度比较。两个文件内嵌各自数据，打开后不会加载用户电脑上的其他文件。
 - [三栏交易终端](../desk/README.md)提供全市场存档回放和补仓练习。v1.10 已将主要交互迁入原生控件。网页有回放时钟和历史样本，游戏内按本局时间推进。
-- [战局推演室](../lab/README.md)用 Worker 解释 v1.16 的市场动作树，在同一背景中比较受冲击与无干预的两条路径。可按游戏分钟重放战争、缺料、交易和强平。推演室独立运行，不与网页助手通信。
+- [战局推演室](../lab/README.md)用 Worker 解释构建时的市场动作树，在同一背景中比较受冲击与无干预的两条路径。可按游戏分钟重放战争、缺料、交易和强平。推演室独立运行，不与网页助手通信。
 
 ## 本机 9.00 的脚本依据
 

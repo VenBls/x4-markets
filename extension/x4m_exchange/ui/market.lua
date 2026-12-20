@@ -1,6 +1,8 @@
 -- X4 Markets. All monetary decisions, scheduled actions and saved state live in MD.
 -- The menu owns only navigation, presentation and ephemeral UI handles.
 local menu = {name="X4M_Desk", updateInterval=0.06}
+local locale=Helper and Helper.x4mLocale
+local L=locale and locale.label or function(s) return s end
 -- Widget colors use RGB bytes and alpha percentages (0..100).
 local shade = {
   normal = {r=229,g=240,b=252,a=100}, soft = {r=159,g=189,b=211,a=100},
@@ -16,26 +18,32 @@ shade.focus = {r=22,g=76,b=109,a=100}
 shade.action = {r=12,g=99,b=145,a=100}
 shade.sell = {r=19,g=94,b=84,a=100}
 shade.buy = {r=151,g=53,b=73,a=100}
-local tabs = {"交易台","持仓委托","星海新闻","银行上市","使用说明"}
-local streams = {"已核实","传闻","风险","账户","复核"}
+local tabs = {L("交易台"),L("持仓委托"),L("星海新闻"),L("银行上市"),L("使用说明")}
+local streams = {L("已核实"),L("传闻"),L("风险"),L("账户"),L("复核")}
 local colors = {shade.aqua, shade.gold, shade.alert, shade.confirm, shade.mute}
-local kinds = {"企业股票","派系股指","模拟外汇","商品期货"}
-local shortKinds = {"股票","指数","外汇","期货"}
+local kinds = {L("企业股票"),L("派系股指"),L("模拟外汇"),L("商品期货")}
+local shortKinds = {L("股票"),L("指数"),L("外汇"),L("期货")}
 local aim = {
-  buy="买入现货", sell="卖出现货", long="做多", short="做空", close="平仓", reduce="减仓",
-  increase="补仓", fund="追加保证金", policy="自动管理", autofund="自动追保",stopfund="关闭追保",atexit="到价平仓",noexit="撤销到价平仓", guard="切换止盈止损", cancel="撤单",
-  bid="限价买入",ask="限价卖出",limitlong="限价做多",limitshort="限价做空",
-  loan="借款",deposit="钱包转入",withdraw="转回钱包",repay="偿还贷款",
-  subscribe="申购新股",unsubscribe="撤回申购",issue="申请增发 20%"
+  buy=L("买入现货"), sell=L("卖出现货"), long=L("做多"), short=L("做空"), close=L("平仓"), reduce=L("减仓"),
+  increase=L("补仓"), fund=L("追加保证金"), policy=L("自动管理"), autofund=L("自动追保"),stopfund=L("关闭追保"),atexit=L("到价平仓"),noexit=L("撤销到价平仓"), guard=L("切换止盈止损"), cancel=L("撤单"),
+  bid=L("限价买入"),ask=L("限价卖出"),limitlong=L("限价做多"),limitshort=L("限价做空"),
+  loan=L("借款"),deposit=L("钱包转入"),withdraw=L("转回钱包"),repay=L("偿还贷款"),
+  subscribe=L("申购新股"),unsubscribe=L("撤回申购"),issue=L("申请增发 20%")
 }
-local orderName = {[1]="买入",[-1]="卖出",[2]="做多",[-2]="做空"}
-local function conditionText(dir) return dir==1 and "涨至 ≥ " or dir==-1 and "跌至 ≤ " or "限价 " end
+local orderName = {[1]=L("买入"),[-1]=L("卖出"),[2]=L("做多"),[-2]=L("做空")}
+local function conditionText(dir) return dir==1 and L("涨至 ≥ ") or dir==-1 and L("跌至 ≤ ") or L("限价 ") end
 local leverSteps = {2,5,10,20,50,100}
 local function maxLev(d) return d.maxlev or 5 end
-local function pausedOrder(s,d) return math.abs(s.order)==2 and s.orderlev>maxLev(d) end
+local function pausedOrder(s,d) return math.abs(s.order)==2 and (s.legacyhold==true or s.legacyhold==1 or s.orderlev>maxLev(d)) end
 local pctSteps = {10,25,50,75,100}
 local min,max,ceil,floor,abs,fmt = math.min, math.max, math.ceil, math.floor, math.abs, string.format
 local okFFI,ffi = pcall(require,"ffi")
+if okFFI then
+  -- These may already be declared by a native X4 menu.
+  pcall(ffi.cdef,"bool IsComponentOperational(UniverseID componentid);")
+  pcall(ffi.cdef,"bool IsKnownToPlayer(UniverseID componentid);")
+  pcall(ffi.cdef,"bool IsStoryFeatureUnlocked(const char* featureid);")
+end
 -- The core Helper registers this clock. It advances with game time, including SETA.
 local function gameTime()
   if okFFI then return ffi.C.GetCurrentGameTime() end
@@ -55,26 +63,26 @@ local function cash(n,sign)
 end
 local function ratio(s) return s.kind == 3 and 10000 or 100 end
 local function price(s,n) return fmt(s.kind == 3 and "%.4f" or "%.2f",(n or 0)/ratio(s)) end
-local function unit(s) return s.kind==1 and "股" or s.kind==3 and "手" or "份" end
-local function sideName(p) return p.side==0 and "现货" or (p.side==1 and "多 " or "空 ")..p.lev.."×" end
+local function unit(s) return s.kind==1 and L("股") or s.kind==3 and L("手") or L("份") end
+local function sideName(p) return p.side==0 and L("现货") or (p.side==1 and L("多 ") or L("空 "))..p.lev.."×" end
 local function paint(n,d)
   if n == 0 then return shade.soft end
   if (n>0)==yes(d.red) then return shade.up else return shade.down end
 end
 local function state(s,d)
-  if yes(s.retired) then return "已退市" end
-  if s.id==10 and d.minute<60 then return d.minute<45 and "申购中" or "待上市" end
-  if s.unpriced then return "待报价" end
-  if s.kind==1 and not yes(s.ready) then return "暂停报价" end
+  if yes(s.retired) then return L("已退市") end
+  if s.id==10 and d.minute<60 then return d.minute<45 and L("申购中") or L("待上市") end
+  if s.unpriced then return L("待报价") end
+  if s.kind==1 and not yes(s.ready) then return L("暂停报价") end
   local region = d.regions[s.region]
-  if s.kind<=2 and region and (region.halt or -1)>d.minute then return "熔断 "..(region.halt-d.minute).."分" end
-  if (s.kind==1 or s.kind==2) and region and not yes(region.open) then return "休市" end
-  if not yes(s.valid) then return "暂停报价" end
-  if s.band==1 then return "涨停" end
-  if s.band==-1 then return "跌停" end
-  if s.kind==4 then return "到期余 "..max(0,s.expiry-d.minute).." 分" end
-  if s.kind==3 or s.region==0 then return "连续交易" end
-  return yes(s.open) and "开市" or "休市"
+  if s.kind<=2 and region and (region.halt or -1)>d.minute then return L("熔断 ")..(region.halt-d.minute)..L("分") end
+  if (s.kind==1 or s.kind==2) and region and not yes(region.open) then return L("休市") end
+  if not yes(s.valid) then return L("暂停报价") end
+  if s.band==1 then return L("涨停") end
+  if s.band==-1 then return L("跌停") end
+  if s.kind==4 then return L("到期余 ")..max(0,s.expiry-d.minute)..L(" 分") end
+  if s.kind==3 or s.region==0 then return L("连续交易") end
+  return yes(s.open) and L("开市") or L("休市")
 end
 local function rate(s)
   if not yes(s.valid) or not s.price or not s.delta or s.price<=s.delta then return nil end
@@ -87,19 +95,21 @@ end
 local function roi(p) return fmt("%+.2f%%",100*p.pnl/max(p.margin,1)) end
 local function stamp(m) return fmt("%02d:%02d",floor(m/60),m%60) end
 local function venueTime(region,d)
-  if (region.halt or -1)>d.minute then return stamp(region.halt).." 复核" end
-  local phase=(d.minute+60-region.offset)%60
-  return yes(region.open) and ((45-phase).." 分后休市") or ((60-phase).." 分后开市")
+  local now,offset,halt=tonumber(d.minute),tonumber(region.offset),tonumber(region.halt)
+  if not now or not offset then return L("时段待更新") end
+  if halt and halt>now then return stamp(halt)..L(" 复核") end
+  local phase=(now+60-offset)%60
+  return yes(region.open) and ((45-phase)..L(" 分后休市")) or ((60-phase)..L(" 分后开市"))
 end
 local function setaActive()
   if okFFI then return ffi.C.IsSetaActive() end
   return type(GetPlayerActivity)=="function" and GetPlayerActivity()=="seta"
 end
 local function countdown()
-  if not menu.data then return "等待行情" end
+  if not menu.data then return L("等待行情") end
   local left=ceil(max(0,menu.data.seconds-max(0,gameTime()-menu.syncTime)))
-  if setaActive() then return left>0 and ("SETA · 更新 "..left.." 秒") or "SETA · 更新中" end
-  return left>0 and ("下次更新  "..left.." 秒") or "正在更新行情"
+  if setaActive() then return left>0 and (L("SETA · 更新 ")..left..L(" 秒")) or L("SETA · 更新中") end
+  return left>0 and (L("下次更新  ")..left..L(" 秒")) or L("正在更新行情")
 end
 local function held(d,id,ticket)
   local picks,chosen,index={},nil,1
@@ -132,6 +142,8 @@ local function send(cmd,n,extra)
   AddUITriggeredEvent(menu.name,"action",payload)
 end
 local function go(page)
+  menu.editing=nil
+  if page==5 then menu.guide=1;menu.guidePage=1 end
     if menu.page==6 and page~=6 then send("scope",0) end
   if page==3 then menu.plainNews=false end
   menu.page=page;menu.subpage=1;menu.feedback=nil;menu.drawFailure=nil
@@ -229,9 +241,9 @@ local function pager(t,key,count,size,always,detail)
   menu[key]=page
   if always or pages>1 then
     local r=row(t,true)
-    button(r,1,3,detail and "资料上页" or "上一页",function() menu[key]=page-1;rerender() end,page>1)
-    text(r,4,6,page.." / "..pages.." · "..count..(detail and " 行" or " 项"),shade.aqua,"center")
-    button(r,10,3,detail and "资料下页" or "下一页",function() menu[key]=page+1;rerender() end,page<pages)
+    button(r,1,3,detail and L("资料上页") or L("上一页"),function() menu[key]=page-1;rerender() end,page>1)
+    text(r,4,6,page.." / "..pages.." · "..count..(detail and L(" 行") or L(" 项")),shade.aqua,"center")
+    button(r,10,3,detail and L("资料下页") or L("下一页"),function() menu[key]=page+1;rerender() end,page<pages)
   end
   return (page-1)*size+1,min(count,page*size)
 end
@@ -240,7 +252,7 @@ local function shortName(s)
 end
 local function tipName(s,d)
   local r=d.regions[s.region]
-  return s.code.."  "..s.name.."  "..(s.industry or kinds[s.kind]).."  "..(r and r.venue or "全市场").."  "..state(s,d)
+  return s.code.."  "..s.name.."  "..(s.industry or kinds[s.kind]).."  "..(r and r.venue or L("全市场")).."  "..state(s,d)
 end
 local function clearScreen()
   menu.group=1;menu.venue=0;menu.sector="";menu.query="";menu.only="all";menu.sort=0;menu.listpage=1
@@ -260,39 +272,39 @@ local function reviewText(d)
   local s,cmd=d.items[d.selected],d.pending
   local p=held(d,s.id,d.ticket)
   local caption=aim[cmd] or cmd
-  if cmd=="subscribe" then return caption.." · 共 "..d.units.." 股，每股 100 Cr" end
-  if cmd=="issue" then return caption.." · 创始人保留 80%，开市审核" end
+  if cmd=="subscribe" then return caption..L(" · 共 ")..d.units..L(" 股，每股 100 Cr") end
+  if cmd=="issue" then return caption..L(" · 创始人保留 80%，开市审核") end
   if cmd=="unsubscribe" then return caption end
-  if cmd=="repay" then return "用股票账户偿还 "..cash(min(d.cash,d.debt)).." Cr，剩余 "..cash(max(0,d.debt-d.cash)).." Cr" end
+  if cmd=="repay" then return L("用股票账户偿还 ")..cash(min(d.cash,d.debt))..L(" Cr，剩余 ")..cash(max(0,d.debt-d.cash)).." Cr" end
   if cmd=="deposit" or cmd=="withdraw" then
-    local path=cmd=="deposit" and "游戏钱包 → 股票账户" or "股票账户 → 游戏钱包"
-    return path.."   "..cash(d.amount).." Cr    游戏钱包将"..(cmd=="deposit" and "扣除" or "收到").."这笔资金"
+    local path=cmd=="deposit" and L("游戏钱包 → 股票账户") or L("股票账户 → 游戏钱包")
+    return path.."   "..cash(d.amount)..L(" Cr    游戏钱包将")..(cmd=="deposit" and L("扣除") or L("收到"))..L("这笔资金")
   end
   if cmd=="loan" then
     local bp,interest=quoteLoan(d.bank,d.amount,d.term)
-    return "借 "..cash(d.amount).." Cr · "..d.term.." 小时 · "..percent(bp).." · 利息 "..cash(interest).." · "..stamp(d.minute+d.term*60).." 还 "..cash(d.amount+interest)
+    return L("借 ")..cash(d.amount).." Cr · "..d.term..L(" 小时 · ")..percent(bp)..L(" · 利息 ")..cash(interest).." · "..stamp(d.minute+d.term*60)..L(" 还 ")..cash(d.amount+interest)
   end
-  if (d.trigger or 0)~=0 then caption=caption:gsub("限价","条件") end
+  if (d.trigger or 0)~=0 then caption=caption:gsub(L("限价"),L("条件")) end
 local label=caption.."  "..s.name
   if cmd=="cancel" then return label.."  "..s.size..unit(s).."  @ "..price(s,s.limit) end
   if p and d.ticket==p.ticket then
     label=label.."  #"..p.ticket.."  "..sideName(p)
-    if cmd=="guard" then return label..(yes(p.guard) and "  关闭" or "  止损 3% / 止盈 5%") end
+    if cmd=="guard" then return label..(yes(p.guard) and L("  关闭") or L("  止损 3% / 止盈 5%")) end
     if cmd=="fund" then return label.."  +"..cash(d.amount).." Cr" end
-if cmd=="autofund" then return label.."    累计上限 "..cash(d.autocap).." Cr    可自动追加 "..cash(d.autocap-(p.autoUsed or 0)).." Cr" end
+if cmd=="autofund" then return label..L("    累计上限 ")..cash(d.autocap)..L(" Cr    可自动追加 ")..cash(d.autocap-(p.autoUsed or 0)).." Cr" end
 if cmd=="stopfund" or cmd=="noexit" then return label end
-if cmd=="atexit" then return label.."    "..conditionText(d.trigger)..price(s,d.limit).." 时平掉整笔合约" end
+if cmd=="atexit" then return label.."    "..conditionText(d.trigger)..price(s,d.limit)..L(" 时平掉整笔合约") end
   elseif cmd=="long" or cmd=="short" or cmd=="limitlong" or cmd=="limitshort" then
     label=label.."  "..d.lev.."×"
   end
   local qualifier=(d.trigger or 0)~=0 and ("  "..conditionText(d.trigger)) or "  @ "
-return label.."  "..group(cmd=="close" and p and p.qty or d.units)..unit(s)..qualifier..price(s,d.limit>0 and d.limit or s.price)..((d.autocap or 0)>0 and ("    自动追保上限 "..cash(d.autocap).." Cr") or "")
+return label.."  "..group(cmd=="close" and p and p.qty or d.units)..unit(s)..qualifier..price(s,d.limit>0 and d.limit or s.price)..((d.autocap or 0)>0 and (L("    自动追保上限 ")..cash(d.autocap).." Cr") or "")
 end
 -- The web assistant is opt-in. Rendering either page may query the X4 safety
 -- flag, but only a player's explicit click may initiate a connection.
 local function webProblem()
   local live=menu.live
-  if not live then return "网页组件未加载。请检查安装包内的 ui/live.lua，然后完整重启 X4。" end
+  if not live then return L("网页组件未加载。请检查安装包内的 ui/live.lua，然后完整重启 X4。") end
   return live.restriction() or live.problem
 end
 local function openWeb()
@@ -310,63 +322,79 @@ local function openWeb()
 end
 local function webPage(t)
   local r=row(t,true,shade.low)
-  text(r,1,6,"网页交易  /  本机连接",shade.aqua,"left",nil,true)
-  button(r,7,3,"重试连接",openWeb,not menu.reviewSent,shade.action)
-  button(r,10,3,"返回上一页",function() go(menu.webReturn or 1) end)
-  line(t,webProblem() or "请保持游戏运行并启动本机助手，然后点击「重试连接」。",shade.gold)
-  line(t,"游戏内交易可以独立使用。开启网页交易前，请依次核对以下条件。",shade.soft)
-  line(t,"01    X4 主菜单 → 设置 → 扩展",shade.aqua,shade.low)
-  line(t,"确认当前账号已启用 SirNukes Mod Support APIs。扩展列表上方的「受保护的用户界面模式」开启时会禁用网页连接。")
-  line(t,"关闭保护会影响所有 UI Mod。仅在信任全部已启用的 UI Mod 时自行决定是否关闭，修改后完整重启 X4。",shade.alert)
-  line(t,"02    在 Windows 上启动星海交易助手",shade.aqua,shade.low)
-  line(t,"双击项目目录的「启动网页交易.cmd」或独立包中的 X4Markets.Live.exe，保留助手窗口。两种方式任选一种。")
-  line(t,"可在本机浏览器打开 http://127.0.0.1:47641 查看连接状态。直接输入地址不会授予交易权限。",shade.soft)
-  line(t,"03    在本局授权",shade.aqua,shade.low)
-  line(t,"恢复游戏时间，完成待确认操作，再点「网页交易」。助手收到行情后会自动打开已授权的浏览器标签页。")
-  line(t,"网页和游戏共用持仓。点「断开网页」可停止共享。钱包划转、借贷和上市只能在游戏内办理。",shade.confirm)
+  text(r,1,6,L("网页交易  /  本机连接"),shade.aqua,"left",nil,true)
+  button(r,7,3,L("重试连接"),openWeb,not menu.reviewSent,shade.action)
+  button(r,10,3,L("返回上一页"),function() go(menu.webReturn or 1) end)
+  line(t,webProblem() or L("请保持游戏运行并启动本机助手，然后点击「重试连接」。"),shade.gold)
+  line(t,L("游戏内交易可以独立使用。开启网页交易前，请依次核对以下条件。"),shade.soft)
+  line(t,L("01    X4 主菜单 → 设置 → 扩展"),shade.aqua,shade.low)
+  line(t,L("确认当前账号已启用 SirNukes Mod Support APIs。扩展列表上方的「受保护的用户界面模式」开启时会禁用网页连接。"))
+  line(t,L("关闭保护会影响所有 UI Mod。仅在信任全部已启用的 UI Mod 时自行决定是否关闭，修改后完整重启 X4。"),shade.alert)
+  line(t,L("02    在 Windows 上启动星海交易助手"),shade.aqua,shade.low)
+  line(t,L("双击项目目录的「启动网页交易.cmd」或独立包中的 X4Markets.Live.exe，保留助手窗口。两种方式任选一种。"))
+  line(t,L("可在本机浏览器打开 http://127.0.0.1:47641 查看连接状态。直接输入地址不会授予交易权限。"),shade.soft)
+  line(t,L("03    在本局授权"),shade.aqua,shade.low)
+  line(t,L("恢复游戏时间，完成待确认操作，再点「网页交易」。助手收到行情后会自动打开已授权的浏览器标签页。"))
+  line(t,L("网页和游戏共用持仓。点「断开网页」可停止共享。钱包划转、借贷和上市只能在游戏内办理。"),shade.confirm)
+end
+local function board(d,region,seat)
+  local s=d.items[d.selected]
+  menu.rankRegion=region or (s and s.region or 1)
+  menu.rankGroup=region and 5 or 0
+  menu.metric="pct";menu.lowFirst=false;menu.rankPage=1;menu.rankFocus=seat;menu.rankLocate=seat~=nil
+  go(11)
 end
 local function header(t,d)
   local r=row(t,true,shade.low)
-  text(r,1,2,"星海交易所  1.17",shade.aqua,"center",nil,true)
+  text(r,1,2,L("星海交易所  1.18"),shade.aqua,"center",nil,true)
   for i,label in ipairs(tabs) do
     local index=i
     local x=3+(i-1)*2
     local span=i==5 and 1 or 2
-    button(r,x,span,menu.narrow and i==5 and "说明" or label,function() go(index) end,not pending(d),i==menu.page)
+    button(r,x,span,menu.narrow and i==5 and L("说明") or label,function() go(index) end,not pending(d),i==menu.page)
   end
-  button(r,12,1,"关闭",function() menu.onCloseElement("close") end)
+  button(r,12,1,L("关闭"),function() menu.onCloseElement("close") end)
   if not d then return end
   r=row(t,false,shade.panel)
-  text(r,1,3,"账户净值  "..cash(d.nav),shade.normal,"center","个人权益 "..cash(d.personal).." Cr · 待还含滞纳金 "..cash(d.debt).." Cr",true)
-  text(r,4,3,"可用  "..cash(d.cash).." Cr",shade.aqua,"center","委托与申购冻结 "..cash(d.locked+d.frozen).." Cr")
-  text(r,7,3,"持仓浮盈  "..cash(d.float,true),paint(d.float,d),"center","按最新价计算，手续费单列",true)
-  text(r,10,1,stamp(d.minute),shade.soft,"center","交易所开办后的游戏时长")
-  text(r,11,2,countdown,shade.gold,"center","每 60 游戏秒采样。SETA 加快倒计时，暂停游戏时停表。",true)
+  text(r,1,3,L("账户净值  ")..cash(d.nav),shade.normal,"center",L("个人权益 ")..cash(d.personal)..L(" Cr · 待还含滞纳金 ")..cash(d.debt).." Cr",true)
+  text(r,4,3,L("可用  ")..cash(d.cash).." Cr",shade.aqua,"center",L("委托与申购冻结 ")..cash(d.locked+d.frozen).." Cr")
+  text(r,7,3,L("持仓浮盈  ")..cash(d.float,true),paint(d.float,d),"center",L("按最新价计算，手续费单列"),true)
+  text(r,10,1,stamp(d.minute),shade.soft,"center",L("交易所开办后的游戏时长"))
+  text(r,11,2,countdown,shade.gold,"center",L("每 60 游戏秒采样。SETA 加快倒计时，暂停游戏时停表。"),true)
   if pending(d) then
     r=row(t,true,shade.low)
-    text(r,1,8,"请核对  "..reviewText(d),shade.gold)
+    text(r,1,8,L("请核对  ")..reviewText(d),shade.gold)
     local transfer=d.pending=="deposit" or d.pending=="withdraw"
-    button(r,9,2,"确认执行",function()
+    button(r,9,2,L("确认执行"),function()
       send("confirm",0,transfer and {confirmop=d.pending,confirmamount=d.amount,rev=d.rev} or {rev=d.rev})
-    end,true,transfer and shade.buy or shade.action,transfer and "确认后立即改变游戏钱包余额" or "按本次行情执行，下一轮报价会作废待确认操作")
-    button(r,11,2,"取消",function() send("dismiss") end)
+    end,true,transfer and shade.buy or shade.action,transfer and L("确认后立即改变游戏钱包余额") or L("按本次行情执行，下一轮报价会作废待确认操作"))
+    button(r,11,2,L("取消"),function() send("dismiss") end)
   else
     r=row(t,true)
     local live=menu.live
     local linked=live and live.active
-    text(r,1,linked and 4 or 6,menu.feedback or d.message,menu.feedback and shade.gold or shade.normal)
-    if linked then button(r,5,2,"断开网页",live.stop,true,false,"立即撤销本局网页与分析接口的访问权。已提交的委托仍由游戏处理。") end
-    local blocked=live and not linked and live.restriction()
-    local caption=linked and (live.ready and "重开网页" or "连接中") or blocked and "网页交易 · 受限" or "网页交易"
-    button(r,7,2,caption,openWeb,not menu.reviewSent and (not linked or live.ready),linked and shade.action or shade.focus,
-      blocked and (blocked.." 点击查看连接说明。") or "打开本机网页交易台并允许本机只读分析。请先启动星海交易助手。出入金与银行操作仅限游戏内。",blocked and shade.gold or shade.normal)
+    text(r,1,live and not linked and 6 or 4,menu.feedback or d.message,menu.feedback and shade.gold or shade.normal)
+    if live then
+      if linked then button(r,5,2,L("断开网页"),live.stop,true,false,L("立即撤销本局网页与分析接口的访问权。已提交的委托仍由游戏处理。")) end
+      local blocked=not linked and live.restriction()
+      local caption=linked and (live.ready and L("重开网页") or L("连接中")) or blocked and L("网页交易 · 受限") or L("网页交易")
+      button(r,7,2,caption,openWeb,not menu.reviewSent and (not linked or live.ready),linked and shade.action or shade.focus,
+        blocked and (blocked..L(" 点击查看连接说明。")) or L("打开本机网页交易台并允许本机只读分析。请先启动星海交易助手。出入金与银行操作仅限游戏内。"),blocked and shade.gold or shade.normal)
+    else
+      button(r,5,2,L("资金排行"),function() board(d) end,true,menu.page==11 and shade.action or shade.focus)
+      button(r,7,2,L("势力档案"),function()
+        local pick=d.items[d.selected]
+        menu.country=pick and d.regions[pick.region] and pick.region or 1
+        menu.lorePage=1;go(10)
+      end,true,menu.page==10 and shade.action or shade.focus,L("原版介绍、市场偏好、经济数据和挂牌品种"),shade.aqua)
+    end
     if d.debt>0 then
       local wait=d.due-d.minute
-      text(r,9,3,(wait>0 and ("还款余 "..wait.." 分") or "逾期").." · "..cash(d.debt),wait<=15 and shade.alert or shade.gold,"right","银行上市 → 星海信贷。仅从股票账户扣款。")
+      text(r,9,3,(wait>0 and (L("还款余 ")..wait..L(" 分")) or L("逾期")).." · "..cash(d.debt),wait<=15 and shade.alert or shade.gold,"right",L("银行上市 → 星海信贷。仅从股票账户扣款。"))
     else
-      text(r,9,3,"持仓 "..d.holding.." 笔  ·  挂单 "..d.orders.." 笔",shade.soft,"right")
+      text(r,9,3,L("持仓 ")..d.holding..L(" 笔  ·  挂单 ")..d.orders..L(" 笔"),shade.soft,"right")
     end
-    button(r,12,1,yes(d.red) and "红涨" or "绿涨",function() send("colors") end,true,false,"切换红涨绿跌 / 绿涨红跌")
+    button(r,12,1,yes(d.red) and L("红涨") or L("绿涨"),function() send("colors") end,true,false,L("切换红涨绿跌 / 绿涨红跌"))
   end
 end
 matches=function(s,d)
@@ -378,18 +406,18 @@ matches=function(s,d)
   if #menu.query>0 then
     local area=d.regions[s.region]
     local venue=menu.query:upper():match("^%s*(%a%a%a)%-?%s*$")
-    if menu.query:upper()=="X族" or menu.query:upper()=="X组" then venue="XEN" end
+    if menu.query:upper()=="X族" or menu.query:upper()=="X组" or menu.query:upper()=="XENON" then venue="XEN" end
     if venue then
       for i,v in ipairs(d.regions) do if v.code==venue then return s.region==i end end
     end
-    local hay=table.concat({s.code,s.origCode or "",s.name,s.industry or "",s.good or "",s.hq or "",s.analogy or "",area and area.title or "",area and area.venue or "",area and area.currency or ""}," ")
+    local hay=table.concat({s.code,s.origCode or "",s.name,s.industry or "",s.good or "",s.hq or "",s.analogy or "",area and area.title or "",area and area.official or "",area and area.venue or "",area and area.currency or ""}," ")
     if not hay:lower():find(menu.query:lower(),1,true) then return false end
   end
   return true
 end
 local function leftPanel(t,d,height)
   local rows,fields,seen={}, {}, {}
-  local options={option(0,"全部交易所")}
+  local options={option(0,L("全部交易所"))}
   for j,region in ipairs(d.regions) do
     if region.count>0 or region.code=="XEN" then options[#options+1]=option(j,region.code.." · "..region.venue) end
   end
@@ -400,7 +428,7 @@ local function leftPanel(t,d,height)
     if matches(s,d) then rows[#rows+1]=s end
   end
   table.sort(fields)
-  local sectors={option(0,"全部行业")}
+  local sectors={option(0,L("全部行业"))}
   if menu.group==1 then
     for i,f in ipairs(fields) do sectors[#sectors+1]=option(i,f) end
   end
@@ -419,8 +447,8 @@ local function leftPanel(t,d,height)
     menu.listpage=1;touch()
   end
   local r=row(t,true)
-  edit(r,1,10,"检索",menu.query,"代码 / 公司 / 产品 / 总部",function(v) menu.query=v;filter() end)
-  button(r,11,2,"清空",function() clearScreen();touch() end,true,false,"恢复股票列表并清除全部筛选")
+  edit(r,1,10,L("检索"),menu.query,L("代码 / 公司 / 产品 / 总部"),function(v) menu.query=v;filter() end)
+  button(r,11,2,L("清空"),function() clearScreen();touch() end,true,false,L("恢复股票列表并清除全部筛选"))
   r=row(t,true)
   for j,label in ipairs(shortKinds) do
     local k=j
@@ -431,20 +459,20 @@ local function leftPanel(t,d,height)
     end,true,menu.group==k)
   end
   r=row(t,true)
-  dropdown(r,1,7,"交易所",options,menu.venue,function(id)
+  dropdown(r,1,7,L("交易所"),options,menu.venue,function(id)
     menu.venue=tonumber(id) or 0;menu.sector=""
     if menu.group==4 and menu.venue>0 then menu.group=1 end
     filter()
   end)
   if menu.group==1 then
-    dropdown(r,8,5,"行业",sectors,current,function(id) menu.sector=fields[tonumber(id)] or "";filter() end)
+    dropdown(r,8,5,L("行业"),sectors,current,function(id) menu.sector=fields[tonumber(id)] or "";filter() end)
   else
-    button(r,8,5,"全部品种",function() menu.group=0;menu.sector="";filter() end,true,menu.group==0)
+    button(r,8,5,L("全部品种"),function() menu.group=0;menu.sector="";filter() end,true,menu.group==0)
   end
   r=row(t,true)
   for j,mode in ipairs({"all","fav","held"}) do
     local m=mode
-    button(r,j*4-3,4,({"全品种","自选","持仓"})[j],function()
+    button(r,j*4-3,4,({L("全品种"),L("自选"),L("持仓")})[j],function()
       menu.only=m;menu.group=0;menu.sector=""
       filter()
     end,true,menu.only==m and menu.group==0)
@@ -452,9 +480,9 @@ local function leftPanel(t,d,height)
   r=row(t,true)
   local function sort(key) menu.sort=menu.sort==key and -key or key;filter() end
   local function marker(key) return menu.sort==key and "↓" or menu.sort==-key and "↑" or "" end
-  button(r,1,6,"名称 · "..#rows,function() menu.sort=0;filter() end,true,false,"恢复挂牌顺序。点星号加入自选",shade.soft,"left")
-  button(r,7,3,"现价"..marker(2),function() sort(2) end,true,abs(menu.sort)==2,"按现价排序")
-  button(r,10,3,"涨跌"..marker(1),function() sort(1) end,true,abs(menu.sort)==1,"股票与派系指数相对前收，其他品种相对上一笔报价")
+  button(r,1,6,L("名称 · ")..#rows,function() menu.sort=0;filter() end,true,false,L("恢复挂牌顺序。点星号加入自选"),shade.soft,"left")
+  button(r,7,3,L("现价")..marker(2),function() sort(2) end,true,abs(menu.sort)==2,L("按现价排序"))
+  button(r,10,3,L("涨跌")..marker(1),function() sort(1) end,true,abs(menu.sort)==1,L("股票与派系指数相对前收，其他品种相对上一笔报价"))
   local count=clamp(floor((height-t:getFullHeight())/menu.step)-1,4,30)
   local page=clamp(menu.listpage,1,max(1,ceil(#rows/count)))
   if menu.locate then
@@ -476,15 +504,15 @@ local function leftPanel(t,d,height)
       title=(menu.venue==0 and (d.regions[s.region].code.." ") or "")..s.good
     end
     r=row(t,true,bg)
-    button(r,1,1,fav and "★" or "☆",function() send("fav",id) end,true,bg,fav and "移出自选" or "加入自选",fav and shade.gold or shade.soft)
+    button(r,1,1,fav and "★" or "☆",function() send("fav",id) end,true,bg,fav and L("移出自选") or L("加入自选"),fav and shade.gold or shade.soft)
     local function open() choose(id) end
     button(r,2,5,title,open,true,bg,hint,s.qty+s.lots>0 and shade.gold or chosen and shade.aqua or shade.normal,"left")
     button(r,7,3,yes(s.valid) and price(s,s.price) or "—",open,true,bg,hint,col,"right")
     button(r,10,3,yes(s.open) and (s.band or 0)==0 and change(s) or state(s,d),open,true,bg,hint,yes(s.open) and col or shade.soft,"right")
   end
   if #rows==0 then
-    line(t,"没有匹配的标的。",shade.soft)
-    button(row(t,true),1,12,"重置筛选",function() clearScreen();touch() end)
+    line(t,L("没有匹配的标的。"),shade.soft)
+    button(row(t,true),1,12,L("重置筛选"),function() clearScreen();touch() end)
   end
   pager(t,"listpage",#rows,count,true)
 end
@@ -530,7 +558,7 @@ local function indicator(bars)
   end
 end
 local function barTip(s,b)
-  return stamp(b.t).."  开 "..price(s,b.o).."   高 "..price(s,b.h).."   低 "..price(s,b.l).."   收 "..price(s,b.c)
+  return stamp(b.t)..L("  开 ")..price(s,b.o)..L("   高 ")..price(s,b.h)..L("   低 ")..price(s,b.l)..L("   收 ")..price(s,b.c)
 end
 -- X4 only emits numeric ticks on axes with non-empty labels. Keep sub-unit
 -- intervals binary-exact. The widget derives precision from granularity, so
@@ -554,7 +582,7 @@ local function axes(graph,p,s,lo,hi,div,caption,units)
   local font=Helper.standardFont
   local size=Helper.scaleFont(font,menu.fs)
   local style={font=font,fontsize=size,color=shade.soft}
-  local label=menu.kline and ("K 线序号 · "..menu.period.." 分钟") or "报价序号 · 每游戏分钟"
+  local label=menu.kline and (L("K 线序号 · ")..menu.period..L(" 分钟")) or L("报价序号 · 每游戏分钟")
   local xstep=max(1,ceil(n/7))
   local xoffset=xstep>1 and 1 or 0
   graph:setXAxis({startvalue=0,endvalue=n+1,granularity=xstep,offset=xoffset,
@@ -626,9 +654,9 @@ local function drawGraph(t,p,s,d,height)
   end
   local bars=p.bars
   local div=ratio(s)
-  local caption,units="价格","Cr"
-  if s.kind==3 then div=1;caption="汇率 ×10000";units=""
-  elseif s.kind==2 then caption="指数";units="点" end
+  local caption,units=L("价格"),"Cr"
+  if s.kind==3 then div=1;caption=L("汇率 ×10000");units=""
+  elseif s.kind==2 then caption=L("指数");units=L("点") end
   if menu.macd then
     local bound=0
     for _,b in ipairs(bars) do bound=max(bound,abs(b.dif),abs(b.dea),abs(b.macd)) end
@@ -638,7 +666,7 @@ local function drawGraph(t,p,s,d,height)
     else
       div=ratio(s)
     end
-    local zero=record(shade.grid,2,"零轴")
+    local zero=record(shade.grid,2,L("零轴"))
     zero:addData(1,0);zero:addData(n,0)
     local dif=record(shade.aqua,2,"DIF 12 / 26",3)
     local dea=record(shade.gold,2,"DEA 9",3)
@@ -652,7 +680,7 @@ local function drawGraph(t,p,s,d,height)
     axes(graph,p,s,-bound,bound,div,caption,units)
   else
     local low,high=bars[1].l,bars[1].h
-    local trend=not menu.kline and record(shade.aqua,2,s.name.." · 报价",5)
+    local trend=not menu.kline and record(shade.aqua,2,s.name..L(" · 报价"),5)
     local ma5=menu.ma and bars[n-1].ma5 and record(shade.gold,2,"MA5")
     local ma20=menu.ma and bars[n-1].ma20 and record(shade.mute,2,"MA20")
     for j,b in ipairs(bars) do
@@ -716,36 +744,36 @@ local function chartPositions(t,s,d,bars)
       button(r,1,4,name.." · "..index.."/"..#all.." ›",function()
         menu.draft.ticket=all[index%#all+1].ticket
         menu.draft.mode="new";menu.draft.error=nil;touch()
-      end,true,shade.focus,"切换本标的下一笔持仓，与右侧操作同步",shade.aqua)
+      end,true,shade.focus,L("切换本标的下一笔持仓，与右侧操作同步"),shade.aqua)
     else text(r,1,4,name,shade.aqua,"left",nil,true) end
     text(r,5,3,group(p.qty).." "..unit(s),shade.normal,"center")
-    text(r,8,5,"浮盈 "..cash(p.pnl,true).."  "..roi(p),paint(p.pnl,d),"right",nil,true)
+    text(r,8,5,L("浮盈 ")..cash(p.pnl,true).."  "..roi(p),paint(p.pnl,d),"right",nil,true)
     r=row(t,false,shade.paper)
-    text(r,1,4,level("均价",p.entry,shade.confirm),shade.confirm)
+    text(r,1,4,level(L("均价"),p.entry,shade.confirm),shade.confirm)
     if p.side==0 then
-      text(r,5,4,"现货 · 无强平",shade.soft,"center")
+      text(r,5,4,L("现货 · 无强平"),shade.soft,"center")
     else
-      text(r,5,4,level("强平",p.liq,shade.alert),shade.alert,"center")
+      text(r,5,4,level(L("强平"),p.liq,shade.alert),shade.alert,"center")
     end
-    text(r,9,4,(p.side==0 and "成本 " or "保证金 ")..cash(p.margin),shade.normal,"right")
+    text(r,9,4,(p.side==0 and L("成本 ") or L("保证金 "))..cash(p.margin),shade.normal,"right")
     if p.side~=0 and ((p.exitWhen or 0)~=0 or (p.autoCap or 0)>0) then
 r=row(t)
-text(r,1,6,(p.exitWhen or 0)~=0 and level("平仓 "..conditionText(p.exitWhen),p.exitPrice,shade.aqua) or "未设到价平仓",shade.aqua)
-text(r,7,6,(p.autoCap or 0)>0 and ("自动追保余 "..cash(p.autoCap-(p.autoUsed or 0))) or "自动追保关闭",shade.gold,"right")
+text(r,1,6,(p.exitWhen or 0)~=0 and level(L("平仓 ")..conditionText(p.exitWhen),p.exitPrice,shade.aqua) or L("未设到价平仓"),shade.aqua)
+text(r,7,6,(p.autoCap or 0)>0 and (L("自动追保余 ")..cash(p.autoCap-(p.autoUsed or 0))) or L("自动追保关闭"),shade.gold,"right")
 end
 if p.side~=0 and yes(p.guard) then
       local sign=p.side
       local sl=p.entry*(1-0.03*sign)
       local tp=p.entry*(1+0.05*sign)
-      text(row(t),1,12,"止损 "..price(s,sign==1 and floor(sl+1e-6) or ceil(sl-1e-6)).."    止盈 "..price(s,sign==1 and ceil(tp-1e-6) or floor(tp+1e-6)).."    追加保证金 "..cash(p.extra),shade.soft,"center")
+      text(row(t),1,12,L("止损 ")..price(s,sign==1 and floor(sl+1e-6) or ceil(sl-1e-6))..L("    止盈 ")..price(s,sign==1 and ceil(tp-1e-6) or floor(tp+1e-6))..L("    追加保证金 ")..cash(p.extra),shade.soft,"center")
     end
   end
   if s.order~=0 then
     local side=orderName[s.order]..(abs(s.order)==2 and (" "..s.orderlev.."×") or "")
     local r=row(t,false,shade.panel)
-    text(r,1,4,"挂单 · "..side,shade.gold)
-    text(r,5,4,level((s.trigger or 0)==0 and "限价" or conditionText(s.trigger),s.limit,shade.gold),shade.gold,"center")
-    text(r,9,4,group(s.size).." "..unit(s)..(pausedOrder(s,d) and " 超上限暂停" or " 待成交"),shade.gold,"right")
+    text(r,1,4,L("挂单 · ")..side,shade.gold)
+    text(r,5,4,level((s.trigger or 0)==0 and L("限价") or conditionText(s.trigger),s.limit,shade.gold),shade.gold,"center")
+    text(r,9,4,group(s.size).." "..unit(s)..(yes(s.legacyhold) and L(" 旧单暂停，请撤单后重挂") or pausedOrder(s,d) and L(" 超上限暂停") or L(" 待成交")),shade.gold,"right")
   end
   return levels
 end
@@ -755,41 +783,68 @@ local function openRelated()
   go(9)
 end
 local function headline(n)
-  if not n then return "暂时没有相关消息" end
+  if not n then return L("暂时没有相关消息") end
   return stamp(n.minute).."  "..n.reason.."  "..n.text
+end
+local function hqButton(r,x,width,d)
+  local state=d.mapstate
+  local ready=state=="known" and d.mapcode and d.mapcode~=""
+  local label=ready and L("定位总部") or state=="network" and L("无单一总部") or state=="unknown" and L("总部未发现") or L("总部待定")
+  local tip=ready and (L("在星图上查看总部 ")..d.mapcode..L("，不会设置导航目标。")) or state=="network" and L("该公司跟踪联合网络，没有唯一的总部空间站。")
+    or state=="unknown" and L("先在游戏中发现总部空间站，再从这里打开地图。") or L("等待总部选定或重建，退市企业不能定位。")
+  button(r,x,width,label,function()
+    if not ready or not menu.active or menu.data~=d or menu.wanted or menu.reviewSent or pending(d) then return end
+    local ok,reason=pcall(function()
+      if not okFFI or not ffi.C.IsStoryFeatureUnlocked("x4ep1_map") then return L("当前游戏尚未开放地图。") end
+      local ref=GetNPCBlackboard(menu.playerEntity,"$X4M_HQ")
+      local native=ref and ConvertStringTo64Bit(tostring(ref))
+      if not native or not ffi.C.IsComponentOperational(native) or not ffi.C.IsKnownToPlayer(native) then
+        return L("总部已失效或未知，请等待下一轮采样。")
+      end
+      local id=ConvertStringToLuaID(tostring(ref))
+      if not id or GetComponentData(id,"idcode")~=d.mapcode then return L("总部已变更，请刷新后再定位。") end
+      Helper.closeMenuAndOpenNewMenu(menu,"MapMenu",{0,0,true,id})
+      menu.cleanup()
+    end)
+    if menu.active and (not ok or reason) then
+      menu.feedback=ok and reason or L("暂时无法打开地图，请重新读取行情。")
+      rerender()
+    end
+  end,not not ready and not menu.wanted,ready and shade.action or false,tip,ready and shade.aqua or shade.soft)
 end
 local function chartPanel(t,s,d,height)
   local region=d.regions[s.region]
   local col=yes(s.valid) and paint(s.delta,d) or shade.soft
-  local r=row(t,false,shade.low)
+  local r=row(t,s.kind==1,shade.low)
   text(r,1,6,s.name.."  "..s.code,shade.normal,"left",tipName(s,d),true)
-  text(r,7,3,yes(s.valid) and price(s,s.price) or "—",col,"right",nil,true)
-  text(r,10,3,change(s),col,"right",nil,true)
+  if s.kind==1 then hqButton(r,7,2,d) end
+  text(r,s.kind==1 and 9 or 7,s.kind==1 and 2 or 3,yes(s.valid) and price(s,s.price) or "—",col,"right",nil,true)
+  text(r,s.kind==1 and 11 or 10,s.kind==1 and 2 or 3,change(s),col,"right",nil,true)
   r=row(t,true)
-  local sub = (region and region.venue or "星海交易所").."  /  "..(s.industry or kinds[s.kind])
+  local sub = (region and region.venue or L("星海交易所")).."  /  "..(s.industry or kinds[s.kind])
   if s.kind==1 and region then
-    local size=s.network=="haul" and ((region.tradeCount or "—").." 艘矿运船") or ((s.plants or "—").." 座基地")
-    sub=region.code.." · "..size.." · "..(s.good or "主营待采样")
+    local size=s.network=="haul" and ((region.tradeCount or "—")..L(" 艘矿运船")) or ((s.plants or "—")..L(" 座基地"))
+    sub=region.code.." · "..size.." · "..(s.good or L("主营待采样"))
   end
   text(r,1,4,sub,shade.aqua,"left",sub.."  "..tipName(s,d))
-  button(r,5,2,"相关消息 "..#d.related,openRelated,true,shade.focus,headline(d.related[1]),shade.gold)
-  button(r,7,2,s.kind==1 and "公司详情" or "品种详情",function()
+  button(r,5,2,L("相关消息 ")..#d.related,openRelated,true,shade.focus,headline(d.related[1]),shade.gold)
+  button(r,7,2,s.kind==1 and L("公司详情") or L("品种详情"),function()
     menu.detailPage=1;go(7)
-  end,true,shade.focus,"在独立页面查看 "..s.code.." 的完整资料。返回后保留筛选、图表和下单草稿。",shade.aqua)
+  end,true,shade.focus,L("在独立页面查看 ")..s.code..L(" 的完整资料。返回后保留筛选、图表和下单草稿。"),shade.aqua)
   local clock=region and s.kind<=2 and (" · "..venueTime(region,d)) or ""
   text(r,9,4,state(s,d)..clock,yes(s.open) and shade.confirm or shade.gold,"right")
   r=row(t,true)
-  button(r,1,2,"分时",function() menu.kline=false;menu.macd=false;touch() end,true,not menu.kline and not menu.macd,"每游戏分钟一次成交参考价")
-  button(r,3,2,"K 线",function() menu.kline=true;menu.macd=false;touch() end,true,menu.kline and not menu.macd)
-  local opts={option(3,"3 分钟"),option(6,"6 分钟"),option(15,"15 分钟"),option(30,"30 分钟")}
-  dropdown(r,5,3,"K 线周期",opts,menu.period,function(id) menu.period=tonumber(id) or 3;menu.kline=true;menu.macd=false;touch() end)
-  button(r,8,2,"MA",function() menu.ma=menu.macd or not menu.ma;menu.macd=false;touch() end,true,menu.ma and not menu.macd,"显示 MA5 和 MA20 均线")
-  button(r,10,3,"MACD",function() menu.macd=not menu.macd;touch() end,true,menu.macd,"切换价格与 MACD 图。12 / 26 / 9，以首价初始化。")
+  button(r,1,2,L("分时"),function() menu.kline=false;menu.macd=false;touch() end,true,not menu.kline and not menu.macd,L("每游戏分钟一次成交参考价"))
+  button(r,3,2,L("K 线"),function() menu.kline=true;menu.macd=false;touch() end,true,menu.kline and not menu.macd)
+  local opts={option(3,L("3 分钟")),option(6,L("6 分钟")),option(15,L("15 分钟")),option(30,L("30 分钟"))}
+  dropdown(r,5,3,L("K 线周期"),opts,menu.period,function(id) menu.period=tonumber(id) or 3;menu.kline=true;menu.macd=false;touch() end)
+  button(r,8,2,"MA",function() menu.ma=menu.macd or not menu.ma;menu.macd=false;touch() end,true,menu.ma and not menu.macd,L("显示 MA5 和 MA20 均线"))
+  button(r,10,3,"MACD",function() menu.macd=not menu.macd;touch() end,true,menu.macd,L("切换价格与 MACD 图。12 / 26 / 9，以首价初始化。"))
   local bars=candles(s)
   local n=#bars
   if n==0 then
     chartPositions(t,s,d,bars)
-    line(t,state(s,d).." · 暂无有效成交参考价。收到有效行情后开始记录。",shade.gold)
+    line(t,state(s,d)..L(" · 暂无有效成交参考价。收到有效行情后开始记录。"),shade.gold)
     line(t,s.why,shade.soft)
     if s.hint then line(t,s.hint) end
     return
@@ -804,27 +859,27 @@ local function chartPanel(t,s,d,height)
   local last=bars[n]
   local low,high=last.l,last.h
   for _,b in ipairs(bars) do low=min(low,b.l);high=max(high,b.h) end
-  local span=stamp(bars[1].t).." — "..stamp(last.t).."    高 "..price(s,high).."    低 "..price(s,low).."    "..n.." 个报价"
+  local span=stamp(bars[1].t).." — "..stamp(last.t)..L("    高 ")..price(s,high)..L("    低 ")..price(s,low).."    "..n..L(" 个报价")
   local function reading()
     local b=bars[p.index or n]
     if menu.kline then return barTip(s,b) end
     if not p.index then return span end
-    return stamp(b.t).."    报价 "..price(s,b.c).."    区间高 "..price(s,high).."    区间低 "..price(s,low)
+    return stamp(b.t)..L("    报价 ")..price(s,b.c)..L("    区间高 ")..price(s,high)..L("    区间低 ")..price(s,low)
   end
   if n<2 then
     line(t,reading(),shade.soft)
-    line(t,menu.kline and "首根 K 线形成中。下个周期起显示走势。" or "已收到首笔报价。下次有效采样后显示折线。",shade.gold)
+    line(t,menu.kline and L("首根 K 线形成中。下个周期起显示走势。") or L("已收到首笔报价。下次有效采样后显示折线。"),shade.gold)
     line(t,s.why,shade.aqua)
     if s.hint then line(t,s.hint) end
     return
   end
   local function info()
     local b=bars[p.index or n]
-    local label=p.index and ("第 "..p.index.." / "..n) or "悬停读数"
+    local label=p.index and (L("第 ")..p.index.." / "..n) or L("悬停读数")
     if menu.macd then
       local div=ratio(s)
-      local prefix=menu.kline and (menu.period.." 分") or "分时"
-      if samples<26 then prefix=prefix.." 预热 "..samples.."/26" end
+      local prefix=menu.kline and (menu.period..L(" 分")) or L("分时")
+      if samples<26 then prefix=prefix..L(" 预热 ")..samples.."/26" end
       return prefix..fmt("   DIF %+.4f   DEA %+.4f   MACD %+.4f",b.dif/div,b.dea/div,b.macd/div)
     end
     if menu.ma then
@@ -836,8 +891,8 @@ local function chartPanel(t,s,d,height)
     line(t,reading(),shade.soft)
     for j=max(1,n-4),n do line(t,barTip(s,bars[j]),paint(bars[j].c-bars[j].o,d)) end
   else
-    text(row(t,false,shade.low),1,12,reading,shade.normal,"center","移到图内，查看对应的时间和报价")
-    text(row(t),1,12,info,shade.gold,"center","移出图表恢复最新数据。横轴按有效报价排列，跳过休市和缺价。")
+    text(row(t,false,shade.low),1,12,reading,shade.normal,"center",L("移到图内，查看对应的时间和报价"))
+    text(row(t),1,12,info,shade.gold,"center",L("移出图表恢复最新数据。横轴按有效报价排列，跳过休市和缺价。"))
     drawGraph(t,p,s,d,max(118,height-t:getFullHeight()-2*Helper.borderSize-3))
   end
 end
@@ -922,15 +977,15 @@ local function estimate(s,d,q,p)
     e.liq=liquidation(side,lev,e.basis,e.left,e.extra)
   end
   if q.error then e.error=q.error
-  elseif (op=="new" or op=="increase") and side~=0 and lev>maxLev(d) then e.error="当前最高 "..maxLev(d).."×，请到银行 → 交易员等级调整。"
-  elseif atBand and not limit then e.error="触及涨跌停，暂停同方向开仓或补仓"
-  elseif op~="fund" and not yes(s.open) and not (limit and yes(s.valid) and (s.kind~=1 or yes(s.ready))) then e.error=state(s,d).." · 当前不能成交"
-  elseif d.debt>0 and d.minute>=d.due and not sell and op~="close" and op~="reduce" then e.error="贷款逾期，请先还款或减仓"
-  elseif limit and s.order~=0 then e.error="已有委托，请先撤单"
-  elseif limit and (q.price<1 or q.price>10000000) then e.error="请检查限价"
-  elseif op=="fund" and (q.amount<1 or q.amount>e.cap) then e.error="请检查追加金额和可用资金"
+  elseif (op=="new" or op=="increase") and side~=0 and lev>maxLev(d) then e.error=L("当前最高 ")..maxLev(d)..L("×，升级后自动解锁。")
+  elseif atBand and not limit then e.error=L("触及涨跌停，暂停同方向开仓或补仓")
+  elseif op~="fund" and not yes(s.open) and not (limit and yes(s.valid) and (s.kind~=1 or yes(s.ready))) then e.error=state(s,d)..L(" · 当前不能成交")
+  elseif d.debt>0 and d.minute>=d.due and not sell and op~="close" and op~="reduce" then e.error=L("贷款逾期，请先还款或减仓")
+  elseif limit and s.order~=0 then e.error=L("已有委托，请先撤单")
+  elseif limit and (q.price<1 or q.price>10000000) then e.error=L("请检查限价")
+  elseif op=="fund" and (q.amount<1 or q.amount>e.cap) then e.error=L("请检查追加金额和可用资金")
   elseif op~="fund" and (units<1 or units>e.cap) then
-    e.error=e.credit and "数量不足，请检查冻结或减仓数量" or "可用资金不足或数量超出上限"
+    e.error=e.credit and L("数量不足，请检查冻结或减仓数量") or L("可用资金不足或数量超出上限")
   end
   return e
 end
@@ -938,12 +993,12 @@ local function numeric(r,x,len,key,value,mult,high,fn)
   local q=menu.draft
   local digits=mult==10000 and 4 or mult==100 and 2 or 0
   local shown=fmt("%."..digits.."f",value/mult)
-  edit(r,x,len,key,shown,key.." · 输入后回车",function(raw)
+  edit(r,x,len,key,shown,key..L(" · 输入后回车"),function(raw)
     local clean=raw:gsub(",","")
     local frac=clean:match("%.(%d+)$")
     local n=tonumber(clean)
     if not n or not clean:match("^%d+%.?%d*$") or (frac and #frac>digits) or n*mult<0.99999 or n*mult>high+0.00001 then
-      q.error=key.."无效，请重新填写"
+      q.error=key..L("无效，请重新填写")
       touch(q.error)
     else
       q.error=nil;fn(floor(n*mult+0.5));touch()
@@ -954,27 +1009,27 @@ local function stepper(t,key,value,mult,high,fn)
   local r=row(t,true)
   text(r,1,3,key,shade.soft)
   local function put(n) menu.draft.error=nil;fn(clamp(n,1,high));touch() end
-  local step=key=="数量" and (menu.qtyStep or 1) or 1
-  button(r,4,2,"−",function() put(value-step) end,value>1,false,"减少 "..step)
+  local step=key==L("数量") and (menu.qtyStep or 1) or 1
+  button(r,4,2,"−",function() put(value-step) end,value>1,false,L("减少 ")..step)
   numeric(r,6,5,key,value,mult,high,fn)
-  button(r,11,2,"+",function() put(value+step) end,value<high,false,"增加 "..step)
-  if key=="数量" then
+  button(r,11,2,"+",function() put(value+step) end,value<high,false,L("增加 ")..step)
+  if key==L("数量") then
     r=row(t,true)
     local units=unit(menu.data.items[menu.data.selected])
     for j,n in ipairs({10,100,1000}) do
       local amount=n
-      button(r,2*j-1,2,group(n)..units,function() put(amount) end,n<=high,n==value,"填写 "..group(n).." "..units)
+      button(r,2*j-1,2,group(n)..units,function() put(amount) end,n<=high,n==value,L("填写 ")..group(n).." "..units)
     end
     local choices={}
-    for _,n in ipairs({1,10,100,1000}) do choices[#choices+1]=option(n,"步长 "..group(n)) end
-    dropdown(r,7,6,"数量步长",choices,step,function(id) menu.qtyStep=tonumber(id) or 1;touch() end)
+    for _,n in ipairs({1,10,100,1000}) do choices[#choices+1]=option(n,L("步长 ")..group(n)) end
+    dropdown(r,7,6,L("数量步长"),choices,step,function(id) menu.qtyStep=tonumber(id) or 1;touch() end)
   end
 end
 local function percents(t,total,fn)
   local r=row(t,true)
   for j,x in ipairs(pctSteps) do
     local pct=x
-    button(r,2*j-1,j==5 and 4 or 2,pct==100 and "全部" or pct.."%",function()
+    button(r,2*j-1,j==5 and 4 or 2,pct==100 and L("全部") or pct.."%",function()
       menu.draft.error=nil
       fn(max(1,floor(1.0*total*pct/100)))
       touch()
@@ -985,10 +1040,10 @@ local function leverage(t,q)
   local top=maxLev(menu.data)
   local r=row(t,true)
   -- X4 validates the entire row in UpdateFrame. Keep other controls off the slider row.
-  text(r,1,3,"杠杆",shade.soft)
+  text(r,1,3,L("杠杆"),shade.soft)
   if not menu.simple then
     r[4]:setColSpan(9):createSliderCell({min=2,max=top,step=1,start=q.lev,suffix="×",hideMaxValue=true,
-      height=menu.bh,readOnly=menu.locked,forceArrows=true,mouseOverText="2 至 "..top.." 倍逐仓杠杆"})
+      height=menu.bh,readOnly=menu.locked,forceArrows=true,mouseOverText=L("2 至 ")..top..L(" 倍逐仓杠杆")})
     local h=r[4].handlers
     h.onSliderCellActivated=function() menu.editing="lev" end
     h.onSliderCellChanged=function(_,value)
@@ -1001,7 +1056,7 @@ local function leverage(t,q)
   r=row(t,true)
   for j,v in ipairs(leverSteps) do
     local lev=v
-    button(r,j*2-1,2,v.."×",function() q.lev=lev;touch() end,v<=top,q.lev==lev,v>top and "到银行 → 交易员等级查看" or nil)
+    button(r,j*2-1,2,v.."×",function() q.lev=lev;touch() end,v<=top,q.lev==lev,v>top and L("到银行 → 交易员等级查看") or nil)
   end
   if top>100 then
     r=row(t,true)
@@ -1029,40 +1084,40 @@ local function positionCard(t,s,d,p,picks,index)
   local q=menu.draft
   local r=row(t,p and #picks>1 or false,shade.low)
   if not p then
-    text(r,1,12,"当前持仓  ·  暂无",shade.soft);return
+    text(r,1,12,L("当前持仓  ·  暂无"),shade.soft);return
   end
-  text(r,1,7,"当前持仓  #"..p.ticket.."  "..sideName(p),shade.aqua,"left","按持仓编号独立结算",true)
+  text(r,1,7,L("当前持仓  #")..p.ticket.."  "..sideName(p),shade.aqua,"left",L("按持仓编号独立结算"),true)
   if #picks>1 then
     local function switch(delta)
       local target=picks[(index+delta-1)%#picks+1]
       q.ticket=target.ticket;q.mode="new";q.error=nil;touch()
     end
-    button(r,8,1,"‹",function() switch(-1) end,true,false,"上一笔")
+    button(r,8,1,"‹",function() switch(-1) end,true,false,L("上一笔"))
     text(r,9,3,index.."/"..#picks,shade.soft,"center")
-    button(r,12,1,"›",function() switch(1) end,true,false,"下一笔")
-  else text(r,8,5,"1 笔",shade.soft,"right") end
+    button(r,12,1,"›",function() switch(1) end,true,false,L("下一笔"))
+  else text(r,8,5,L("1 笔"),shade.soft,"right") end
   r=row(t)
-  text(r,1,7,"浮盈  "..cash(p.pnl,true),paint(p.pnl,d),"left","未扣平仓费",true)
-  text(r,8,5,roi(p),paint(p.pnl,d),"right","浮盈除以占用资金",true)
+  text(r,1,7,L("浮盈  ")..cash(p.pnl,true),paint(p.pnl,d),"left",L("未扣平仓费"),true)
+  text(r,8,5,roi(p),paint(p.pnl,d),"right",L("浮盈除以占用资金"),true)
   r=row(t)
-  text(r,1,6,group(p.qty).." "..unit(s),shade.normal,"left","持有数量")
-  text(r,7,6,"均价 "..price(s,p.entry),shade.normal,"right")
+  text(r,1,6,group(p.qty).." "..unit(s),shade.normal,"left",L("持有数量"))
+  text(r,7,6,L("均价 ")..price(s,p.entry),shade.normal,"right")
   if p.side~=0 then
     r=row(t)
-    text(r,1,6,"保证金 "..cash(p.margin),shade.normal)
-    text(r,7,6,"强平 "..liqText(s,p.liq),shade.gold,"right")
+    text(r,1,6,L("保证金 ")..cash(p.margin),shade.normal)
+    text(r,7,6,L("强平 ")..liqText(s,p.liq),shade.gold,"right")
   end
   r=row(t,true)
   local blocked=p.side~=0 and p.lev>maxLev(d)
-  button(r,1,4,"补仓",function() adjust(p,"increase") end,yes(s.open) and not blocked,q.mode=="increase" and shade.action or shade.focus,blocked and "超过当前杠杆上限，仍可追保、减仓或平仓" or "按市价买入更多，合入本笔并重算均价")
-  button(r,5,4,"减仓",function() adjust(p,"reduce") end,yes(s.open),q.mode=="reduce","指定本笔数量，按比例释放资金")
-  button(r,9,4,"平仓",function() adjust(p,"close") end,yes(s.open),q.mode=="close","一次卖出或平掉本笔全部数量")
+  button(r,1,4,L("补仓"),function() adjust(p,"increase") end,yes(s.open) and not blocked,q.mode=="increase" and shade.action or shade.focus,blocked and L("超过当前杠杆上限，仍可追保、减仓或平仓") or L("按市价买入更多，合入本笔并重算均价"))
+  button(r,5,4,L("减仓"),function() adjust(p,"reduce") end,yes(s.open),q.mode=="reduce",L("指定本笔数量，按比例释放资金"))
+  button(r,9,4,L("平仓"),function() adjust(p,"close") end,yes(s.open),q.mode=="close",L("一次卖出或平掉本笔全部数量"))
   if p.side~=0 then
     r=row(t,true)
-    button(r,1,6,"追加保证金",function() adjust(p,"fund") end,true,q.mode=="fund","只增加本笔保证金，数量和均价不变")
-    button(r,7,6,yes(p.guard) and "止盈损 · 开" or "止盈损 · 关",function() review("guard",{ticket=p.ticket}) end,true,yes(p.guard),"按本笔均价设置 3% 止损、5% 止盈")
+    button(r,1,6,L("追加保证金"),function() adjust(p,"fund") end,true,q.mode=="fund",L("只增加本笔保证金，数量和均价不变"))
+    button(r,7,6,yes(p.guard) and L("止盈损 · 开") or L("止盈损 · 关"),function() review("guard",{ticket=p.ticket}) end,true,yes(p.guard),L("按本笔均价设置 3% 止损、5% 止盈"))
 if q.mode~="policy" then
-button(row(t,true),1,12,"自动追保 / 到价平仓",function() adjust(p,"policy") end,true,q.mode=="policy" or (p.autoCap or 0)>0 or (p.exitWhen or 0)~=0,"本笔合约独立设置，只有股票账户可用现金参与追保")
+button(row(t,true),1,12,L("自动追保 / 到价平仓"),function() adjust(p,"policy") end,true,q.mode=="policy" or (p.autoCap or 0)>0 or (p.exitWhen or 0)~=0,L("本笔合约独立设置，只有股票账户可用现金参与追保"))
 end
   end
 end
@@ -1071,45 +1126,45 @@ local function protectionPanel(t,s,d,q,p)
   local used,cap=p.autoUsed or 0,p.autoCap or 0
   local function submit(cmd,args)
     if menu.data~=d or menu.editing or menu.dirty or q.error then
-      touch("行情或输入已改变，请核对设置。");return
+      touch(L("行情或输入已改变，请核对设置。"));return
     end
     args=args or {};args.ticket=p.ticket;review(cmd,args)
   end
-  line(t,"自动追保 · 仅限本合约",shade.aqua,shade.low)
-  field(t,"累计已追",cash(used).." Cr")
-  field(t,"当前剩余",cap>0 and (cash(max(0,cap-used)).." Cr") or "关闭",shade.gold)
-  field(t,"股票现金可用",cash(max(0,d.cash-d.debt)).." Cr")
+  line(t,L("自动追保 · 仅限本合约"),shade.aqua,shade.low)
+  field(t,L("累计已追"),cash(used).." Cr")
+  field(t,L("当前剩余"),cap>0 and (cash(max(0,cap-used)).." Cr") or L("关闭"),shade.gold)
+  field(t,L("股票现金可用"),cash(max(0,d.cash-d.debt)).." Cr")
   local r=row(t,true)
-  text(r,1,5,"累计上限 Cr",shade.soft)
-  numeric(r,6,7,"累计上限",q.fundCap,100,1000000000,function(n) q.fundCap=n end)
+  text(r,1,5,L("累计上限 Cr"),shade.soft)
+  numeric(r,6,7,L("累计上限"),q.fundCap,100,1000000000,function(n) q.fundCap=n end)
   if q.error then line(t,q.error,shade.alert)
-  elseif q.fundCap<=used then line(t,"上限须超过已追金额。",shade.alert)
-  else field(t,"设置后可追",cash(q.fundCap-used).." Cr",shade.aqua) end
+  elseif q.fundCap<=used then line(t,L("上限须超过已追金额。"),shade.alert)
+  else field(t,L("设置后可追"),cash(q.fundCap-used).." Cr",shade.aqua) end
   r=row(t,true)
-  button(r,1,7,"预览自动追保",function() submit("autofund",{autocap=q.fundCap}) end,
-      not q.error and q.fundCap>used and (d.debt==0 or d.minute<d.due),shade.action,"确认后，从下一笔有效报价起检查；设置时不冻结资金。")
-  button(r,8,5,"关闭追保",function() submit("stopfund") end,cap>0 and not q.error)
-  line(t,"剩余权益 ≤ 基础保证金的一半时",shade.soft)
-  line(t,"尝试补回基础额，保留还贷款项。",shade.soft)
-  line(t,"补后仍会强平时不扣。",shade.soft)
-  line(t,"到价平仓 · 整笔合约",shade.aqua,shade.low)
-  field(t,"当前条件",(p.exitWhen or 0)~=0 and (conditionText(p.exitWhen)..price(s,p.exitPrice)) or "关闭",shade.gold)
+  button(r,1,7,L("预览自动追保"),function() submit("autofund",{autocap=q.fundCap}) end,
+      not q.error and q.fundCap>used and (d.debt==0 or d.minute<d.due),shade.action,L("确认后，从下一笔有效报价起检查；设置时不冻结资金。"))
+  button(r,8,5,L("关闭追保"),function() submit("stopfund") end,cap>0 and not q.error)
+  line(t,L("剩余权益 ≤ 基础保证金的一半时"),shade.soft)
+  line(t,L("尝试补回基础额，保留还贷款项。"),shade.soft)
+  line(t,L("补后仍会强平时不扣。"),shade.soft)
+  line(t,L("到价平仓 · 整笔合约"),shade.aqua,shade.low)
+  field(t,L("当前条件"),(p.exitWhen or 0)~=0 and (conditionText(p.exitWhen)..price(s,p.exitPrice)) or L("关闭"),shade.gold)
   r=row(t,true)
-  button(r,1,6,"涨至平仓",function() q.exitWhen=1;touch() end,true,q.exitWhen==1)
-  button(r,7,6,"跌至平仓",function() q.exitWhen=-1;touch() end,true,q.exitWhen==-1)
-  stepper(t,"平仓价",q.exitPrice,ratio(s),10000000,function(v) q.exitPrice=v end)
-  if (q.exitWhen==1 and s.price>=q.exitPrice) or (q.exitWhen==-1 and s.price<=q.exitPrice) then line(t,"现价已满足，下次报价可能触发。",shade.gold) end
+  button(r,1,6,L("涨至平仓"),function() q.exitWhen=1;touch() end,true,q.exitWhen==1)
+  button(r,7,6,L("跌至平仓"),function() q.exitWhen=-1;touch() end,true,q.exitWhen==-1)
+  stepper(t,L("平仓价"),q.exitPrice,ratio(s),10000000,function(v) q.exitPrice=v end)
+  if (q.exitWhen==1 and s.price>=q.exitPrice) or (q.exitWhen==-1 and s.price<=q.exitPrice) then line(t,L("现价已满足，下次报价可能触发。"),shade.gold) end
   r=row(t,true)
-  button(r,1,7,"预览到价平仓",function() submit("atexit",{trigger=q.exitWhen,limit=q.exitPrice}) end,not q.error,shade.action,"触发时以当期价格平掉该编号的全部剩余数量")
-  button(r,8,5,"撤销平仓",function() submit("noexit") end,(p.exitWhen or 0)~=0 and not q.error)
+  button(r,1,7,L("预览到价平仓"),function() submit("atexit",{trigger=q.exitWhen,limit=q.exitPrice}) end,not q.error,shade.action,L("触发时以当期价格平掉该编号的全部剩余数量"))
+  button(r,8,5,L("撤销平仓"),function() submit("noexit") end,(p.exitWhen or 0)~=0 and not q.error)
 end
 
 local function ticketPanel(t,s,d)
   if s.unpriced then
-    line(t,"待报价  ·  "..shortName(s),shade.gold,shade.low)
-    line(t,"当前没有有效价格，已暂停下单。",shade.gold)
-    line(t,"下次采样后自动更新，可先查看其他标的。",shade.soft)
-    if s.order~=0 then button(row(t,true),1,12,"撤单",function() review("cancel") end) end
+    line(t,L("待报价  ·  ")..shortName(s),shade.gold,shade.low)
+    line(t,L("当前没有有效价格，已暂停下单。"),shade.gold)
+    line(t,L("下次采样后自动更新，可先查看其他标的。"),shade.soft)
+    if s.order~=0 then button(row(t,true),1,12,L("撤单"),function() review("cancel") end) end
     return
   end
   local q=menu.draft
@@ -1122,111 +1177,111 @@ local function ticketPanel(t,s,d)
   local e=op~="policy" and estimate(s,d,q,p) or nil
   local hasAction=editing or q.side~=0
   local r=row(t,hasAction,shade.low)
-  text(r,1,hasAction and 8 or 12,(editing and aim[op] or "下单").."  ·  "..shortName(s),shade.aqua,"left",tipName(s,d),true)
+  text(r,1,hasAction and 8 or 12,(editing and aim[op] or L("下单")).."  ·  "..shortName(s),shade.aqua,"left",tipName(s,d),true)
   if not editing and q.side~=0 then
-    button(r,9,4,"上限 "..maxLev(d).."×",function() menu.banking=5;go(4) end,true,shade.focus,"前往银行 · 交易员等级")
+    button(r,9,4,L("上限 ")..maxLev(d).."×",function() menu.banking=5;go(4) end,true,shade.focus,L("前往银行 · 交易员等级"))
   end
   if editing then
-    button(r,9,4,"开新仓",function() q.mode="new";q.error=nil;touch() end,true,false,"退出持仓调整")
+    button(r,9,4,L("开新仓"),function() q.mode="new";q.error=nil;touch() end,true,false,L("退出持仓调整"))
     positionCard(t,s,d,p,picks,index)
     if op=="policy" then protectionPanel(t,s,d,q,p);return end
     if op=="fund" then
       r=row(t,true)
-      text(r,1,5,"追加金额 Cr",shade.soft)
-      numeric(r,6,7,"追加金额",q.amount,100,1000000000,function(v) q.amount=v end)
+      text(r,1,5,L("追加金额 Cr"),shade.soft)
+      numeric(r,6,7,L("追加金额"),q.amount,100,1000000000,function(v) q.amount=v end)
       percents(t,e.cap,function(v) q.amount=v end)
-      line(t,"只调保证金，数量和均价不变。",shade.soft)
+      line(t,L("只调保证金，数量和均价不变。"),shade.soft)
     else
       if op~="close" then
-        stepper(t,"数量",q.qty,1,1000000,function(v) q.qty=v end)
+        stepper(t,L("数量"),q.qty,1,1000000,function(v) q.qty=v end)
         percents(t,p.qty,function(v) q.qty=v end)
-        field(t,op=="increase" and "最多可补" or "最多可减",group(e.cap).." "..unit(s))
+        field(t,op=="increase" and L("最多可补") or L("最多可减"),group(e.cap).." "..unit(s))
       end
-      field(t,"当前价格",price(s,s.price))
-      field(t,"成交金额",cash(e.gross).." Cr")
-      field(t,"手续费 0.1%",cash(e.fee).." Cr",shade.soft)
+      field(t,L("当前价格"),price(s,s.price))
+      field(t,L("成交金额"),cash(e.gross).." Cr")
+      field(t,L("手续费 0.1%"),cash(e.fee).." Cr",shade.soft)
     end
     if not e.error then
-      if op~="fund" then field(t,"持有数量",group(p.qty).." → "..group(e.left),shade.aqua) end
-      if e.avg and op=="increase" then field(t,"持仓均价",price(s,p.entry).." → "..price(s,e.avg),shade.aqua) end
+      if op~="fund" then field(t,L("持有数量"),group(p.qty).." → "..group(e.left),shade.aqua) end
+      if e.avg and op=="increase" then field(t,L("持仓均价"),price(s,p.entry).." → "..price(s,e.avg),shade.aqua) end
       if p.side~=0 and e.left>0 then
-        field(t,"保证金",cash(p.margin).." → "..cash(e.margin))
-        field(t,"强平价",liqText(s,p.liq).." → "..liqText(s,e.liq),shade.gold)
+        field(t,L("保证金"),cash(p.margin).." → "..cash(e.margin))
+        field(t,L("强平价"),liqText(s,p.liq).." → "..liqText(s,e.liq),shade.gold)
       end
       if e.credit then
-        field(t,"释放资金",cash(e.release).." Cr")
-        field(t,"扣费净损益",cash(e.net,true).." Cr",paint(e.net,d),"含本次平仓费和分摊的开仓费。已付的费用不会重复扣除")
-        field(t,"预计到账",cash(e.credit).." Cr",shade.aqua)
+        field(t,L("释放资金"),cash(e.release).." Cr")
+        field(t,L("扣费净损益"),cash(e.net,true).." Cr",paint(e.net,d),L("含本次平仓费和分摊的开仓费。已付的费用不会重复扣除"))
+        field(t,L("预计到账"),cash(e.credit).." Cr",shade.aqua)
       else
-        field(t,"新增占用",cash(e.occupy).." Cr",shade.aqua)
+        field(t,L("新增占用"),cash(e.occupy).." Cr",shade.aqua)
       end
     end
   else
     r=row(t,true)
-    button(r,1,6,"现货",function() q.side=0;q.selling=false;touch() end,s.kind~=4,q.side==0,"全额买入，卖出按先买先卖")
-    button(r,7,6,"合约",function() q.side=1;q.selling=false;touch() end,true,q.side~=0,"多空合约，当前最高 "..maxLev(d).."×")
+    button(r,1,6,L("现货"),function() q.side=0;q.selling=false;touch() end,s.kind~=4,q.side==0,L("全额买入，卖出按先买先卖"))
+    button(r,7,6,L("合约"),function() q.side=1;q.selling=false;touch() end,true,q.side~=0,L("多空合约，当前最高 ")..maxLev(d).."×")
     r=row(t,true)
     local spot=q.side==0
     local up=not q.selling and q.side~=-1
     local upBG=yes(d.red) and shade.buy or shade.sell
     local downBG=yes(d.red) and shade.sell or shade.buy
-    button(r,1,6,spot and "买入" or "做多",function() q.side=spot and 0 or 1;q.selling=false;touch() end,true,up and upBG)
-    button(r,7,6,spot and "卖出" or "做空",function() q.side=spot and 0 or -1;q.selling=spot;touch() end,true,not up and downBG)
+    button(r,1,6,spot and L("买入") or L("做多"),function() q.side=spot and 0 or 1;q.selling=false;touch() end,true,up and upBG)
+    button(r,7,6,spot and L("卖出") or L("做空"),function() q.side=spot and 0 or -1;q.selling=spot;touch() end,true,not up and downBG)
     r=row(t,true)
-    button(r,1,4,"市价",function() q.limit=false;q.trigger=0;q.error=nil;touch() end,true,not q.limit,"按当前参考价整笔成交")
-    button(r,5,4,"限价",function() q.limit=true;q.trigger=0;q.price=s.price;q.error=nil;touch() end,true,q.limit and q.trigger==0,"买入不高于限价，卖出不低于限价")
-    button(r,9,4,"条件单",function()
+    button(r,1,4,L("市价"),function() q.limit=false;q.trigger=0;q.error=nil;touch() end,true,not q.limit,L("按当前参考价整笔成交"))
+    button(r,5,4,L("限价"),function() q.limit=true;q.trigger=0;q.price=s.price;q.error=nil;touch() end,true,q.limit and q.trigger==0,L("买入不高于限价，卖出不低于限价"))
+    button(r,9,4,L("条件单"),function()
       q.limit=true;q.trigger=up and -1 or 1;q.price=clamp(floor(s.price*(1+0.01*q.trigger)+.5),1,10000000);q.error=nil;touch()
-    end,true,q.limit and q.trigger~=0,"自行选择涨至或跌至，收盘时继续保留")
+    end,true,q.limit and q.trigger~=0,L("自行选择涨至或跌至，收盘时继续保留"))
     if q.limit and q.trigger~=0 then
       r=row(t,true)
-      button(r,1,6,"涨至 ≥",function() q.trigger=1;touch() end,true,q.trigger==1,"价格大于等于触发价")
-      button(r,7,6,"跌至 ≤",function() q.trigger=-1;touch() end,true,q.trigger==-1,"价格小于等于触发价")
+      button(r,1,6,L("涨至 ≥"),function() q.trigger=1;touch() end,true,q.trigger==1,L("价格大于等于触发价"))
+      button(r,7,6,L("跌至 ≤"),function() q.trigger=-1;touch() end,true,q.trigger==-1,L("价格小于等于触发价"))
     end
     if not spot then leverage(t,q) end
     if q.limit then
-      stepper(t,q.trigger~=0 and "触发价" or "限价",q.price,ratio(s),10000000,function(v) q.price=v end)
-    else field(t,"价格",price(s,s.price).." Cr",shade.normal) end
-    stepper(t,"数量",q.qty,1,1000000,function(v) q.qty=v end)
+      stepper(t,q.trigger~=0 and L("触发价") or L("限价"),q.price,ratio(s),10000000,function(v) q.price=v end)
+    else field(t,L("价格"),price(s,s.price).." Cr",shade.normal) end
+    stepper(t,L("数量"),q.qty,1,1000000,function(v) q.qty=v end)
     percents(t,e.cap,function(v) q.qty=v end)
-    field(t,q.selling and "最多可卖" or "最多可开",group(e.cap).." "..unit(s))
+    field(t,q.selling and L("最多可卖") or L("最多可开"),group(e.cap).." "..unit(s))
     if not spot then
-      button(row(t,true),1,12,q.enableAuto and "开仓自动追保 · 开" or "开仓自动追保 · 关",function()
+      button(row(t,true),1,12,q.enableAuto and L("开仓自动追保 · 开") or L("开仓自动追保 · 关"),function()
         q.enableAuto=not q.enableAuto;q.error=nil;touch()
-      end,true,q.enableAuto,"成交后按本笔累计上限自动追加保证金，默认关闭。不会动用游戏钱包。")
+      end,true,q.enableAuto,L("成交后按本笔累计上限自动追加保证金，默认关闭。不会动用游戏钱包。"))
       if q.enableAuto then
         r=row(t,true)
-        text(r,1,5,"追保上限 Cr",shade.gold)
-        numeric(r,6,7,"追保上限",q.autoLimit,100,1000000000,function(n) q.autoLimit=n end)
-        line(t,"权益剩一半时补，不预扣。",shade.soft)
+        text(r,1,5,L("追保上限 Cr"),shade.gold)
+        numeric(r,6,7,L("追保上限"),q.autoLimit,100,1000000000,function(n) q.autoLimit=n end)
+        line(t,L("权益剩一半时补，不预扣。"),shade.soft)
       end
     end
-    field(t,"委托金额",cash(e.gross).." Cr")
-    if not spot then field(t,"所需保证金",cash(e.margin).." Cr") end
-    field(t,"手续费 0.1%",cash(e.fee).." Cr",shade.soft)
-    if not spot then field(t,"预估强平价",liqText(s,e.liq),shade.gold) end
-    field(t,e.credit and "预计到账" or (q.limit and not e.marketable and "预计冻结" or "预计占用"),cash(e.credit or e.occupy).." Cr",shade.aqua)
+    field(t,L("委托金额"),cash(e.gross).." Cr")
+    if not spot then field(t,L("所需保证金"),cash(e.margin).." Cr") end
+    field(t,L("手续费 0.1%"),cash(e.fee).." Cr",shade.soft)
+    if not spot then field(t,L("预估强平价"),liqText(s,e.liq),shade.gold) end
+    field(t,e.credit and L("预计到账") or (q.limit and not e.marketable and L("预计冻结") or L("预计占用")),cash(e.credit or e.occupy).." Cr",shade.aqua)
     if not e.error then
       if q.limit and q.trigger~=0 then
         local satisfied=q.trigger==1 and s.price>=q.price or q.trigger==-1 and s.price<=q.price
-        line(t,satisfied and "现价满足，下次报价可能触发。" or "到价按当期市价成交，可能跳价。",shade.gold)
-      elseif e.marketable then line(t,"限价已满足，按当前参考价成交。",shade.gold)
-      elseif not spot then line(t,fmt("逆向约 %.3f%% 强平，开仓费约为保证金的 %.1f%%。",75/q.lev,q.lev/10),shade.alert)
-      elseif s.kind==3 then line(t,"每手 100 单位，按汇率折合 Cr。",shade.soft)
-      elseif q.selling then line(t,"优先卖出本标的最早买入的现货。",shade.soft)
-      elseif p then line(t,"下方「补仓」可加到已有持仓。",shade.soft) end
+        line(t,satisfied and L("现价满足，下次报价可能触发。") or L("到价按当期市价成交，可能跳价。"),shade.gold)
+      elseif e.marketable then line(t,L("限价已满足，按当前参考价成交。"),shade.gold)
+      elseif not spot then line(t,fmt(L("逆向约 %.3f%% 强平，开仓费约为保证金的 %.1f%%。"),75/q.lev,q.lev/10),shade.alert)
+      elseif s.kind==3 then line(t,L("每手 100 单位，按汇率折合 Cr。"),shade.soft)
+      elseif q.selling then line(t,L("优先卖出本标的最早买入的现货。"),shade.soft)
+      elseif p then line(t,L("下方「补仓」可加到已有持仓。"),shade.soft) end
     end
   end
   if e.error then line(t,e.error,shade.alert) end
   local label=aim[e.cmd]
-  if e.limit and q.trigger~=0 then label=label:gsub("限价","条件") end
-  if editing then label="预览"..label.."  #"..p.ticket
-  elseif not q.selling then label=label.." · 开新仓" end
+  if e.limit and q.trigger~=0 then label=label:gsub(L("限价"),L("条件")) end
+  if editing then label=L("预览")..label.."  #"..p.ticket
+  elseif not q.selling then label=label..L(" · 开新仓") end
   local function submit()
     -- A deactivation and a click can arrive on the same frame. Do not submit
     -- the old preview when a text edit or a newer quote has yet to be drawn.
     if menu.data~=d or menu.editing or menu.dirty or q.error then
-      touch("行情或输入已变化，请核对最新预览。")
+      touch(L("行情或输入已变化，请核对最新预览。"))
       return
     end
     review(e.cmd,{qty=e.qty,lev=max(2,e.lev),ticket=editing and p.ticket or 0,
@@ -1234,17 +1289,17 @@ local function ticketPanel(t,s,d)
       trigger=e.limit and q.trigger or 0,autocap=not editing and q.side~=0 and q.enableAuto and q.autoLimit or 0})
   end
   local primary=editing and shade.action or (q.selling or q.side<0)==yes(d.red) and shade.sell or shade.buy
-  button(row(t,true),1,12,label,submit,not e.error,primary,"提交预览后，在顶部核对并确认")
+  button(row(t,true),1,12,label,submit,not e.error,primary,L("提交预览后，在顶部核对并确认"))
   if d.cash==0 and not editing and not q.selling then
-    button(row(t,true),1,12,"前往入金",function()
+    button(row(t,true),1,12,L("前往入金"),function()
       menu.banking=1;menu.wire.op="deposit";go(4)
-    end,true,shade.action,"前往银行上市 → 资金划转。需手动输入金额并再次确认。")
+    end,true,shade.action,L("前往银行上市 → 资金划转。需手动输入金额并再次确认。"))
   end
   if not editing then positionCard(t,s,d,p,picks,index) end
   if s.order~=0 then
     r=row(t,true)
-    text(r,1,8,(pausedOrder(s,d) and "暂停 " or "")..orderName[s.order].." "..group(s.size).." "..conditionText(s.trigger)..price(s,s.limit),shade.gold)
-    button(r,9,4,"撤单",function() review("cancel") end)
+    text(r,1,8,(pausedOrder(s,d) and L("暂停 ") or "")..orderName[s.order].." "..group(s.size).." "..conditionText(s.trigger)..price(s,s.limit),shade.gold)
+    button(r,9,4,L("撤单"),function() review("cancel") end)
   end
 end
 
@@ -1274,47 +1329,47 @@ local function placePanel(t,d,s,h)
     local a=d.survey
     local r=row(t,true)
     local mode=a and a.scope or 0
-    button(r,1,3,"公司基地",function() readPlaces(1) end,s.kind==1,mode==1)
-    button(r,4,3,"本地船厂",function() readPlaces(2) end,true,mode==2)
-    button(r,7,3,"全境空间站",function() readPlaces(3) end,true,mode==3)
+    button(r,1,3,L("公司基地"),function() readPlaces(1) end,s.kind==1,mode==1)
+    button(r,4,3,L("本地船厂"),function() readPlaces(2) end,true,mode==2)
+    button(r,7,3,L("全境空间站"),function() readPlaces(3) end,true,mode==3)
   local back=menu.placeReturn==7 and 7 or 1
-  button(r,10,3,back==7 and "返回资料" or "返回交易台",function() go(back) end)
-    if not a then line(t,"读取已发现的空间站…",shade.gold);return end
+  button(r,10,3,back==7 and L("返回资料") or L("返回交易台"),function() go(back) end)
+    if not a then line(t,L("读取已发现的空间站…"),shade.gold);return end
     local area=d.regions[a.region]
-    line(t,(area and area.title or "").."  ·  "..s.code.."   /   仅列出玩家已发现且可运转的站点。公司基地按实体站主取样，船厂按当前上市地取样。",shade.soft)
-    if (a.count or 0)==0 then line(t,"暂无已发现的同类空间站。可以切换上面的范围。",shade.gold);return end
+    line(t,(area and area.title or "").."  ·  "..s.code..L("   /   仅列出玩家已发现且可运转的站点。公司基地按实体站主取样，船厂按当前上市地取样。"),shade.soft)
+    if (a.count or 0)==0 then line(t,L("暂无已发现的同类空间站。可以切换上面的范围。"),shade.gold);return end
     local function jump(v)
         menu.placepage=1
         send("place",clamp(v,1,a.count))
     end
     r=row(t,true,shade.low)
     button(r,1,1,"−10",function() jump(a.number-10) end,a.number>1)
-    button(r,2,1,"上一站",function() jump(a.number-1) end,a.number>1)
-    text(r,3,8,a.number.." / "..a.count.."    "..a.title.."    "..a.code.."    "..a.area..(yes(a.head) and "   [总部]" or ""),shade.aqua,"center")
-    button(r,11,1,"下一站",function() jump(a.number+1) end,a.number<a.count)
+    button(r,2,1,L("上一站"),function() jump(a.number-1) end,a.number>1)
+    text(r,3,8,a.number.." / "..a.count.."    "..a.title.."    "..a.code.."    "..a.area..(yes(a.head) and L("   [总部]") or ""),shade.aqua,"center")
+    button(r,11,1,L("下一站"),function() jump(a.number+1) end,a.number<a.count)
     button(r,12,1,"+10",function() jump(a.number+10) end,a.number<a.count)
-    line(t,"站主 "..a.owner.."    结构 "..(a.health or 0).."%    在岗 "..group(a.workers).." 人    住宿 "..group(a.beds).." 人    满产需 "..group(a.ideal).." 人    劳动力加成 "..fmt("%.1f%%",(a.bonus or 0)*100))
-    line(t,"星区人口 "..(a.population and group(a.population) or "未取得").."    当地招工加成 "..(a.recruitment and fmt("%+.1f%%",a.recruitment*100) or "未取得").."    统计口径与站内劳动力分开。",shade.soft)
+    line(t,L("站主 ")..a.owner..L("    结构 ")..(a.health or 0)..L("%    在岗 ")..group(a.workers)..L(" 人    住宿 ")..group(a.beds)..L(" 人    满产需 ")..group(a.ideal)..L(" 人    劳动力加成 ")..fmt("%.1f%%",(a.bonus or 0)*100))
+    line(t,L("星区人口 ")..(a.population and group(a.population) or L("未取得"))..L("    当地招工加成 ")..(a.recruitment and fmt("%+.1f%%",a.recruitment*100) or L("未取得"))..L("    统计口径与站内劳动力分开。"),shade.soft)
     if a.crew and #a.crew>0 then
         local list={}
-        for _,race in ipairs(a.crew) do list[#list+1]=(race.name or "其他").." "..group(race.n).." / "..group(race.cap) end
-        line(t,"各族在岗 / 床位    "..table.concat(list,"    "),shade.soft)
+        for _,race in ipairs(a.crew) do list[#list+1]=(race.name or L("其他")).." "..group(race.n).." / "..group(race.cap) end
+        line(t,L("各族在岗 / 床位    ")..table.concat(list,"    "),shade.soft)
     end
-    line(t,"挂买、挂卖为当下可交易的物资量。实收、实发统计上个 "..(a.span or 0).." 游戏分钟窗口中观测到的交付，不用库存差反推成交。",shade.gold)
+    line(t,L("挂买、挂卖为当下可交易的物资量。实收、实发统计上个 ")..(a.span or 0)..L(" 游戏分钟窗口中观测到的交付，不用库存差反推成交。"),shade.gold)
     local lines=a.rows or {}
-    if #lines==0 then line(t,"暂无货物或交易数据。",shade.soft);return end
+    if #lines==0 then line(t,L("暂无货物或交易数据。"),shade.soft);return end
     local first,last=pager(t,"placepage",#lines,max(3,floor((h-t:getFullHeight())/menu.step)-3))
     r=row(t,false,shade.low)
-    text(r,1,2,"物资",shade.aqua)
-    text(r,3,2,"在库 / 目标",shade.aqua,"right")
-    text(r,5,1,"水位",shade.aqua,"right")
-    text(r,6,1,"挂买",shade.aqua,"right")
-    text(r,7,1,"买价 Cr",shade.aqua,"right")
-    text(r,8,1,"挂卖",shade.aqua,"right")
-    text(r,9,1,"卖价 Cr",shade.aqua,"right")
-    text(r,10,1,"实收",shade.aqua,"right")
-    text(r,11,1,"实发",shade.aqua,"right")
-    text(r,12,1,"缺口",shade.aqua,"right")
+    text(r,1,2,L("物资"),shade.aqua)
+    text(r,3,2,L("在库 / 目标"),shade.aqua,"right")
+    text(r,5,1,L("水位"),shade.aqua,"right")
+    text(r,6,1,L("挂买"),shade.aqua,"right")
+    text(r,7,1,L("买价 Cr"),shade.aqua,"right")
+    text(r,8,1,L("挂卖"),shade.aqua,"right")
+    text(r,9,1,L("卖价 Cr"),shade.aqua,"right")
+    text(r,10,1,L("实收"),shade.aqua,"right")
+    text(r,11,1,L("实发"),shade.aqua,"right")
+    text(r,12,1,L("缺口"),shade.aqua,"right")
     for i=first,last do
         local v=lines[i]
         local q=v.quote or {}
@@ -1343,21 +1398,21 @@ end
 local function observed(n) return tonumber(n) and group(tonumber(n)) or "—" end
 local function sovereign(rows,r)
   if not r then return end
-  fact(rows,(r.title or "派系待确认").."  /  "..(r.venue or "交易所待确认").."  ·  "..(r.currency or "Cr"),shade.aqua,shade.low)
-  fact(rows,"控制星区 "..observed(r.land).."    在航主力舰 "..observed(r.military).."    船厂 "..observed(r.yards).." 座    在建 / 排队 "..observed(r.building).." / "..observed(r.queued))
-  fact(rows,"上市基地 "..observed(r.plants).."    开工 "..observed(r.running).." / "..observed(r.capacity).." 模块    在岗 "..observed(r.staff).." 人    满产需 "..observed(r.ideal).." 人")
-  fact(rows,"原料目标覆盖 "..((r.links or 0)>0 and r.buffer and fmt("%.1f%%",r.buffer*100) or "—").."    造船物资缺口 "..((r.parts or 0)>0 and r.shortage and fmt("%.1f%%",r.shortage*100) or "—").."    战事烈度 "..(r.intensity and fmt("%.1f%%",r.intensity*100) or "—"),shade.soft)
-  fact(rows,"近一游戏小时主力舰被毁 "..observed(r.warLost).."    运输及采矿船被毁 "..observed(r.tradeLost).."    同类新造 "..observed(r.deliveries).."    损失 / 交付估值 "..((r.replacement or -1)>=0 and fmt("%.2f×",r.replacement) or "无交付样本"),shade.soft)
-  fact(rows,"监测样本中对外来承运商净售出估值 "..(r.flow and cash(r.flow,true) or "—").." Cr。非完整进出口额。",shade.soft)
+  fact(rows,(r.title or L("派系待确认")).."  /  "..(r.venue or L("交易所待确认")).."  ·  "..(r.currency or "Cr"),shade.aqua,shade.low)
+  fact(rows,L("控制星区 ")..observed(r.land)..L("    在航主力舰 ")..observed(r.military)..L("    船厂 ")..observed(r.yards)..L(" 座    在建 / 排队 ")..observed(r.building).." / "..observed(r.queued))
+  fact(rows,L("上市基地 ")..observed(r.plants)..L("    开工 ")..observed(r.running).." / "..observed(r.capacity)..L(" 模块    在岗 ")..observed(r.staff)..L(" 人    满产需 ")..observed(r.ideal)..L(" 人"))
+  fact(rows,L("原料目标覆盖 ")..((r.links or 0)>0 and r.buffer and fmt("%.1f%%",r.buffer*100) or "—")..L("    造船物资缺口 ")..((r.parts or 0)>0 and r.shortage and fmt("%.1f%%",r.shortage*100) or "—")..L("    战事烈度 ")..(r.intensity and fmt("%.1f%%",r.intensity*100) or "—"),shade.soft)
+  fact(rows,L("近一游戏小时主力舰被毁 ")..observed(r.warLost)..L("    运输及采矿船被毁 ")..observed(r.tradeLost)..L("    同类新造 ")..observed(r.deliveries)..L("    损失 / 交付估值 ")..((r.replacement or -1)>=0 and fmt("%.2f×",r.replacement) or L("无交付样本")),shade.soft)
+  fact(rows,L("监测样本中对外来承运商净售出估值 ")..(r.flow and cash(r.flow,true) or "—")..L(" Cr。非完整进出口额。"),shade.soft)
   fact(rows,r.fxnote,shade.gold)
 end
 
 -- Components are game-state signals in approximate basis points before caps.
-local factors={{"bid","出厂报价"},{"inventory","库存"},{"opening","开盘校正"},{"run","开工缺料"},{"fleet","造舰军需"},{"construction","建站"},
-  {"front","战线"},{"diplomacy","外交商路"},{"competition","玩家竞争"},{"energy","电价"},{"attack","舰队与受袭"},
-  {"hq","总部"},{"input","原料成本"},{"clients","下游需求"},{"operations","劳力与仓储"},{"peers","同业"},{"mood","市场情绪"},{"flag","属地变化"},{"war","战事预期"},{"freight","物流损失"},
-    {"yard","造船缺料"},{"news","消息溢价"},{"value","估值回归"},{"trend","趋势"},{"maker","流动性"},
-    {"network","运营规模"},{"territory","XEN 扩张"},{"supply","矿硅补给"}}
+local factors={{"bid",L("出厂报价")},{"inventory",L("库存")},{"opening",L("开盘校正")},{"run",L("开工缺料")},{"fleet",L("造舰军需")},{"construction",L("建站")},
+  {"front",L("战线")},{"diplomacy",L("外交商路")},{"competition",L("玩家竞争")},{"energy",L("电价")},{"attack",L("舰队与受袭")},
+  {"hq",L("总部")},{"input",L("原料成本")},{"clients",L("下游需求")},{"operations",L("劳力与仓储")},{"peers",L("同业")},{"mood",L("市场情绪")},{"flag",L("属地变化")},{"war",L("战事预期")},{"freight",L("物流损失")},
+    {"yard",L("造船缺料")},{"news",L("消息溢价")},{"value",L("估值回归")},{"trend",L("趋势")},{"maker",L("流动性")},
+    {"network",L("运营规模")},{"territory",L("XEN 扩张")},{"supply",L("矿硅补给")},{"funds",L("席位净买卖")},{"lanes",L("航路遇险")},{"launch",L("船坞交付")}}
 local function drivers(s)
   local values=type(s.drivers)=="table" and s.drivers or {}
   local hits={}
@@ -1370,8 +1425,8 @@ local function drivers(s)
 end
 local function showFactors(rows,s,d)
   local hits=drivers(s)
-  if #hits==0 then fact(rows,"本轮没有足够的可比变化。",shade.soft);return end
-  fact(rows,"本轮影响   /   限幅前估算，100 基点约为 1%。价格还受估值、溢价衰减与限幅影响。",shade.aqua,shade.low)
+  if #hits==0 then fact(rows,L("本轮没有足够的可比变化。"),shade.soft);return end
+  fact(rows,L("本轮影响   /   限幅前估算，100 基点约为 1%。价格还受估值、溢价衰减与限幅影响。"),shade.aqua,shade.low)
   for i=1,#hits,3 do
     local cells={}
     for j=i,min(#hits,i+2) do
@@ -1384,65 +1439,66 @@ end
 local function issuerFacts(rows,s,d,region)
   local quoted=(s.samples or 0)>0
   if s.network then
-    local basis=s.network=="haul" and ("中大型矿运船 "..observed(region and region.tradeCount).." 艘") or ("船厂及码头 "..observed(s.plants).." 座")
-    fact(rows,"主营  "..(s.good or "待采样").."   ·   "..basis.."   ·   按运营数据估值")
-    fact(rows,"上市地  "..(region and region.title or "待核实").."    模拟股本 "..observed(s.shares).." 股",shade.aqua)
+    local basis=s.network=="haul" and (L("中大型矿运船 ")..observed(region and region.tradeCount)..L(" 艘")) or (L("船厂及码头 ")..observed(s.plants)..L(" 座"))
+    fact(rows,L("主营  ")..(s.good or L("待采样")).."   ·   "..basis..L("   ·   按运营数据估值"))
+    fact(rows,L("上市地  ")..(region and region.title or L("待核实"))..L("    模拟股本 ")..observed(s.shares)..L(" 股"),shade.aqua)
     fact(rows,s.detail,shade.aqua)
   else
-    fact(rows,"主营  "..(s.good or "待采样").."   ·   "..observed(s.samples).." 座报价站   ·   工厂均价 "..(quoted and s.ask and cash(s.ask) or "—").." Cr   ·   库存 "..(quoted and observed(s.stock) or "—"))
-    fact(rows,"上市地  "..(region and region.title or "待核实").."    基地 "..observed(s.plants).." 座    模拟股本 "..observed(s.shares).." 股",shade.aqua)
+    fact(rows,L("主营  ")..(s.good or L("待采样")).."   ·   "..observed(s.samples)..L(" 座报价站   ·   工厂均价 ")..(quoted and s.ask and cash(s.ask) or "—")..L(" Cr   ·   库存 ")..(quoted and observed(s.stock) or "—"))
+    fact(rows,L("上市地  ")..(region and region.title or L("待核实"))..L("    基地 ")..observed(s.plants)..L(" 座    模拟股本 ")..observed(s.shares)..L(" 股"),shade.aqua)
   end
-  fact(rows,s.hq and s.hq~="" and s.hq or "总部待核实，暂用汇总数据。",(s.stress or 0)>0 and shade.alert or shade.soft)
-  if not s.network then fact(rows,"属地 "..(s.hostName or "待定").."    站主 "..(s.ownerName or "待核实")..(yes(s.contested) and "    争夺中" or "")) end
+  fact(rows,s.hq and s.hq~="" and s.hq or L("总部待核实，暂用汇总数据。"),(s.stress or 0)>0 and shade.alert or shade.soft)
+  if not s.network then fact(rows,L("属地 ")..(s.hostName or L("待定"))..L("    站主 ")..(s.ownerName or L("待核实"))..(yes(s.contested) and L("    争夺中") or "")) end
   if (s.proposed or 0)>0 and d.regions[s.proposed] then
-    fact(rows,"拟转至 "..(d.regions[s.proposed].venue or "待确认交易所").."   稳定复核 "..(s.stable or 0).." / 3",shade.gold)
+    fact(rows,L("拟转至 ")..(d.regions[s.proposed].venue or L("待确认交易所"))..L("   稳定复核 ")..(s.stable or 0).." / 3",shade.gold)
   else fact(rows,s.transfer,shade.gold) end
-  if s.analogy then fact(rows,"现实类比  "..s.analogy,shade.gold) end
-  if not quoted and not s.network then fact(rows,"暂未取得有效工厂报价，均价与库存留空。逐站账本只列出你已发现的运营站点。",shade.gold) end
-  if yes(s.small) then fact(rows,"小盘板  /  样本较少，单站停产可能直接停牌。",shade.alert) end
+  if s.analogy then fact(rows,L("现实类比  ")..s.analogy,shade.gold) end
+  if not quoted and not s.network then fact(rows,L("暂未取得有效工厂报价，均价与库存留空。逐站账本只列出你已发现的运营站点。"),shade.gold) end
+  if yes(s.small) then fact(rows,L("小盘板  /  样本较少，单站停产可能直接停牌。"),shade.alert) end
   local v=s.valuation
   if type(v)=="table" and v.fair and v.target then
-    fact(rows,"经营估值 "..cash(v.fair).."    预期溢价 "..(v.premium and fmt("%+.2f%%",v.premium/100) or "—").."    预期价 "..cash(v.target).."    虚拟深度 "..observed(v.depth),shade.gold)
-    fact(rows,"按产能、开工与供需平滑估算。资金池依据估值差与均线调节。",shade.soft)
-  else fact(rows,"经营估值  —  等待有效的生产与供需样本。",shade.soft) end
+    fact(rows,L("经营估值 ")..cash(v.fair)..L("    预期溢价 ")..(v.premium and fmt("%+.2f%%",v.premium/100) or "—")..L("    预期价 ")..cash(v.target)..L("    虚拟深度 ")..observed(v.depth),shade.gold)
+    fact(rows,L("按产能、开工与供需平滑估算。资金池依据估值差与均线调节。"),shade.soft)
+  else fact(rows,L("经营估值  —  等待有效的生产与供需样本。"),shade.soft) end
   if s.network then
     showFactors(rows,s,d)
-    fact(rows,s.network=="yard" and "上游  能量电池、矿石、硅" or "下游  XEN 自动造舰",shade.aqua)
+    fact(rows,s.network=="yard" and L("上游  能量电池、矿石、硅") or L("下游  XEN 自动造舰"),shade.aqua)
     fact(rows,s.hint,shade.gold)
     return
   end
-  local fg=(s.ratio or -1)>=0 and fmt("%.1f%%",s.ratio*100) or "未取得"
-  fact(rows,"物资目标水位 "..fg.."    在岗 "..observed(s.staff).."    床位 "..observed(s.homes).."    满产需 "..observed(s.ideal),shade.soft)
-  if (d.span or 0)>0 then fact(rows,"主营物资 · 上个 "..d.span.." 游戏分钟窗口监测    实收 "..observed(s.bought).."    实发 "..observed(s.sold),shade.soft) end
+  local fg=(s.ratio or -1)>=0 and fmt("%.1f%%",s.ratio*100) or L("未取得")
+  fact(rows,L("物资目标水位 ")..fg..L("    在岗 ")..observed(s.staff)..L("    床位 ")..observed(s.homes)..L("    满产需 ")..observed(s.ideal),shade.soft)
+  if (d.span or 0)>0 then fact(rows,L("主营物资 · 上个 ")..d.span..L(" 游戏分钟窗口监测    实收 ")..observed(s.bought)..L("    实发 ")..observed(s.sold),shade.soft) end
   local y=s.yardInput
   if type(y)=="table" then
-    fact(rows,"本地船厂采购 "..(s.good or "主营物资").."    在库 "..observed(y.stored).." / "..observed(y.target).."    挂买 "..observed(y.requested).."    实收 "..observed(y.received),shade.aqua)
+    fact(rows,L("本地船厂采购 ")..(s.good or L("主营物资"))..L("    在库 ")..observed(y.stored).." / "..observed(y.target)..L("    挂买 ")..observed(y.requested)..L("    实收 ")..observed(y.received),shade.aqua)
   end
   showFactors(rows,s,d)
-  fact(rows,"上游  "..(s.materials and s.materials~="" and s.materials or "暂无可识别的模块原料"))
-  fact(rows,"下游  "..(s.clients and s.clients~="" and (s.clients.." 等 "..observed(s.clientCount).." 家本地企业") or "暂无可比的本地上市客户"))
-  fact(rows,"敌方主力覆盖 "..observed(s.exposure).." 站   停机 "..observed(s.paused).." 模块   仓满 "..observed(s.storage).." 模块",shade.soft)
+  fact(rows,L("上游  ")..(s.materials and s.materials~="" and s.materials or L("暂无可识别的模块原料")))
+  fact(rows,L("下游  ")..(s.clients and s.clients~="" and (s.clients..L(" 等 ")..observed(s.clientCount)..L(" 家本地企业")) or L("暂无可比的本地上市客户")))
+  fact(rows,L("敌方主力覆盖 ")..observed(s.exposure)..L(" 站   停机 ")..observed(s.paused)..L(" 模块   仓满 ")..observed(s.storage)..L(" 模块"),shade.soft)
   fact(rows,s.hint,shade.gold)
 end
 local function profileRows(s,d,region)
   local rows={}
   if d.related[1] then fact(rows,headline(d.related[1]),colors[d.related[1].category] or shade.soft) end
   if s.ref then
-    local band=s.ceiling and s.bottom and ("      涨停  "..price(s,s.ceiling).."      跌停  "..price(s,s.bottom)) or ""
-    if s.kind==2 and region then band="      指数较前收下跌 7% 时本所熔断" end
-    fact(rows,"前收  "..price(s,s.ref)..band,shade.gold)
+    local band=s.ceiling and s.bottom and (L("      涨停  ")..price(s,s.ceiling)..L("      跌停  ")..price(s,s.bottom)) or ""
+    if s.kind==2 and region then band=L("      指数较前收下跌 7% 时本所熔断") end
+    fact(rows,L("前收  ")..price(s,s.ref)..band,shade.gold)
   end
   if s.kind==1 then issuerFacts(rows,s,d,region) end
-  fact(rows,s.why or "等待该品种的报价依据。")
+  if region and region.lens then fact(rows,region.code.." · "..region.lens.note,shade.aqua) end
+  fact(rows,s.why or L("等待该品种的报价依据。"))
   if not s.network then fact(rows,s.detail,shade.soft) end
   if region then
-    fact(rows,(region.code or "").."  "..(region.report or "等待交易所报告"),shade.soft)
-    fact(rows,"本所最新报价  上涨 "..observed(region.up).." 家   下跌 "..observed(region.down).." 家   敌对贸易派系 "..observed(region.enemies).." 个",shade.soft)
+    fact(rows,(region.code or "").."  "..(region.report or L("等待交易所报告")),shade.soft)
+    fact(rows,L("本所最新报价  上涨 ")..observed(region.up)..L(" 家   下跌 ")..observed(region.down)..L(" 家   敌对贸易派系 ")..observed(region.enemies)..L(" 个"),shade.soft)
   end
-  if s.kind==4 then fact(rows,"到期自动现金结算，未成交委托同时撤回。无实物交割。",shade.gold) end
+  if s.kind==4 then fact(rows,L("到期自动现金结算，未成交委托同时撤回。无实物交割。"),shade.gold) end
   if s.kind==2 or s.kind==3 then sovereign(rows,region) end
   if s.kind==3 then
-    fact(rows,"1 手等于 100 单位。成交金额按每手折算，汇率保留四位小数。",shade.soft)
+    fact(rows,L("1 手等于 100 单位。成交金额按每手折算，汇率保留四位小数。"),shade.soft)
     if s.quoteCountry then sovereign(rows,d.regions[s.quoteCountry]) end
   end
   return rows
@@ -1451,20 +1507,25 @@ local function company(t,s,d,h,expanded)
   local region=d.regions[s.region]
   local r=row(t,true,shade.low)
   text(r,1,6,tipName(s,d),shade.aqua)
-  button(r,7,3,"相关消息 "..#d.related,openRelated,true,shade.focus,headline(d.related[1]),shade.gold)
-  button(r,10,3,expanded and "返回交易台" or "展开资料",function()
+  button(r,7,3,L("相关消息 ")..#d.related,openRelated,true,shade.focus,headline(d.related[1]),shade.gold)
+  button(r,10,3,expanded and L("返回交易台") or L("展开资料"),function()
     if expanded then go(1) else menu.detailPage=1;go(7) end
   end,true,shade.focus)
   if region and s.kind<=3 then
     r=row(t,true)
-    button(r,1,4,"逐站账本",function() readPlaces(1) end,s.kind==1 and s.network~="haul",false,"查看已发现基地的目标库存、买卖盘、实际交付和劳动力")
-    button(r,5,4,"本地船厂",function() readPlaces(2) end)
-    button(r,9,4,"全境空间站",function() readPlaces(3) end)
+    button(r,1,3,L("逐站账本"),function() readPlaces(1) end,s.kind==1 and s.network~="haul",false,L("查看已发现基地的目标库存、买卖盘、实际交付和劳动力"))
+    button(r,4,3,L("本地船厂"),function() readPlaces(2) end)
+    button(r,7,3,L("全境空间站"),function() readPlaces(3) end)
+    button(r,10,3,L("势力资料"),function() menu.country=s.region;menu.lorePage=1;go(10) end,true,shade.focus)
+    if expanded and s.kind==1 then
+      r=row(t,true);hqButton(r,1,3,d)
+      text(r,4,9,s.hq or "",shade.aqua)
+    end
   end
   local ok,rows=pcall(profileRows,s,d,region)
   if not ok then
     DebugError("X4M|PROFILE| "..s.code.." "..tostring(rows))
-    line(t,"本轮资料有缺项，等待下一次采样。仍可切换标的或查看站点。",shade.gold)
+    line(t,L("本轮资料有缺项，等待下一次采样。仍可切换标的或查看站点。"),shade.gold)
     return
   end
   -- One candle leaves most of the column free. As soon as a graph is created
@@ -1485,7 +1546,7 @@ end
 -- One matching policy for both the desk and the optional local bridge. A
 -- linked story is context for the player. It never feeds a price a second time.
 local function relatedBy(s,topic,market)
-  if s.id==topic.id then return "直接" end
+  if s.id==topic.id then return L("直接") end
   local here=market>0 and market==s.region
   local origin=market>0 and market==s.origin
   local same=s.product and s.product==topic.product
@@ -1494,33 +1555,33 @@ local function relatedBy(s,topic,market)
   end
   if s.kind==1 then
     if topic.kind==2 then
-      if here then return "本所" end
-      if origin then return "原属市场" end
-      if s.sector and topic.sector==s.sector then return "行业" end
+      if here then return L("本所") end
+      if origin then return L("原属市场") end
+      if s.sector and topic.sector==s.sector then return L("行业") end
     elseif topic.kind==4 then
-      if same then return "产品期货" end
-      if consumes(s,topic.product) then return "原料期货" end
+      if same then return L("产品期货") end
+      if consumes(s,topic.product) then return L("原料期货") end
     elseif topic.kind==1 then
       if here or origin or (s.origin and s.origin==topic.origin) then
-        if (s.network=="yard" and topic.network=="haul") or consumes(s,topic.product) then return "上游" end
-        if (s.network=="haul" and topic.network=="yard") or consumes(topic,s.product) then return "下游" end
+        if (s.network=="yard" and topic.network=="haul") or consumes(s,topic.product) then return L("上游") end
+        if (s.network=="haul" and topic.network=="yard") or consumes(topic,s.product) then return L("下游") end
       end
-      if same then return "同品种" end
-    elseif topic.kind==3 and (here or topic.quoteCountry==s.region) then return "本币" end
+      if same then return L("同品种") end
+    elseif topic.kind==3 and (here or topic.quoteCountry==s.region) then return L("本币") end
   elseif s.kind==2 then
     if s.sector then
-      if topic.kind==1 and topic.sector==s.sector then return "行业成分" end
+      if topic.kind==1 and topic.sector==s.sector then return L("行业成分") end
     elseif (s.region or 0)>0 then
-      if here then return topic.kind==1 and "成分股" or "本所" end
+      if here then return topic.kind==1 and L("成分股") or L("本所") end
     elseif s.code=="XSE-ALL" then
-      if topic.kind==1 then return "成分股" elseif topic.kind==2 then return "市场" end
+      if topic.kind==1 then return L("成分股") elseif topic.kind==2 then return L("市场") end
     end
   elseif s.kind==3 and market>0 then
-    if here then return s.quoteCountry and "基准币" or "本币" end
-    if s.quoteCountry==market then return "计价币" end
+    if here then return s.quoteCountry and L("基准币") or L("本币") end
+    if s.quoteCountry==market then return L("计价币") end
   elseif s.kind==4 and topic.kind==1 then
-    if same then return "生产商" end
-    if consumes(topic,s.product) then return "下游" end
+    if same then return L("生产商") end
+    if consumes(topic,s.product) then return L("下游") end
   end
 end
 -- History is persisted across versions. A station or instrument can vanish, and
@@ -1549,19 +1610,40 @@ local function cleanNews(d,web)
     local category=integer(n.category,0)
     local story={id=d.items[id] and id or 0,minute=minute,asof=integer(n.asof,minute),
       category=streams[category] and category or 0,source=field(n.source,""),key=field(n.key,""),
-      text=field(n.text,"此条快讯的正文不可用。")}
+      text=field(n.text,L("此条快讯的正文不可用。"))}
     local topic=d.items[story.id]
+    -- Route new and saved reports by their stable event key. Keep a fallback
+    -- for pre-key station reports. The web desk receives this same classification.
+    local key=story.key
+    if key:find("^INT%-") or key:find("^DIP%-") then story.beat=6
+    elseif key:find("^ECO%-") or key:find("^ops%-") or key:find("%-BUILD%-") or key:find("%-stock%-") or
+           key:find("%-orders%-") or key:find("%-brief%-") or story.source==L("产业监测") or story.source==L("商业电讯") or
+           story.source==L("船厂采购") or story.source==L("产能监测") then story.beat=7
+    elseif key:find("%-LANE%-") or key:find("%-claim%-") or key:find("%-damage%-") or key:find("%-invasion%-") or
+           key:find("%-sensor%-") or key:find("%-clear%-") or key:find("^F%-") or story.source==L("雷达直报") or
+           story.source==L("战损核验") or story.source==L("星区通讯") or story.source:find(L(" 单方战报"),1,true) then story.beat=8
+    elseif key:find("^TAPE%-") then story.beat=10 end
+    if story.category==2 and (key:find("^INT%-EASE") or story.source==L("商会传闻") or story.source==L("道听途说")) then story.rumour=true end
+    if not web and story.key:find("^TAPE%-") then
+      local key=integer(n.seat,0)
+      if key>0 then
+        for _,v in ipairs(d.league or {}) do
+          if 10*v.home+v.role==key then story.seat=key;break end
+        end
+      end
+    end
     if yes(n.personal) then story.personal=true end
     if topic and story.category~=4 and not story.personal then
       story.market=integer(n.market,topic.region or 0)
       if web then
         -- A snapshot supports browsing every quote without additional pipe
         -- traffic. Repeated reports on the same subject share a single lookup.
-        local key=story.id.."/"..story.market
+      local key=story.id.."/"..story.market.."/"..integer(n.other,0)
         if not cache[key] then
           local links={}
           for _,s in ipairs(d.items) do
             local tag=relatedBy(s,topic,story.market)
+            if not tag and integer(n.other,0)>0 then tag=relatedBy(s,topic,integer(n.other,0)) end
             if tag then links["s"..s.id]=tag end
           end
           cache[key]=links
@@ -1569,6 +1651,7 @@ local function cleanNews(d,web)
         story.links=cache[key]
       elseif d.items[d.selected] then
         story.reason=relatedBy(d.items[d.selected],topic,story.market)
+        if not story.reason and integer(n.other,0)>0 then story.reason=relatedBy(d.items[d.selected],topic,integer(n.other,0)) end
         if story.reason then table.insert(d.related,1,story) end
       end
     end
@@ -1578,7 +1661,13 @@ local function cleanNews(d,web)
 end
 local function newsSource(n)
     if n.source and n.source~="" then return n.source end
-    return streams[n.category] or "交易所"
+    return streams[n.category] or L("交易所")
+end
+local function channelMatch(n,channel)
+  if channel==0 then return true end
+  if channel==2 then return n.category==2 and not n.rumour end
+  if channel==9 then return n.rumour end
+  return channel==n.category or channel==n.beat or (channel==4 and n.personal)
 end
 local function showNews(t,d,narrow,rows,expanded)
   local items={}
@@ -1587,15 +1676,15 @@ local function showNews(t,d,narrow,rows,expanded)
     local n=d.news[j]
     local match
     if related then
-      match=n.reason and (not expanded or menu.relationScope==0 or (menu.relationScope==1 and n.reason=="直接") or (menu.relationScope==2 and n.reason~="直接"))
+      match=n.reason and (not expanded or menu.relationScope==0 or (menu.relationScope==1 and n.reason==L("直接")) or (menu.relationScope==2 and n.reason~=L("直接")))
     elseif narrow then match=n.category~=4
-    else match=menu.channel==0 or menu.channel==n.category end
+    else match=channelMatch(n,menu.channel) end
     if match then
       items[#items+1]=n
     end
   end
   if #items==0 then
-    line(t,related and "此范围暂无相关消息，其他消息可在「星海新闻」查看。" or narrow and "暂无市场快讯。账户消息请到「星海新闻 → 账户」查看。" or "此频道暂无消息。",shade.soft)
+    line(t,related and L("此范围暂无相关消息，其他消息可在「星海新闻」查看。") or narrow and L("暂无市场快讯。账户消息请到「星海新闻 → 钱包有话说」查看。") or L("此频道暂无消息。"),shade.soft)
     return
   end
   local first,last=pager(t,narrow and "feedpage" or "subpage",#items,rows)
@@ -1604,83 +1693,87 @@ local function showNews(t,d,narrow,rows,expanded)
     local id=n.id
     local c=colors[n.category] or shade.soft
     local label=stamp(n.minute).."  "..newsSource(n)
-    local prefix=n.asof<n.minute and ("[发生 "..stamp(n.asof).."] ") or ""
+    local prefix=n.asof<n.minute and (L("[发生 ")..stamp(n.asof).."] ") or ""
     if related then prefix="["..n.reason.." · "..d.items[id].code.."]  "..prefix end
     if menu.plainNews then
       line(t,label.."   "..prefix..n.text,c)
     else
       local linked=id>0 and d.items[id]~=nil and (not related or id~=d.selected)
-      local r=row(t,linked)
+      local focus=not narrow and n.seat or nil
+      local r=row(t,linked or focus~=nil)
       if linked then
         button(r,1,2,label,function() choose(id) end,true,false,n.key.."   "..n.text,c)
       else text(r,1,2,label,c) end
-      text(r,3,10,prefix..n.text,c,"left",n.key.."   "..prefix..n.text)
+      text(r,3,focus and 8 or 10,prefix..n.text,c,"left",n.key.."   "..prefix..n.text)
+      if focus then
+        button(r,11,2,L("看席位"),function() board(d,nil,focus) end,true,shade.focus,L("查看该席位最新披露，当前持仓可能已变化。"))
+      end
     end
   end
 end
 local function relatedPage(t,s,d,h)
   local r=row(t,true,shade.low)
-  text(r,1,9,s.code.."  "..s.name.."   /   相关消息 "..#d.related.." 条",shade.aqua,"left",nil,true)
+  text(r,1,9,s.code.."  "..s.name..L("   /   相关消息 ")..#d.related..L(" 条"),shade.aqua,"left",nil,true)
   local back=menu.newsReturn==7 and 7 or 1
-  button(r,10,3,back==7 and "返回资料" or "返回交易台",function() go(back) end,true,shade.focus)
+  button(r,10,3,back==7 and L("返回资料") or L("返回交易台"),function() go(back) end,true,shade.focus)
   r=row(t,true)
-  for i,label in ipairs({"全部相关","直接报道","关联动态"}) do
+  for i,label in ipairs({L("全部相关"),L("直接报道"),L("关联动态")}) do
     local channel=i-1
     button(r,1+channel*3,3,label,function() menu.relationScope=channel;menu.subpage=1;rerender() end,true,menu.relationScope==channel)
   end
-  button(r,10,3,"全市场新闻",function() menu.channel=0;go(3) end)
-  line(t,"点左侧消息来源可切换到关联品种。关联标签仅标记信息来源，传闻与战报仍需核验。",shade.soft)
+  button(r,10,3,L("全市场新闻"),function() menu.channel=0;go(3) end)
+  line(t,L("点左侧消息来源可切换到关联品种。关联标签仅标记信息来源，传闻与战报仍需核验。"),shade.soft)
   showNews(t,d,false,max(1,floor((h-t:getFullHeight())/menu.step)-1),true)
 end
 local function positions(t,d,small,rows)
   if #d.positions==0 then
-    line(t,"暂无持仓。右侧下单后在顶部确认，成交后可在这里逐笔管理。",shade.soft)
+    line(t,L("暂无持仓。右侧下单后在顶部确认，成交后可在这里逐笔管理。"),shade.soft)
     return
   end
   local r=row(t)
-  text(r,1,3,"标的 · 仓位",shade.soft);text(r,4,2,"持有数量",shade.soft,"right")
-  text(r,6,2,"持仓均价",shade.soft,"right");text(r,8,3,"浮盈 / 收益率",shade.soft,"right")
-  text(r,11,2,"操作",shade.soft,"center")
+  text(r,1,3,L("标的 · 仓位"),shade.soft);text(r,4,2,L("持有数量"),shade.soft,"right")
+  text(r,6,2,L("持仓均价"),shade.soft,"right");text(r,8,3,L("浮盈 / 收益率"),shade.soft,"right")
+  text(r,11,2,L("操作"),shade.soft,"center")
   local first,last=pager(t,small and "pospage" or "subpage",#d.positions,rows)
   for i=first,last do
     local p=d.positions[i]
     local s=d.items[p.symbol]
-    local hint=s.name.." #"..p.ticket.."  "..sideName(p).."  现价 "..(s.unpriced and "待报价" or price(s,s.price))..
-      "  占用 "..cash(p.margin).." Cr"..(p.side~=0 and "  强平价 "..liqText(s,p.liq) or "")
+    local hint=s.name.." #"..p.ticket.."  "..sideName(p)..L("  现价 ")..(s.unpriced and L("待报价") or price(s,s.price))..
+      L("  占用 ")..cash(p.margin).." Cr"..(p.side~=0 and L("  强平价 ")..liqText(s,p.liq) or "")
     local selected=s.id==d.selected and menu.draft.ticket==p.ticket
     r=row(t,true,selected and shade.low or nil)
     button(r,1,3,(small and s.code or s.name).."  "..sideName(p),function() choose(p.symbol,p.ticket) end,true,selected,hint,nil,"left")
     text(r,4,2,group(p.qty).." "..unit(s),shade.normal,"right",hint)
     text(r,6,2,price(s,p.entry),shade.normal,"right",hint)
     text(r,8,3,cash(p.pnl,true).."  "..roi(p),paint(p.pnl,d),"right",hint)
-    button(r,11,1,"补仓",function() choose(p.symbol,p.ticket,"increase") end,yes(s.open),false,hint,shade.aqua)
-    button(r,12,1,"平仓",function() choose(p.symbol,p.ticket,"close") end,yes(s.open),false,hint)
+    button(r,11,1,L("补仓"),function() choose(p.symbol,p.ticket,"increase") end,yes(s.open),false,hint,shade.aqua)
+    button(r,12,1,L("平仓"),function() choose(p.symbol,p.ticket,"close") end,yes(s.open),false,hint)
   end
 end
 local function orders(t,d,small,rows)
   local items={}
   for _,s in ipairs(d.items) do if s.order~=0 then items[#items+1]=s end end
-  if #items==0 then line(t,"没有未成交的委托。每个标的同时保留一张限价单。",shade.soft);return end
+  if #items==0 then line(t,L("没有未成交的委托。每个标的同时保留一张限价单。"),shade.soft);return end
   local first,last=pager(t,small and "orderpage" or "subpage",#items,rows)
   for j=first,last do
     local s=items[j]
     local r=row(t,true)
     button(r,1,3,s.name,function() choose(s.id) end,true,d.selected==s.id,tipName(s,d),nil,"left")
-    text(r,4,2,(pausedOrder(s,d) and "暂停 " or "")..orderName[s.order]..(s.orderlev>1 and (" "..s.orderlev.."×") or ""),pausedOrder(s,d) and shade.gold or shade.aqua)
-    text(r,6,3,group(s.size).." "..conditionText(s.trigger)..price(s,s.limit),shade.normal,"left",(s.autocap or 0)>0 and ("成交后自动追保上限 "..cash(s.autocap).." Cr") or nil)
-    text(r,9,2,s.order==-1 and ("冻结 "..group(s.size)..unit(s)) or ("冻结 "..cash(s.locked)),shade.gold,"right")
-    button(r,11,2,"撤单",function()
+    text(r,4,2,(pausedOrder(s,d) and L("暂停 ") or "")..orderName[s.order]..(s.orderlev>1 and (" "..s.orderlev.."×") or ""),pausedOrder(s,d) and shade.gold or shade.aqua)
+    text(r,6,3,group(s.size).." "..conditionText(s.trigger)..price(s,s.limit),shade.normal,"left",(s.autocap or 0)>0 and (L("成交后自动追保上限 ")..cash(s.autocap).." Cr") or nil)
+    text(r,9,2,s.order==-1 and (L("冻结 ")..group(s.size)..unit(s)) or (L("冻结 ")..cash(s.locked)),shade.gold,"right")
+    button(r,11,2,L("撤单"),function()
       if d.selected==s.id then review("cancel") else choose(s.id,nil,"cancel") end
     end)
   end
 end
 local function fills(t,d,small,rows)
-  if #d.fills==0 then line(t,"尚无成交记录。仅保留最近 60 笔。",shade.soft);return end
+  if #d.fills==0 then line(t,L("尚无成交记录。仅保留最近 60 笔。"),shade.soft);return end
   local first,last=pager(t,small and "fillpage" or "subpage",#d.fills,rows)
   for i=first,last do
     local f=d.fills[#d.fills-i+1]
     local r=row(t,true)
-    button(r,1,2,stamp(f.minute),function() choose(f.id) end,true,false,"查看 "..d.items[f.id].name,shade.aqua)
+    button(r,1,2,stamp(f.minute),function() choose(f.id) end,true,false,L("查看 ")..d.items[f.id].name,shade.aqua)
     text(r,3,10,f.text)
   end
 end
@@ -1690,8 +1783,8 @@ local function contextLines(t,s,d,h)
   local available=floor((h-t:getFullHeight())/menu.step)
   if available<3 then return end
   local r=row(t,false,shade.low)
-  text(r,1,7,"报价依据   /   "..s.code,shade.aqua,"left",nil,true)
-  local signal=s.kind==1 and ((s.network and "运营样本" or (s.samples or "—").." 站").." · "..(s.good or "主营待采样")) or kinds[s.kind]
+  text(r,1,7,L("报价依据   /   ")..s.code,shade.aqua,"left",nil,true)
+  local signal=s.kind==1 and ((s.network and L("运营样本") or (s.samples or "—")..L(" 站")).." · "..(s.good or L("主营待采样"))) or kinds[s.kind]
   text(r,8,5,signal,shade.soft,"right")
   line(t,s.why,shade.normal)
   available=available-2
@@ -1700,7 +1793,7 @@ local function contextLines(t,s,d,h)
     if #hits>0 then
       local tags={}
       for j=1,min(3,#hits) do tags[j]=hits[j].name.." "..fmt("%+d",hits[j].val) end
-      line(t,"影响估算（基点）  "..table.concat(tags,"    "),shade.gold)
+      line(t,L("影响估算（基点）  ")..table.concat(tags,"    "),shade.gold)
       available=available-1
     end
   end
@@ -1713,8 +1806,8 @@ local function lowerPanel(t,s,d,h,small)
   local key=small and "panel" or "ledger"
   local active=menu[key]
   local r=row(t,true)
-  local titles={"持仓 "..d.holding,"委托 "..d.orders,"成交","新闻","公司资料"}
-  if s.kind~=1 then titles[5]="品种资料" end
+  local titles={L("持仓 ")..d.holding,L("委托 ")..d.orders,L("成交"),L("新闻"),L("公司资料")}
+  if s.kind~=1 then titles[5]=L("品种资料") end
   for i=1,small and 5 or 3 do
     local j=i
     local x=small and (j-1)*2+1 or (j-1)*4+1
@@ -1728,17 +1821,17 @@ local function lowerPanel(t,s,d,h,small)
   if not small then
     local wallet=d.wallet or {}
     local profit=d.personal-(wallet.opening or 0)-(wallet.deposited or 0)+(wallet.withdrawn or 0)
-    line(t,"总占用 "..cash(d.invested).." Cr    委托冻结 "..cash(d.locked).."    申购冻结 "..cash(d.frozen).."    个人权益 "..cash(d.personal).."    累计盈亏 "..cash(profit,true),shade.aqua)
-    line(t,"点击持仓名称可回到交易台，逐笔补仓、减仓、追加保证金或平仓。",shade.soft)
+    line(t,L("总占用 ")..cash(d.invested)..L(" Cr    委托冻结 ")..cash(d.locked)..L("    申购冻结 ")..cash(d.frozen)..L("    个人权益 ")..cash(d.personal)..L("    累计盈亏 ")..cash(profit,true),shade.aqua)
+    line(t,L("点击持仓名称可回到交易台，逐笔补仓、减仓、追加保证金或平仓。"),shade.soft)
   end
   if small and active==1 and d.related[1] then
     local n=d.related[1]
     button(row(t,true),1,12,headline(n),openRelated,true,shade.low,newsSource(n).."  "..n.text,colors[n.category] or shade.aqua,"left")
   elseif small and active==4 then
     r=row(t,true)
-    button(r,1,5,"当前标的 "..#d.related,function() menu.allFeed=false;menu.feedpage=1;rerender() end,true,not menu.allFeed)
-    button(r,6,3,"全市场",function() menu.allFeed=true;menu.feedpage=1;rerender() end,true,menu.allFeed)
-    button(r,9,4,"展开关联",openRelated,true,shade.focus)
+    button(r,1,5,L("当前标的 ")..#d.related,function() menu.allFeed=false;menu.feedpage=1;rerender() end,true,not menu.allFeed)
+    button(r,6,3,L("全市场"),function() menu.allFeed=true;menu.feedpage=1;rerender() end,true,menu.allFeed)
+    button(r,9,4,L("展开关联"),openRelated,true,shade.focus)
   end
   local count=max(1,floor((h-t:getFullHeight())/menu.step)-2)
   if active==1 then
@@ -1749,20 +1842,37 @@ local function lowerPanel(t,s,d,h,small)
   elseif active==4 then showNews(t,d,true,count)
   else company(t,s,d,h,false) end
 end
+local channels={
+  [0]={L("星闻总汇"),L("市场全频道。左侧为收讯时刻，延迟报道另列事发时刻。")},
+  [1]={L("实锤财经"),L("已核实的经营信息、市场公告和公开披露。")},
+  [2]={L("各执一舰"),L("雷达直报和单方战果。两方都可能报捷，等待独立核验。")},
+  [3]={L("舱位告急"),L("交易风险、战损预警、熔断和强平提醒。")},
+  [4]={L("钱包有话说"),L("仅本人可见的成交、借款与资金往来。")},
+  [5]={L("谣言粉碎舰"),L("核验台复查战果、传闻和临时政策，结论可能推翻首报。")},
+  [6]={L("星门联播"),L("国际关系和模拟货币政策。模拟增发只影响交易所。")},
+  [7]={L("造舰有财"),L("船厂交付、订单积压、物资缺口和优势产业变化。")},
+  [8]={L("舰闻前线"),L("战损、星区战况和航路遇险。遇袭不等于货物被劫。")},
+  [9]={L("道听途赚"),L("商会风声与政策猜测，尚未核实。")},
+  [10]={L("股海名舰"),L("模拟交易员的大额调仓和业绩异动。每十个游戏分钟披露一次。")},
+}
 local function news(t,d,h)
   line(t,d.xen,shade.gold)
   line(t,d.report,shade.alert)
-    line(t,"雷达直报与单方战报归入传闻，需等待独立核验。时间为收到消息的交易所时刻，延迟消息另列发生时间。",shade.soft)
-  local r=row(t,true)
-  for i=0,5 do
-    local channel=i
-    button(r,2*i+1,2,i==0 and "全部" or streams[i],function() menu.channel=channel;menu.subpage=1;rerender() end,true,menu.channel==channel)
+  local function channelButton(r,x,i)
+    local channel=channels[i]
+    button(r,x,2,channel[1],function() menu.channel=i;menu.subpage=1;rerender() end,true,menu.channel==i,channel[2])
   end
+  local r=row(t,true)
+  for i=0,5 do channelButton(r,2*i+1,i) end
+  r=row(t,true)
+  for i=6,10 do channelButton(r,2*(i-6)+1,i) end
+  button(r,11,2,L("资金排行"),function() board(d) end,true,shade.focus)
+  line(t,(channels[menu.channel] or channels[0])[2],shade.aqua,shade.low)
   showNews(t,d,false,max(3,floor((h-t:getFullHeight())/menu.step)-1))
 end
 -- Keep the transfer and loan drafts independent of the current trade ticket.
 local function amountEdit(r,x,len,label,q,whole)
-  edit(r,x,len,label,q.raw,whole and "输入整额 Cr，回车生效" or "输入 Cr，最多两位小数，回车生效",function(raw)
+  edit(r,x,len,label,q.raw,whole and L("输入整额 Cr，回车生效") or L("输入 Cr，最多两位小数，回车生效"),function(raw)
     local digits=raw:gsub(",","")
     local decimal=digits:match("%.(%d+)$")
     local amount=tonumber(digits)
@@ -1782,7 +1892,7 @@ local function putAmount(q,n)
 end
 local function submitBank(q,op,amount,term)
   if q.amount~=amount or (term and q.term~=term) or (q.op and q.op~=op) or menu.editing then
-    touch("金额或期限已变，请核对最新预览。")
+    touch(L("金额或期限已变，请核对最新预览。"))
     return
   end
   if op=="loan" then
@@ -1790,7 +1900,7 @@ local function submitBank(q,op,amount,term)
     -- 2,147,483,647 Cr line of credit. The banker rebuilds cents in MD.
     local credits=tonumber(amount)/100
     if credits~=floor(credits) or credits<1 or credits>2147483647 then
-      touch("请重新输入整数 Cr 的借款金额。")
+      touch(L("请重新输入整数 Cr 的借款金额。"))
       return
     end
     review("loan",{loanhi=floor(credits/10000),loanlo=credits%10000,term=tonumber(term)})
@@ -1802,14 +1912,14 @@ local function wireReceipt(t,w)
   local v=w.last
   if not v or not v.before or not v.cashBefore then return end
   local posted=(v.amount or 0)>0
-  local status=yes(v.unexpected) and "钱包变动异常，请核对，勿重复划转" or
-    not posted and "未检测到钱包变动，未记账" or v.amount<v.requested and "部分到账" or "已到账"
+  local status=yes(v.unexpected) and L("钱包变动异常，请核对，勿重复划转") or
+    not posted and L("未检测到钱包变动，未记账") or v.amount<v.requested and L("部分到账") or L("已到账")
   local col=posted and v.amount==v.requested and shade.confirm or shade.alert
-  line(t,"上笔回执  "..stamp(v.t).."  "..(yes(v.incoming) and "入金" or "出金").."  ·  "..status..
-    "    申请 "..cash(v.requested).." Cr    实际记账 "..cash(v.amount).." Cr",col,shade.low)
+  line(t,L("上笔回执  ")..stamp(v.t).."  "..(yes(v.incoming) and L("入金") or L("出金")).."  ·  "..status..
+    L("    申请 ")..cash(v.requested)..L(" Cr    实际记账 ")..cash(v.amount).." Cr",col,shade.low)
   local r=row(t)
-  text(r,1,6,"游戏钱包  "..cash(v.before).." → "..cash(v.balance).." Cr",shade.aqua)
-  text(r,7,6,"股票可用  "..cash(v.cashBefore).." → "..cash(v.cash).." Cr",shade.aqua)
+  text(r,1,6,L("游戏钱包  ")..cash(v.before).." → "..cash(v.balance).." Cr",shade.aqua)
+  text(r,7,6,L("股票可用  ")..cash(v.cashBefore).." → "..cash(v.cash).." Cr",shade.aqua)
 end
 local function wirePanel(t,d)
   local w,q=d.wallet,menu.wire
@@ -1818,48 +1928,48 @@ local function wirePanel(t,d)
   local amount=q.amount
   local ok=amount>0 and amount<=cap
   local r=row(t,false,shade.low)
-  text(r,1,4,"游戏钱包    "..cash(w.balance).." Cr",shade.normal,"center",nil,true)
-  text(r,5,4,"股票可用    "..cash(d.cash).." Cr",shade.aqua,"center",nil,true)
-  text(r,9,4,"可转出    "..cash(w.available).." Cr",shade.confirm,"center",nil,true)
+  text(r,1,4,L("游戏钱包    ")..cash(w.balance).." Cr",shade.normal,"center",nil,true)
+  text(r,5,4,L("股票可用    ")..cash(d.cash).." Cr",shade.aqua,"center",nil,true)
+  text(r,9,4,L("可转出    ")..cash(w.available).." Cr",shade.confirm,"center",nil,true)
   r=row(t,true)
-  button(r,1,6,"入金 · 游戏钱包 → 股票账户",function() q.op="deposit";touch() end,true,incoming and shade.action)
-  button(r,7,6,"出金 · 股票账户 → 游戏钱包",function() q.op="withdraw";touch() end,true,not incoming and shade.action)
+  button(r,1,6,L("入金 · 游戏钱包 → 股票账户"),function() q.op="deposit";touch() end,true,incoming and shade.action)
+  button(r,7,6,L("出金 · 股票账户 → 游戏钱包"),function() q.op="withdraw";touch() end,true,not incoming and shade.action)
   r=row(t,true)
-  text(r,1,2,"转账金额  Cr",shade.soft)
-  amountEdit(r,3,3,"转账金额",q,false)
+  text(r,1,2,L("转账金额  Cr"),shade.soft)
+  amountEdit(r,3,3,L("转账金额"),q,false)
   button(r,6,2,"1,000",function() putAmount(q,100000) end,cap>=100000)
   button(r,8,2,"10,000",function() putAmount(q,1000000) end,cap>=1000000)
-  button(r,10,3,"转入 / 转出上限",function() putAmount(q,cap) end,cap>0,false,"取当前方向可用金额，单笔最多 1,000 万 Cr")
+  button(r,10,3,L("转入 / 转出上限"),function() putAmount(q,cap) end,cap>0,false,L("取当前方向可用金额，单笔最多 1,000 万 Cr"))
   r=row(t,true)
   local diff=incoming and amount or -amount
-  local why=amount==0 and "请填写大于零的金额，最多两位小数。" or "本次最多 "..cash(cap).." Cr"
-  text(r,1,8,ok and ("预计划转后   游戏钱包  "..cash(w.balance-diff).." Cr      股票可用  "..cash(d.cash+diff).." Cr") or why,ok and shade.normal or (q.raw=="" and shade.soft or shade.alert))
+  local why=amount==0 and L("请填写大于零的金额，最多两位小数。") or L("本次最多 ")..cash(cap).." Cr"
+  text(r,1,8,ok and (L("预计划转后   游戏钱包  ")..cash(w.balance-diff)..L(" Cr      股票可用  ")..cash(d.cash+diff).." Cr") or why,ok and shade.normal or (q.raw=="" and shade.soft or shade.alert))
   local op=q.op
-  button(r,9,4,incoming and "预览入金" or "预览出金",function() submitBank(q,op,amount) end,ok,ok and shade.action,"顶部核对后才会转账")
+  button(r,9,4,incoming and L("预览入金") or L("预览出金"),function() submitBank(q,op,amount) end,ok,ok and shade.action,L("顶部核对后才会转账"))
   wireReceipt(t,w)
   local legacy=(w.opening or 0)>0
-  local gift=legacy and ("旧档受限赠金 "..cash(w.gift).."    ") or ""
-  line(t,gift.."受限募集款 "..cash(w.public).."    待偿 "..cash(d.debt).."    冻结 "..cash(d.locked+d.frozen).." Cr",shade.gold)
-  line(t,"可提自有本金和已结算收益。保留受限资金与应还款，浮盈平仓后可取。每笔转账最多 1,000 万 Cr。",shade.soft)
+  local gift=legacy and (L("旧档受限赠金 ")..cash(w.gift).."    ") or ""
+  line(t,gift..L("受限募集款 ")..cash(w.public)..L("    待偿 ")..cash(d.debt)..L("    冻结 ")..cash(d.locked+d.frozen).." Cr",shade.gold)
+  line(t,L("可提自有本金和已结算收益。保留受限资金与应还款，浮盈平仓后可取。每笔转账最多 1,000 万 Cr。"),shade.soft)
   if d.debt>0 and d.minute>=d.due then
-    line(t,"逾期暂停出金。入金会增加股票账户现金，下一次扣款将用于偿还欠款。",shade.alert)
+    line(t,L("逾期暂停出金。入金会增加股票账户现金，下一次扣款将用于偿还欠款。"),shade.alert)
   else
-    line(t,"游戏钱包仅在你确认入金或出金时变动。股票交易、还款和滞纳金只动股票账户。",shade.confirm)
+    line(t,L("游戏钱包仅在你确认入金或出金时变动。股票交易、还款和滞纳金只动股票账户。"),shade.confirm)
   end
-  line(t,"资金流水   /   累计转入 "..cash(w.deposited).." Cr      累计转出 "..cash(w.withdrawn).." Cr",shade.aqua,shade.low)
+  line(t,L("资金流水   /   累计转入 ")..cash(w.deposited)..L(" Cr      累计转出 ")..cash(w.withdrawn).." Cr",shade.aqua,shade.low)
   local history=w.history or {}
   if #history==0 then
-    line(t,legacy and "暂无已记账的划转。旧档赠金可以交易，不能转回游戏钱包。" or "新户从 0 Cr 开始。选择入金，输入金额后回车，再预览并确认。",shade.soft)
+    line(t,legacy and L("暂无已记账的划转。旧档赠金可以交易，不能转回游戏钱包。") or L("新户从 0 Cr 开始。选择入金，输入金额后回车，再预览并确认。"),shade.soft)
     return
   end
   local first,last=pager(t,"transferPage",#history,7)
   r=row(t)
-  for j,k in ipairs({"游戏时长","方向","转账金额","游戏钱包余额","股票可用余额"}) do text(r,({1,3,5,7,10})[j],j>3 and 3 or 2,k,shade.soft,"center") end
+  for j,k in ipairs({L("游戏时长"),L("方向"),L("转账金额"),L("游戏钱包余额"),L("股票可用余额")}) do text(r,({1,3,5,7,10})[j],j>3 and 3 or 2,k,shade.soft,"center") end
   for j=first,last do
     local v=history[#history-j+1]
     r=row(t,false,j%2==1 and shade.panel or shade.paper)
     text(r,1,2,stamp(v.t),shade.soft,"center")
-    text(r,3,2,yes(v.incoming) and "转入股票" or "转回钱包",yes(v.incoming) and shade.aqua or shade.gold,"center")
+    text(r,3,2,yes(v.incoming) and L("转入股票") or L("转回钱包"),yes(v.incoming) and shade.aqua or shade.gold,"center")
     text(r,5,2,cash(v.amount),shade.normal,"center")
     text(r,7,3,cash(v.balance),shade.normal,"center")
     text(r,10,3,cash(v.cash),shade.normal,"center")
@@ -1868,158 +1978,162 @@ end
 local function creditStatus(t,d)
   local b=d.bank
   local r=row(t,false,shade.low)
-  text(r,1,3,"评级  "..b.grade.."  ·  守约 "..b.score.." / 100",b.score>=90 and shade.confirm or shade.gold,"center",nil,true)
-  text(r,4,3,"授信上限  "..group(b.limit/100).." Cr",shade.normal,"center")
-  text(r,7,3,b.ratio>0 and ("信用加息  +"..percent(b.extra)) or "暂停授信",shade.gold,"center")
-  text(r,10,3,yes(b.eligible) and "上市信用达标" or "上市需 90 分",yes(b.eligible) and shade.confirm or shade.alert,"center")
+  text(r,1,3,L("评级  ")..b.grade..L("  ·  守约 ")..b.score.." / 100",b.score>=90 and shade.confirm or shade.gold,"center",nil,true)
+  text(r,4,3,L("授信上限  ")..group(b.limit/100).." Cr",shade.normal,"center")
+  text(r,7,3,b.ratio>0 and (L("信用加息  +")..percent(b.extra)) or L("暂停授信"),shade.gold,"center")
+  text(r,10,3,yes(b.eligible) and L("上市信用达标") or L("上市需 90 分"),yes(b.eligible) and shade.confirm or shade.alert,"center")
 end
 local function loans(t,d)
   local b,q=d.bank,menu.loan
   creditStatus(t,d)
   if d.debt>0 then
     local remaining=d.due-d.minute
-    line(t,remaining>0 and ("还款倒计时  "..floor(remaining/60).." 小时 "..(remaining%60).." 分     到期 "..stamp(d.due)) or
-      ("已逾期 "..-remaining.." 分钟    暂停开仓和出金    "..(b.nextFee>=0 and ("下次计费检查 "..stamp(b.nextFee)) or "等待扣款")),remaining<=15 and shade.alert or shade.aqua)
-    line(t,(yes(b.legacy) and "旧版借款 · 沿用原合同" or ("借款 "..cash(b.principal).." Cr    期限 "..b.hours.." 小时    整期利率 "..percent(b.bp).."    利息 "..cash(b.interest).." Cr")))
-    line(t,"已还 "..cash(b.paid).." Cr    累计滞纳金 "..cash(b.fees).." Cr    待还滞纳金 "..cash(b.lateDue).." Cr",shade.gold)
+    line(t,remaining>0 and (L("还款倒计时  ")..floor(remaining/60)..L(" 小时 ")..(remaining%60)..L(" 分     到期 ")..stamp(d.due)) or
+      (L("已逾期 ")..-remaining..L(" 分钟    暂停开仓和出金    ")..(b.nextFee>=0 and (L("下次计费检查 ")..stamp(b.nextFee)) or L("等待扣款"))),remaining<=15 and shade.alert or shade.aqua)
+    line(t,(yes(b.legacy) and L("旧版借款 · 沿用原合同") or (L("借款 ")..cash(b.principal)..L(" Cr    期限 ")..b.hours..L(" 小时    整期利率 ")..percent(b.bp)..L("    利息 ")..cash(b.interest).." Cr")))
+    line(t,L("已还 ")..cash(b.paid)..L(" Cr    累计滞纳金 ")..cash(b.fees)..L(" Cr    待还滞纳金 ")..cash(b.lateDue).." Cr",shade.gold)
     local r=row(t,true)
-    text(r,1,4,"合计待还  "..cash(d.debt).." Cr",shade.normal,"left",nil,true)
-    text(r,5,4,d.cash<d.debt and ("还款缺口  "..cash(d.debt-d.cash).." Cr") or "股票账户余额足够",d.cash<d.debt and shade.alert or shade.confirm)
-    button(r,9,4,aim.repay,function() review("repay") end,d.cash>0,shade.action,"用股票可用资金还款，不足时部分还款")
+    text(r,1,4,L("合计待还  ")..cash(d.debt).." Cr",shade.normal,"left",nil,true)
+    text(r,5,4,d.cash<d.debt and (L("还款缺口  ")..cash(d.debt-d.cash).." Cr") or L("股票账户余额足够"),d.cash<d.debt and shade.alert or shade.confirm)
+    button(r,9,4,aim.repay,function() review("repay") end,d.cash>0,shade.action,L("用股票可用资金还款，不足时部分还款"))
   else
     local a,available=b.profile,b.available or 0
     if a then
-      line(t,"个人授信    /    资金基础  "..cash(a.base).."    操盘加成  +"..cash(a.tradePlus).."    还款加成  +"..cash(a.payPlus).."    评级比例  "..b.ratio.."%",shade.aqua,shade.low)
-      line(t,"当前可借 "..group(available/100).." Cr    历史资金规模 "..cash(a.high).." Cr    同时限一笔，详见「信用报告」。",shade.soft)
+      line(t,L("个人授信    /    资金基础  ")..cash(a.base)..L("    操盘加成  +")..cash(a.tradePlus)..L("    还款加成  +")..cash(a.payPlus)..L("    评级比例  ")..b.ratio.."%",shade.aqua,shade.low)
+      line(t,L("当前可借 ")..group(available/100)..L(" Cr    历史资金规模 ")..cash(a.high)..L(" Cr    同时限一笔，详见「信用报告」。"),shade.soft)
       if a.now>a.high then
-        line(t,"净资金连续高于历史规模 "..(a.rising or 0).."/15 个游戏分钟。满 15 分钟按期间最低值更新，现有额度可先用。",shade.soft)
+        line(t,L("净资金连续高于历史规模 ")..(a.rising or 0)..L("/15 个游戏分钟。满 15 分钟按期间最低值更新，现有额度可先用。"),shade.soft)
       end
     end
     local r=row(t,true)
-    text(r,1,2,"借款金额  Cr",shade.normal)
-    amountEdit(r,3,4,"借款金额",q,true)
+    text(r,1,2,L("借款金额  Cr"),shade.normal)
+    amountEdit(r,3,4,L("借款金额"),q,true)
     button(r,7,2,"20,000",function() putAmount(q,2000000) end,available>=2000000)
     button(r,9,2,"50,000",function() putAmount(q,5000000) end,available>=5000000)
-    button(r,11,2,"全部额度",function() putAmount(q,available) end,available>0)
+    button(r,11,2,L("全部额度"),function() putAmount(q,available) end,available>0)
     r=row(t,true)
     for i,h in ipairs(b.terms) do
       local hours=h
-      button(r,3*i-2,3,hours.." 小时 · "..percent(b.rates[i]+b.extra),function() q.term=hours;touch() end,true,q.term==hours and shade.action,"按游戏时间计算，显示整期利率")
+      button(r,3*i-2,3,hours..L(" 小时 · ")..percent(b.rates[i]+b.extra),function() q.term=hours;touch() end,true,q.term==hours and shade.action,L("按游戏时间计算，显示整期利率"))
     end
     local amount,term=q.amount,q.term
     local bp,interest=quoteLoan(b,amount,term)
     local why
-    if d.apply>=0 then why="发行审核期间暂停借款。"
-    elseif b.ratio==0 then why="守约分不足 40，暂停授信。"
-    elseif available<=0 then why="尚无可借额度，请先入金或查看信用报告。"
-    elseif amount<=0 or amount>available then why="请输入 1 至 "..group(available/100).." 的整数 Cr。"
-    elseif bp<=0 then why="请重新选择借款期限。" end
-    line(t,"整期利率 "..percent(bp).."    利息 "..cash(interest).." Cr    本息合计 "..cash(amount+interest).." Cr    到期 "..stamp(d.minute+term*60),shade.gold,shade.panel)
+    if d.apply>=0 then why=L("发行审核期间暂停借款。")
+    elseif b.ratio==0 then why=L("守约分不足 40，暂停授信。")
+    elseif available<=0 then why=L("尚无可借额度，请先入金或查看信用报告。")
+    elseif amount<=0 or amount>available then why=L("请输入 1 至 ")..group(available/100)..L(" 的整数 Cr。")
+    elseif bp<=0 then why=L("请重新选择借款期限。") end
+    line(t,L("整期利率 ")..percent(bp)..L("    利息 ")..cash(interest)..L(" Cr    本息合计 ")..cash(amount+interest)..L(" Cr    到期 ")..stamp(d.minute+term*60),shade.gold,shade.panel)
     r=row(t,true)
-    text(r,1,8,why or ("到账后股票可用  "..cash(d.cash+amount).." Cr    下一步在顶部核对"),why and shade.alert or shade.normal)
-    button(r,9,4,"预览借款",function() submitBank(q,"loan",amount,term) end,not why,not why and shade.action)
+    text(r,1,8,why or (L("到账后股票可用  ")..cash(d.cash+amount)..L(" Cr    下一步在顶部核对")),why and shade.alert or shade.normal)
+    button(r,9,4,L("预览借款"),function() submitBank(q,"loan",amount,term) end,not why,not why and shade.action)
   end
-  line(t,"还款与逾期",shade.aqua,shade.low)
-  line(t,"利息按整期收取，提前还款不减息。到期只扣股票账户可用现金。不会卖仓、撤单或从游戏钱包自动扣钱。")
-  line(t,"扣款不足先收未还本息的 1%，信用扣 25 分。每满一小时再收剩余本息的 0.5%，扣 2 分。滞纳金不复利。",shade.gold)
-  line(t,"滞纳金累计上限为首次欠款的 20%。每游戏分钟重试，优先抵扣滞纳金。还清后每满一小时恢复 2 分。",shade.soft)
-  line(t,"逾期时暂停开仓和出金。可减仓、平仓、撤单或手动入金还款。",shade.soft)
+  line(t,L("还款与逾期"),shade.aqua,shade.low)
+  line(t,L("利息按整期收取，提前还款不减息。到期只扣股票账户可用现金。不会卖仓、撤单或从游戏钱包自动扣钱。"))
+  line(t,L("扣款不足先收未还本息的 1%，信用扣 25 分。每满一小时再收剩余本息的 0.5%，扣 2 分。滞纳金不复利。"),shade.gold)
+  line(t,L("滞纳金累计上限为首次欠款的 20%。每游戏分钟重试，优先抵扣滞纳金。还清后每满一小时恢复 2 分。"),shade.soft)
+  line(t,L("逾期时暂停开仓和出金。可减仓、平仓、撤单或手动入金还款。"),shade.soft)
 end
 local function reportCard(t,d)
   local b=d.bank
   creditStatus(t,d)
   local a=b.profile
 if a then
-line(t,"授信依据    /    自 "..stamp(a.from).." 开始记录，按游戏分钟更新。已采样 "..a.observed.." / 15。",shade.aqua,shade.low)
-line(t,"历史资金规模  "..cash(a.high).." Cr    当前净资金  "..cash(a.now).."    当前认可  "..cash(a.accepted).."    资金基础  "..cash(a.base))
-line(t,"连续 15 分钟都达到的最高金额才计入历史。资金基础按历史与当前较高者的 60% 加当前认可的 40% 计算。",shade.soft)
-line(t,"新户无本金时授信为 0。首次入金按实际净资金计算，最多认可 10 万 Cr，历史规模上升后放宽。",shade.soft)
-line(t,"有效操盘  "..group(a.tickets).." 笔    累计实际本金  "..cash(a.turnover).."    操盘加成  +"..cash(a.tradePlus).." Cr",shade.normal)
-line(t,"无借款时持仓满 5 分钟，按本金计 6%，加成最多为基础的 50%。同一笔补仓只计新增部分，杠杆不放大记录。",shade.soft)
-line(t,"履约入档  "..group(a.good).." 笔    累计合格本金  "..cash(a.repaid).."    还款加成  +"..cash(a.payPlus).." Cr")
-line(t,"借满 30 分钟，按时结清时偿还至少 1,000 Cr 本金可入档。加成按本金的 20% 计算，最多为基础的 40%。",shade.soft)
-line(t,"授信上限  "..group(b.limit/100).." Cr  =  ( "..cash(a.base).." + "..cash(a.tradePlus).." + "..cash(a.payPlus).." ) × "..b.ratio.."%    当前可借  "..group(b.available/100).." Cr",shade.confirm,shade.low)
+line(t,L("授信依据    /    自 ")..stamp(a.from)..L(" 开始记录，按游戏分钟更新。已采样 ")..a.observed.." / 15。",shade.aqua,shade.low)
+line(t,L("历史资金规模  ")..cash(a.high)..L(" Cr    当前净资金  ")..cash(a.now)..L("    当前认可  ")..cash(a.accepted)..L("    资金基础  ")..cash(a.base))
+line(t,L("连续 15 分钟都达到的最高金额才计入历史。资金基础按历史与当前较高者的 60% 加当前认可的 40% 计算。"),shade.soft)
+line(t,L("新户无本金时授信为 0。首次入金按实际净资金计算，最多认可 10 万 Cr，历史规模上升后放宽。"),shade.soft)
+line(t,L("有效操盘  ")..group(a.tickets)..L(" 笔    累计实际本金  ")..cash(a.turnover)..L("    操盘加成  +")..cash(a.tradePlus).." Cr",shade.normal)
+line(t,L("无借款时持仓满 5 分钟，按本金计 6%，加成最多为基础的 50%。同一笔补仓只计新增部分，杠杆不放大记录。"),shade.soft)
+line(t,L("履约入档  ")..group(a.good)..L(" 笔    累计合格本金  ")..cash(a.repaid)..L("    还款加成  +")..cash(a.payPlus).." Cr")
+line(t,L("借满 30 分钟，按时结清时偿还至少 1,000 Cr 本金可入档。加成按本金的 20% 计算，最多为基础的 40%。"),shade.soft)
+line(t,L("授信上限  ")..group(b.limit/100).." Cr  =  ( "..cash(a.base).." + "..cash(a.tradePlus).." + "..cash(a.payPlus).." ) × "..b.ratio..L("%    当前可借  ")..group(b.available/100).." Cr",shade.confirm,shade.low)
 end
-local recovery=b.score==100 and "守约分已满"  or d.debt>0 and "还清后开始恢复" or ("下次恢复 "..stamp(b.recoverAt))
-  line(t,"正常结清 "..b.settled.." 笔    逾期 "..b.misses.." 笔    逾期结清 "..b.cured.." 笔    扣款不足 "..b.failures.." 次    "..recovery,shade.normal)
-  line(t,"最近扣款不足  "..(b.lastMiss>=0 and stamp(b.lastMiss) or "无").."    累计滞纳金  "..cash(b.totalFees).." Cr    无欠款每满一小时 +2 分，上限 100。",shade.soft)
-  line(t,"评级    /    守约分  ·  授信比例  ·  整期加息    履约入档 +4 分，守约分最高 100。",shade.aqua,shade.low)
-line(t,"AAA+   95 分起 · 55% · +0%    还需合格还款达资金基础的 10%，或有 3 笔有效操盘且累计本金达到资金基础。",shade.aqua)
-  line(t,"AAA   90 起 · 50% · +0%      AA   75 起 · 40% · +0.75%      A   60 起 · 25% · +2%      B   40 起 · 10% · +4%      C   40 以下暂停借款")
-  line(t,"信用流水    /    最近 32 条。到期重试按次数统计，同一笔逾期只登记一次。",shade.aqua,shade.low)
+local recovery=b.score==100 and L("守约分已满")  or d.debt>0 and L("还清后开始恢复") or (L("下次恢复 ")..stamp(b.recoverAt))
+  line(t,L("正常结清 ")..b.settled..L(" 笔    逾期 ")..b.misses..L(" 笔    逾期结清 ")..b.cured..L(" 笔    扣款不足 ")..b.failures..L(" 次    ")..recovery,shade.normal)
+  line(t,L("最近扣款不足  ")..(b.lastMiss>=0 and stamp(b.lastMiss) or L("无"))..L("    累计滞纳金  ")..cash(b.totalFees)..L(" Cr    无欠款每满一小时 +2 分，上限 100。"),shade.soft)
+  line(t,L("评级    /    守约分  ·  授信比例  ·  整期加息    履约入档 +4 分，守约分最高 100。"),shade.aqua,shade.low)
+line(t,L("AAA+   95 分起 · 55% · +0%    还需合格还款达资金基础的 10%，或有 3 笔有效操盘且累计本金达到资金基础。"),shade.aqua)
+  line(t,L("AAA   90 起 · 50% · +0%      AA   75 起 · 40% · +0.75%      A   60 起 · 25% · +2%      B   40 起 · 10% · +4%      C   40 以下暂停借款"))
+  line(t,L("信用流水    /    最近 32 条。到期重试按次数统计，同一笔逾期只登记一次。"),shade.aqua,shade.low)
   local log=b.log or {}
-  if #log==0 then line(t,"暂无借还款记录。",shade.soft);return end
+  if #log==0 then line(t,L("暂无借还款记录。"),shade.soft);return end
   local start,stop=pager(t,"creditPage",#log,menu.narrow and 4 or 6)
   local r=row(t)
-  text(r,1,2,"游戏时长",shade.soft);text(r,3,4,"事件",shade.soft)
-  text(r,7,2,"本次金额",shade.soft,"right");text(r,9,2,"剩余欠款",shade.soft,"right");text(r,11,2,"信用分",shade.soft,"right")
+  text(r,1,2,L("游戏时长"),shade.soft);text(r,3,4,L("事件"),shade.soft)
+  text(r,7,2,L("本次金额"),shade.soft,"right");text(r,9,2,L("剩余欠款"),shade.soft,"right");text(r,11,2,L("信用分"),shade.soft,"right")
   for i=start,stop do
     local v=log[#log+1-i]
     r=row(t,false,i%2==1 and shade.panel or shade.paper)
-    text(r,1,2,stamp(v.t),shade.soft);text(r,3,4,v.label,v.label:find("滞纳金") and shade.alert or shade.normal)
+    text(r,1,2,stamp(v.t),shade.soft);text(r,3,4,v.label,v.label:find(L("滞纳金")) and shade.alert or shade.normal)
     text(r,7,2,cash(v.amount),shade.normal,"right");text(r,9,2,cash(v.balance),shade.gold,"right");text(r,11,2,v.score,shade.aqua,"right")
   end
 end
 local function accessPage(t,d)
   local a=d.access
-  if not a or not a.levels then line(t,"请完全重启 X4 以加载交易员等级。",shade.alert);return end
+  if not a or not a.levels then line(t,L("请完全重启 X4 以加载交易员等级。"),shade.alert);return end
   local r=row(t,false,shade.low)
-  text(r,1,3,"Lv."..a.tier.."  "..a.names[a.tier],shade.aqua,"center",nil,true)
-  text(r,4,3,"等级权益 "..a.owned.."×",shade.normal,"center")
-  text(r,7,3,"个人上限 "..a.cap.."×",shade.soft,"center")
-  text(r,10,3,"当前可用 "..a.allowed.."×",shade.confirm,"center",nil,true)
+  text(r,1,4,"Lv."..a.tier.."  "..a.names[a.tier],shade.aqua,"left",nil,true)
+  text(r,5,4,L("当前最高杠杆  ")..a.allowed.."×",shade.confirm,"center",nil,true)
+  text(r,9,4,L("累计经验  ")..group(a.xp).." XP",shade.normal,"right")
+  local full=a.next==0
+  local base=a.levels[a.tier] or 0
+  local span=full and 1 or max(1,a.target-base)
+  local done=full and 1 or clamp(a.xp-base,0,span)
+  local progress=full and L("已满级") or (L("本级经验  ")..group(done).." / "..group(span).." XP")
   r=row(t)
-  if a.next>0 then
-    local left=a.target-a.xp
-    local wait=a.rate>0 and ("按当前速度约 "..group(ceil(left/a.rate)).." 游戏分钟") or "有自有资金后自动积累"
-    text(r,1,4,"经验  "..group(a.xp).." / "..group(a.target).."    +"..a.rate.." / 分钟",shade.gold)
-    text(r,5,4,"还差 "..group(left).." 点解锁 "..a.next.."×",shade.aqua,"center")
-    text(r,9,4,wait,shade.soft,"right")
+  if full then
+    text(r,1,12,L("已满级，全部杠杆档位均已解锁。"),shade.confirm,"center")
   else
-    text(r,1,12,"已达到最高等级，全部杠杆档位已解锁。个人上限仍然生效。",shade.confirm,"center")
+    local left=span-done
+    local wait=a.rate>0 and ("+"..a.rate..L(" XP / 分钟    约 ")..group(ceil(left/a.rate))..L(" 游戏分钟")) or L("有自有资金后自动积累")
+    text(r,1,4,progress,shade.gold)
+    text(r,5,4,L("还差 ")..group(left)..L(" XP 解锁 ")..a.next.."×",shade.aqua,"center")
+    text(r,9,4,wait,shade.soft,"right")
   end
-  r=row(t,true)
-  local choices={}
-  for _,n in ipairs(a.tiers) do choices[#choices+1]=option(n,"上限 "..n.."×") end
-  dropdown(r,1,3,"个人杠杆上限",choices,a.cap,function(id) send("levcap",tonumber(id)) end)
-  button(r,4,3,"恢复默认 100×",function() send("levcap",100) end,a.cap~=100)
-  button(r,7,3,"使用等级上限",function() send("levcap",a.owned) end,a.cap~=a.owned)
-  button(r,10,3,"返回交易台",function() go(1) end,true,shade.action)
-  line(t,"升级免费且永久。调低上限会暂停超限挂单，原仓位仍可追保、减仓或平仓。",shade.soft)
-  line(t,"本局战绩    /    从交易所第 "..group(a.from).." 分钟起统计    ·    同一分钟的平仓按扣费后净损益合并",shade.aqua,shade.panel)
-  r=row(t)
-  text(r,1,4,"已实现净损益  "..cash(a.net).." Cr",a.net==0 and shade.normal or paint(a.net,d))
-  text(r,5,5,"结算 "..group(a.rounds).." 轮    盈 "..group(a.wins).."    亏 "..group(a.losses).."    平 "..group(a.rounds-a.wins-a.losses),shade.normal,"center")
-  text(r,10,3,"强平 "..group(a.forced).." 笔    "..(a.rounds>0 and fmt("胜率 %.1f%%",100*a.wins/a.rounds) or "暂无胜率"),shade.soft,"right")
-  local p=d.bank.profile
-  line(t,"认可自有资金 "..cash(a.stable).." Cr    ·    信用 "..d.bank.grade.."    ·    有效操盘 "..group(p.tickets).." 笔    ·    累计实缴 "..cash(p.turnover).." Cr",shade.normal)
-  line(t,"每分钟经验  /  基础 +1    资产 +"..a.capital.."    信用 +"..a.credit.."    操盘 +"..a.volume.."    战绩 "..fmt("%+d",a.record).."    ·    有自有资金时保底 +1，逾期仅保底。",shade.soft)
-  line(t,"资产按持续 15 分钟的资金记录评估。有效操盘按自有资金连续持仓 5 次采样计算，借款和浮盈不加分。",shade.soft)
+  -- A native, read-only bar. Show progress within this rank, not lifetime XP.
+  r=row(t,false,shade.low)
+  if r[1].createStatusBar then
+    r[1]:setColSpan(12):createStatusBar({current=done,start=done,max=span,height=menu.th,
+      valueColor=full and shade.confirm or shade.aqua,cellBGColor=shade.low,mouseOverText=progress})
+  else
+    text(r,1,12,progress.."   "..floor(100*done/span).."%",shade.aqua,"center")
+  end
+  line(t,L("等级权益    /    升级自动解锁，永久保留。下单时自行选择倍数，已有仓位不变。"),shade.aqua,shade.panel)
   r=row(t,false,shade.panel)
-  text(r,1,3,"交易员等级",shade.aqua)
-  text(r,4,2,"累计经验",shade.aqua,"right")
-  text(r,6,2,"最高杠杆",shade.aqua,"center")
-  text(r,8,3,"估计逆向强平幅度",shade.aqua,"center")
-  text(r,11,2,"状态",shade.aqua,"right")
+  text(r,1,4,L("交易员等级"),shade.aqua)
+  text(r,5,3,L("累计经验"),shade.aqua,"right")
+  text(r,8,3,L("最高杠杆"),shade.aqua,"center")
+  text(r,11,2,L("状态"),shade.aqua,"right")
   for i,n in ipairs(a.tiers) do
     r=row(t,false,i==a.tier and shade.low or nil)
     local col=i==a.tier and shade.aqua or i<a.tier and shade.confirm or shade.soft
-    text(r,1,3,"Lv."..i.."  "..a.names[i],col)
-    text(r,4,2,group(a.levels[i]),col,"right")
-    text(r,6,2,n.."×",col,"center")
-    text(r,8,3,fmt("%.3f%%",75/n),n>100 and shade.alert or shade.soft,"center")
-    text(r,11,2,i<=a.tier and (n<=a.cap and "已解锁" or "个人限制") or i==a.tier+1 and "下一等级" or "未解锁",col,"right")
+    text(r,1,4,"Lv."..i.."  "..a.names[i],col)
+    text(r,5,3,group(a.levels[i]).." XP",col,"right")
+    text(r,8,3,n.."×",col,"center")
+    text(r,11,2,i==a.tier and L("当前等级") or i<a.tier and L("已解锁") or i==a.tier+1 and L("下一等级") or L("未解锁"),col,"right")
   end
-  line(t,"风险  /  1000× 初始保证金仅占名义金额的 0.1%。单边手续费已相当于一份初始保证金，平仓另计。",shade.alert)
+  button(row(t,true),1,12,L("返回交易台"),function() go(1) end,true,shade.action)
+  line(t,L("本局战绩    /    从交易所第 ")..group(a.from)..L(" 分钟起统计    ·    同一分钟的平仓按扣费后净损益合并"),shade.aqua,shade.panel)
+  r=row(t)
+  text(r,1,4,L("已实现净损益  ")..cash(a.net).." Cr",a.net==0 and shade.normal or paint(a.net,d))
+  text(r,5,5,L("结算 ")..group(a.rounds)..L(" 轮    盈 ")..group(a.wins)..L("    亏 ")..group(a.losses)..L("    平 ")..group(a.rounds-a.wins-a.losses),shade.normal,"center")
+  text(r,10,3,L("强平 ")..group(a.forced)..L(" 笔    ")..(a.rounds>0 and fmt(L("胜率 %.1f%%"),100*a.wins/a.rounds) or L("暂无胜率")),shade.soft,"right")
+  local p=d.bank.profile
+  line(t,L("认可自有资金 ")..cash(a.stable)..L(" Cr    ·    信用 ")..d.bank.grade..L("    ·    有效操盘 ")..group(p.tickets)..L(" 笔    ·    累计实缴 ")..cash(p.turnover).." Cr",shade.normal)
+  line(t,L("每分钟经验  /  基础 +1    资产 +")..a.capital..L("    信用 +")..a.credit..L("    操盘 +")..a.volume..L("    战绩 ")..fmt("%+d",a.record)..L("    ·    有自有资金时保底 +1，逾期仅保底。"),shade.soft)
+  line(t,L("资产按持续 15 分钟的资金记录评估。有效操盘按自有资金连续持仓 5 次采样计算，借款和浮盈不加分。"),shade.soft)
+  line(t,L("风险  /  1000× 初始保证金仅占名义金额的 0.1%。单边手续费已相当于一份初始保证金，平仓另计。"),shade.alert)
 end
 
 local function bank(t,d)
   if not d.bank or not d.wallet then
-    line(t,"请完全退出 X4 后重新启动，以载入新版账户服务。",shade.alert)
+    line(t,L("请完全退出 X4 后重新启动，以载入新版账户服务。"),shade.alert)
     return
   end
   local r=row(t,true)
-  for i,name in ipairs({"资金划转","星海信贷","信用报告","申购与上市","交易员等级"}) do
+  for i,name in ipairs({L("资金划转"),L("星海信贷"),L("信用报告"),L("申购与上市"),L("交易员等级")}) do
     local dest=i
     button(r,({1,4,6,8,11})[i],({3,2,2,3,2})[i],name,function() menu.banking=dest;menu.transferPage=1;menu.creditPage=1;touch() end,true,menu.banking==i and shade.focus)
   end
@@ -2028,68 +2142,323 @@ local function bank(t,d)
   if menu.banking==3 then reportCard(t,d);return end
   if menu.banking==5 then accessPage(t,d);return end
   creditStatus(t,d)
-  line(t,"新股申购  /  "..d.items[10].name.." · 微芯片",shade.aqua,shade.low)
-  line(t,"交易所启动后的前 45 分钟可申购，最多 200 股。第 60 分钟按每股 100 Cr 配售，样本不足则退款。",shade.soft)
-  line(t,"申购已冻结 "..cash(d.frozen).." Cr    "..state(d.items[10],d))
+  line(t,L("新股申购  /  ")..d.items[10].name..L(" · 微芯片"),shade.aqua,shade.low)
+  line(t,L("交易所启动后的前 45 分钟可申购，最多 200 股。第 60 分钟按每股 100 Cr 配售，样本不足则退款。"),shade.soft)
+  line(t,L("申购已冻结 ")..cash(d.frozen).." Cr    "..state(d.items[10],d))
   r=row(t,true)
   for i,k in ipairs({1,10,50,100,150,200}) do
     local qty=k
-    button(r,2*i-1,2,qty.." 股",function() menu.ipo=qty;touch() end,d.minute<45,menu.ipo==qty)
+    button(r,2*i-1,2,qty..L(" 股"),function() menu.ipo=qty;touch() end,d.minute<45,menu.ipo==qty)
   end
   r=row(t,true)
   button(r,1,4,aim.subscribe,function() review("subscribe",{qty=menu.ipo}) end,d.minute<45 and d.cash+d.frozen>=menu.ipo*10000 and (d.debt==0 or d.minute<d.due))
   button(r,5,4,aim.unsubscribe,function() review("unsubscribe") end,d.minute<45 and d.frozen>0)
-  button(r,9,4,"查看报价",function() choose(10) end)
-  line(t,"玩家企业上市  /  创始人持股 "..d.founder.."%",shade.aqua,shade.low)
-  line(t,"当前开工模块 "..d.owned.." / 3    连续达标 "..d.streak.." / 60 次    账户净值 "..cash(d.nav).." / 80,000 Cr    借款需还清，信用须达到 90 分")
-  line(t,"审核通过后募集净值的 25%，模拟公司获得现金。创始人保留 80%，仅可发行一次。",shade.soft)
+  button(r,9,4,L("查看报价"),function() choose(10) end)
+  line(t,L("玩家企业上市  /  创始人持股 ")..d.founder.."%",shade.aqua,shade.low)
+  line(t,L("当前开工模块 ")..d.owned..L(" / 3    连续达标 ")..d.streak..L(" / 60 次    账户净值 ")..cash(d.nav)..L(" / 80,000 Cr    借款需还清，信用须达到 90 分"))
+  line(t,L("审核通过后募集净值的 25%，模拟公司获得现金。创始人保留 80%，仅可发行一次。"),shade.soft)
   r=row(t,true)
   button(r,1,4,aim.issue,function() review("issue") end,yes(d.bank.eligible) and d.streak>=60 and d.debt==0 and d.nav>=8000000 and d.founder==100 and d.apply<0)
-  text(r,5,8,d.founder<100 and "已完成发行" or (d.apply>=0 and ("第 "..d.apply.." 分钟复核") or "下一次联邦开盘时复核"),shade.gold)
+  text(r,5,8,d.founder<100 and L("已完成发行") or (d.apply>=0 and (L("第 ")..d.apply..L(" 分钟复核")) or L("下一次联邦开盘时复核")),shade.gold)
 end
+-- The guide is a short, self-contained part of the working header table.
+-- Only the hours tab reads market snapshots. It can skip incomplete venues.
 local function help(t,d)
-  local intro=row(t,true,shade.low)
-  text(intro,1,9,"网页交易  /  运行「启动网页交易.cmd」，再点顶部「网页交易」。点「断开网页」停止共享。",shade.aqua)
-  button(intro,10,3,"连接说明",function() menu.webReturn=5;go(8) end)
-  line(t,"需要 SirNukes 的管道接口。主菜单 → 设置 → 扩展中的「受保护的用户界面模式」会禁用管道。普通交易不需要助手。")
-  line(t,"网页和游戏共用仓位。只读分析接口可查行情和持仓。资金划转、借贷和上市只能在游戏内办理。",shade.gold)
-  line(t,"交易设置  /  星海交易所 1.17",shade.aqua,shade.low)
+  local pages={L("新手入门"),L("看盘与消息"),L("买卖与持仓"),L("合约与风控"),L("银行与上市"),L("交易时段")}
+  local section=menu.guide or 1
   local r=row(t,true)
-  button(r,1,3,yes(d.red) and "红涨绿跌" or "绿涨红跌",function() send("colors") end)
-  text(r,4,4,"上涨 +1.00%",paint(1,d));text(r,8,5,"下跌 -1.00%",paint(-1,d))
-  line(t,"行情每 60 游戏秒采样。游戏暂停时停表，SETA 下加快。开市 45 分钟，休市 15 分钟，各交易所错峰。")
-  line(t,"资金  /  新户从 0 Cr 开始。银行上市 → 资金划转，手动确认后才会改变游戏钱包。旧档赠金和借款不能直接提走。")
-  line(t,"贷款  /  银行只扣股票账户可用现金，逾期会加收滞纳金、降低评级并暂停开仓。信用报告可查明细。",shade.soft)
-  line(t,"授信  /  历史资金规模、持仓实际本金和合格还款共同决定个人额度。银行上市 → 信用报告中可以查看计算过程。",shade.soft)
-  line(t,"入口  /  顶部飞船或泊位交互页的「星海交易所」、地图旁的行情图标、地图右键飞船或空间站。",shade.soft)
-  line(t,"检索  /  输入代码、公司、商品或已发现的总部，回车生效。点击星号加入自选，点击现价或涨跌排序。",shade.soft)
-  line(t,"资料  /  图表上方点「公司详情」查看完整资料，也可在下方「公司资料」翻页。逐站账本只显示你已发现的运营站点。",shade.soft)
-  line(t,"消息  /  在图表或详情点「相关消息」，可筛选直接报道和关联动态。搜 XEN 可查看零号节点交易所的股票、指数和外汇。",shade.soft)
-  line(t,"下单  /  买入、做多和做空都开一笔新仓。点击提交后，在顶部再次确认。换价时撤销未确认操作。")
-  line(t,"持仓  /  同一标的可有多笔仓位。选择持仓编号，再按补仓、减仓或平仓。现货普通卖出使用先进先出。",shade.soft)
-  line(t,"补仓  /  市价合入原仓，沿用方向和杠杆，按数量计算新均价。追加保证金只改变抵押资金和强平价。")
-  line(t,"盈亏  /  浮盈按最新报价计算，收益率按持仓占用资金计算。每次买卖各收 0.1% 手续费。外汇每手 100 单位。",shade.soft)
-  line(t,"条件单  /  每个标的可挂一张限价或条件单。选涨至或跌至，输入目标价与数量。条件单从下个有效报价开始检查。")
-line(t,"触发  /  冻结预计资金或现货。触发时按当期价格整笔执行，实际价格可能越过目标价，资金不足则撤单。",shade.soft)
-line(t,"自动管理  /  可按合约设置到价平仓与自动追保。追保默认关闭，剩余权益不高于基础保证金一半时才会尝试补足。")
-line(t,"追保  /  仅使用预留贷款本息后的股票现金。累计上限独立于手动追保，减仓或关闭后重新开启都不会重置。",shade.soft)
-  line(t,"风险  /  逐仓亏损达到基础保证金约 75% 加追加额时强平。100 倍逆向约 0.75% 即可触发。止损 3%、止盈 5% 按均价计算。",shade.alert)
-  line(t,"行情  /  分时保留最近 72 个有效报价。各周期保留 32 根 K 线，显示最近 24 根。悬停图内，在图上方查看时间和价格。")
-  line(t,"图中仓位  /  绿色为持仓均价，橙色为强平线，金色为限价单。箭头标注超出画面的价位，点持仓编号切换。")
-  line(t,"指标  /  点击 MACD 切换指标图，再点一次返回。分时指标最多显示 64 点，不足 26 个样本显示预热。",shade.soft)
-  line(t,"数量  /  可直接输入或选 10、100、1,000。下拉框设置每次加减的步长，买卖和调仓共用。")
-  line(t,"杠杆  /  从 5 倍开始，经验达标自动解锁到 1,000 倍。在银行上市 → 交易员等级查看。另有个人上限，默认 100 倍。")
-  line(t,"首价  /  新宇宙前 15 分钟降低工厂集中调价和铺货的影响，到 45 分钟逐渐恢复。期货按折算后的合约价格结算。")
-  line(t,"限幅  /  个股每轮最多变动 3%，每段以前收为基准限 ±10%。涨停暂停追多，跌停暂停追空，允许减仓和平仓。")
-  line(t,"熔断  /  派系股指较前收下跌 7%，本所股指和股票暂停交易最多 5 分钟。每段只触发一次，外汇期货照常。",shade.soft)
-  line(t,"上市  /  原则上同派系同商品至少三站，薄市可拆分独立基地。失去全部报价后停牌一小时再清算，连续恢复三次再复牌。",shade.soft)
-  line(t,"期货  /  仅支持做多或做空。每两小时按合约价现金结算，缺价顺延，不自动续仓。")
-  line(t,"交易时段",shade.aqua,shade.low)
-  for _,rgn in ipairs(d.regions) do
-    if rgn.count>0 then line(t,rgn.code.."   "..rgn.venue.."   ·   "..rgn.count.." 家   ·   "..venueTime(rgn,d),yes(rgn.open) and shade.confirm or shade.gold) end
+  for j,label in ipairs(pages) do
+    local tab=j
+    button(r,2*j-1,2,label,function() menu.guide=tab;touch() end,true,section==j)
   end
+  local function topic(title)
+    line(t,title,shade.aqua,shade.low)
+  end
+  local function explain(label,body,col)
+    local item=row(t,false,shade.paper)
+    text(item,1,2,label,shade.aqua)
+    text(item,3,10,body,col or shade.normal)
+  end
+  if section==1 then
+    topic(L("第一笔现货交易"))
+    explain(L("打开交易所"),L("展开顶部菜单，点地图旁的行情图标。飞船和泊位交互页也有「星海交易所」。"))
+    explain(L("地图入口"),L("在地图中右键已知的飞船或空间站，选择「星海交易所」。"))
+    explain(L("1  入金"),L("新户从 0 Cr 开始。打开「银行上市 → 资金划转」，选择入金，填写金额并回车。"))
+    explain(L("2  确认转账"),L("点「预览入金」，核对顶部金额后确认执行。资金从游戏钱包转入股票账户。"),shade.gold)
+    explain(L("3  选股"),L("返回交易台，搜 ARG 或 XEN，选择正在交易的股票。点星号可加入自选。"))
+    explain(L("4  买入"),L("右侧选「现货 → 买入 → 市价」，输入数量或点 10 股。提交后在顶部确认。"))
+    explain(L("5  卖出"),L("在「持仓委托」选中这笔仓位，点「减仓」卖出部分，或点「平仓」全部卖出。"))
+    explain(L("6  出金"),L("回到「资金划转」选择出金。平仓后的可取资金可转回游戏钱包。"))
+    topic(L("行情设置"))
+    if d then
+      r=row(t,true)
+      button(r,1,3,yes(d.red) and L("红涨绿跌") or L("绿涨红跌"),function() send("colors") end)
+      text(r,4,4,L("上涨 +1.00%"),paint(1,d));text(r,8,5,L("下跌 -1.00%"),paint(-1,d))
+    end
+    if menu.live then
+      r=row(t,true)
+      text(r,1,9,L("开发版  /  在电脑上启动星海交易助手，再点顶部「网页交易」。"),shade.aqua)
+      button(r,10,3,L("连接说明"),function() menu.webReturn=5;go(8) end)
+    end
+  elseif section==2 then
+    topic(L("先看企业，再看走势"))
+    explain(L("检索"),L("输入代码、公司、商品或已发现的总部，回车搜索。点现价或涨跌可排序。"))
+    explain(L("公司资料"),L("点图表上方「公司详情」查看主营、站点、库存和上下游。部分站点需要先发现。"))
+    explain(L("价格依据"),L("工厂产能、船厂缺料、贸易、战损和控制区会影响估值。市场还会消化预期。"))
+    explain(L("新闻"),L("点「相关消息」查看直接报道与关联动态。传闻可能延迟或被后续调查推翻。"))
+    explain(L("图表"),L("切换分时或 K 线。鼠标指向图表，在上方读取时间、价格和开高低收。"))
+    explain(L("持仓线"),L("绿色为持仓均价，橙色为强平价，金色为委托价。点持仓编号切换。"))
+    explain(L("技术指标"),L("点 MA 或 MACD 切换指标。MACD 至少需要 26 个样本。"))
+    explain(L("样本"),L("分时保留 72 个有效报价。各周期保留 32 根 K 线，最近 24 根可见。"))
+  elseif section==3 then
+    topic(L("下单与管理仓位"))
+    explain(L("现货"),L("按全额买入，普通卖出按先进先出结算。买卖各收 0.1% 手续费。"))
+    explain(L("数量"),L("输入数量后回车，或点 10、100、1,000。步长仅影响数量旁的加减按钮。"))
+    explain(L("确认"),L("提交预览后，在顶部再次确认。报价更新会取消未确认的预览。"))
+    explain(L("委托"),L("每个标的可挂一张限价或条件单。设置触发价和数量，从下个有效报价起检查。"))
+    explain(L("成交"),L("挂单冻结资金或持股。触发时按当期价格整笔执行，可能跳价，资金不足则撤单。"))
+    explain(L("加减仓"),L("买入或开合约会新建仓位。「补仓」按市价合并原仓，保留原方向和杠杆并更新均价。"))
+    explain(L("浮盈"),L("未平仓的利润随价格变动。收益率按仓位占用资金计算，平仓后计入现金。"))
+    explain(L("旧版委托"),L("此前因个人上限暂停的委托不会自动成交。要恢复交易，请先撤单再重挂。"),shade.gold)
+  elseif section==4 then
+    topic(L("合约、保证金与风险"))
+    explain(L("方向"),L("看涨选做多，看跌选做空。外汇每手 100 单位。期货只做合约。"))
+    explain(L("交易员等级"),L("初始最高 5 倍。累积经验自动解锁至 1,000 倍。每笔下单自行选倍数。"))
+    explain(L("强平"),L("逐仓亏损达到初始保证金约 75% 加追加额时触发强平。100 倍逆向约 0.75% 即可触发。"),shade.alert)
+    explain(L("止盈止损"),L("可按仓位开启 3% 止损和 5% 止盈，或设置指定价格自动平仓。跳价会影响结果。"))
+    explain(L("手动追保"),L("只增加该笔抵押资金并改变强平价，不改变数量和均价。"))
+    explain(L("自动追保"),L("默认关闭。剩余权益不超过基础保证金一半时尝试补足，使用股票账户扣除应还本息后的现金。"))
+    explain(L("累计额度"),L("每笔可设自动追加上限，手动追加另计。减仓或重新打开开关都不会重置已用额度。"))
+    explain(L("期货到期"),L("每两游戏小时按合约价现金结算。缺价顺延，不会自动续仓。"))
+  elseif section==5 then
+    topic(L("资金与信用"))
+    explain(L("资金划转"),L("只有在游戏内确认入金或出金才会改变游戏钱包。借款、旧档赠金和浮盈不能直接提走。"))
+    explain(L("借款"),L("填写金额，选择 2、4、8 或 10 个游戏小时。预览可查看整期利率、本息和到期时间。"))
+    explain(L("到期扣款"),L("仅从股票账户可用现金扣款。逾期加收滞纳金、降低信用，并限制开仓和出金。"),shade.gold)
+    explain(L("信用报告"),L("额度参考历史自有资金、合格交易和还款记录。结清欠款后信用逐步恢复。"))
+    explain(L("成长"),L("净自有资金为正时按游戏分钟累计经验。资产、信用和实盘战绩影响速度，等级不会下降。"))
+    explain(L("申购"),L("交易所开办前 45 分钟可申购，最多 200 股。第 60 分钟按每股 100 Cr 配售或退款。"))
+    explain(L("玩家上市"),L("维持生产、偿清贷款、积累净值与信用。在「申购与上市」查看具体条件并申请发行。"))
+  else
+    topic(L("各交易所按游戏时间错峰开市"))
+    explain(L("刷新"),L("每 60 个游戏秒采样。暂停时停表，SETA 下加快。每小时开市 45 分钟，休市 15 分钟。"))
+    explain(L("开局"),L("前 15 分钟减弱工厂集中铺货的影响，到第 45 分钟逐步恢复。"))
+    explain(L("涨跌停"),L("个股每轮最多涨跌 3%，每段相对前收限 ±10%。涨停暂停追多，跌停暂停追空。"))
+    explain(L("熔断"),L("派系股指较前收下跌 7% 时，本所股票与股指暂停最多 5 分钟。外汇、期货继续交易。"))
+    explain(L("停复牌"),L("报价中断可导致停牌。连续恢复三次后复牌，缺样一小时可能退市清算。"))
+    local venues={}
+    for _,region in ipairs(d and type(d.regions)=="table" and d.regions or {}) do
+      if type(region)=="table" and (tonumber(region.count) or 0)>0 and type(region.code)=="string" then
+        venues[#venues+1]=region
+      end
+    end
+    if #venues==0 then line(t,L("暂无交易时段数据。其他说明可以正常查看。"),shade.soft) end
+    local first,last=pager(t,"guidePage",#venues,6)
+    for i=first,last do
+      local region=venues[i]
+      explain(region.code,(region.venue or "").."   ·   "..venueTime(region,d),yes(region.open) and shade.confirm or shade.gold)
+    end
+  end
+  button(row(t,true),1,12,L("返回交易台"),function() go(1) end,true,shade.action)
 end
 
+-- X4's fixed-height table rows do not wrap long Encyclopaedia entries.
+-- Break at English words or whole UTF-8 characters, never inside a codepoint.
+local function loreLines(rows,body,col)
+  local limit=menu.narrow and 96 or 144
+  local current,units="",0
+  local function flush()
+    fact(rows,(current:gsub("%s+$","")),col)
+    current,units="",0
+  end
+  local str=tostring(body or ""):gsub("[\r\n\t]+"," ")
+  local i=1
+  while i<=#str do
+    local c=str:byte(i)
+    local n=c<128 and 1 or c<224 and 2 or c<240 and 3 or 4
+    if c>32 and c<128 then n=#(str:sub(i,i+limit-1):match("^[!-~]+") or " ") end
+    local part=str:sub(i,i+n-1)
+    local amount=c<128 and n or 2
+    if units+amount>limit then flush() end
+    if units>0 or c>32 then current=current..part;units=units+amount end
+    i=i+n
+  end
+  flush()
+end
+local function factionPanel(t,d,h)
+  local list=d.regions or {}
+  local id=clamp(menu.country or 1,1,max(1,#list))
+  local area=list[id]
+  if not area then line(t,L("等待势力资料。"),shade.gold);return end
+  local options,assets,n={}, {},0
+  for i,v in ipairs(list) do
+    local title=v.official and v.official~="" and v.official or v.title
+    options[#options+1]=option(i,v.code.."  "..(title or "").."   ·   "..((v.count or 0)>0 and (v.count..L(" 家")) or L("观察")))
+  end
+  for _,s in ipairs(d.items) do
+    if s.region==id and s.kind<=3 and not yes(s.retired) and not s.quoteCountry then
+      if s.kind==1 then n=n+1 end
+      assets[s.kind]=assets[s.kind] or s.id
+      if s.id==d.selected then assets[s.kind]=s.id end
+    end
+  end
+  local function country(i) menu.country=tonumber(i) or 1;menu.lorePage=1;rerender() end
+  local r=row(t,true,shade.low)
+  button(r,1,2,L("上一势力"),function() country(id-1) end,id>1)
+  dropdown(r,3,6,L("选择势力"),options,id,country)
+  button(r,9,2,L("下一势力"),function() country(id+1) end,id<#list)
+  button(r,11,2,L("返回交易台"),function() go(1) end,true,shade.focus)
+  r=row(t,true)
+  for j=1,3 do
+    local k=j
+    local target=assets[k]
+    local caption=k==1 and (L("本所股票 ")..n) or k==2 and L("查看本地指数") or L("查看本币 / Cr")
+    button(r,1+(k-1)*4,4,caption,function()
+      if not target or menu.data~=d then return end
+      menu.group=k;menu.venue=id;menu.sector="";menu.only="all";menu.query="";menu.listpage=1
+      choose(target)
+    end,target~=nil,target and shade.focus or false)
+  end
+  local rows={}
+  if not assets[1] then fact(rows,L("观察名单 · 暂无合格成分股，不生成虚构行情。"),shade.gold) end
+  fact(rows,L("市场偏好 · 交易所模型"),shade.aqua,shade.low)
+  local w=area.lens
+  if w then
+    loreLines(rows,w.note,shade.normal)
+    fact(rows,fmt(L("军需与军力 %.2f×    通商 %.2f×    生产 %.2f×    补给 %.2f×    战时风险 %.2f×"),
+      w.arms or 1,w.routes or 1,w.industry or 1,w.supply or 1,w.alarm or 1),shade.gold)
+    loreLines(rows,L("1× 为基准，倍数只放大或减弱对应变化。实际涨跌还看行业、交付和战损，指数按成分股市值加权。"),shade.soft)
+  else fact(rows,L("等待势力资料。"),shade.soft) end
+  fact(rows,L("原版背景 · 游戏百科"),shade.aqua,shade.low)
+  loreLines(rows,area.lore and area.lore~="" and area.lore or L("本局暂无百科介绍。"),shade.normal)
+  fact(rows,L("本局经济与战况"),shade.aqua,shade.low)
+  local m=area.macro or {}
+  if m.budget then
+    local foes={}
+    for _,key in ipairs(m.enemies or {}) do if list[key] then foes[#foes+1]=list[key].code end end
+    local partner=list[m.friend]
+    local leader=d.items[m.leader]
+    fact(rows,L("优势产业  ")..(m.core~="" and m.core or L("待采样"))..(leader and ("    "..leader.name) or "")..fmt(L("    市场情绪  %+.0f / 100"),100*(m.mood or 0)),shade.gold)
+    fact(rows,L("敌对势力  ")..(#foes>0 and table.concat(foes," / ") or L("无"))..L("    参考市场  ")..(partner and (partner.code..(yes(area.positive) and L("（友好）") or L("（中立）"))) or L("无")),shade.normal)
+    fact(rows,L("公共资金上限 ")..cash(m.budget).." Cr    "..(yes(m.real) and L("含真实账户权重") or L("按实体产能估算"))..L("    临时额度 ")..cash(m.facility).." Cr",shade.aqua)
+    fact(rows,L("已部署 ")..cash(m.held)..L(" Cr    现金 ")..cash(m.cash)..L(" Cr    其中央行储备 ")..cash(m.reserve).." Cr",shade.normal)
+    local y=m.ships
+    if y then fact(rows,fmt(L("交付窗口 %s  ·  S %s    M %s    L %s    XL %s    航线风险 %.0f/100"),stamp(y.start or 0),y.s or 0,y.m or 0,y.l or 0,y.xl or 0,100*(m.route or 0)),shade.aqua) end
+  end
+  sovereign(rows,area)
+  local count=max(1,floor((h-t:getFullHeight()-menu.step*1.5)/(Helper.scaleY(menu.th)+(Helper.borderSize or 2))))
+  local first,last=pager(t,"lorePage",#rows,count,false,true)
+  for i=first,last do local v=rows[i];line(t,v.label,v.col,v.bg) end
+end
+-- Ten-minute disclosures, ranked locally. Browsing never sends a trading command.
+local function boardPanel(t,d,h)
+  local reports=d.league or {}
+  if #reports==0 then line(t,L("等待首次披露。行情采样后会自动更新。"),shade.gold);return end
+  local roles={[0]=L("我的账户"),L("主权基金"),L("平准基金"),L("央行储备"),L("专业交易员"),L("产业工人"),L("货运驾驶员"),L("矿工"),L("防务人员")}
+  local seats={L("国资长线"),L("国家队"),L("储备管理局"),L("仓位不菲特"),L("车间股东会"),L("一路长虹货运"),L("矿里有股"),L("护航值班室")}
+  local methods={[0]=L("按净值扣除累计净流入和募集资本。借款已计负债，浮盈亏计入净值。"),
+    L("偏好本国优势产业，跟随产能和军力调整本金。"),
+    L("指数急跌时逆向买入，复苏时退出。亏损会消耗干预能力。"),
+    L("本币快速下跌时动用有限储备买入，回稳后收回流动性。"),
+    L("比较估值与成交趋势，机会合适时跨境。境外经营信息滞后一期。"),
+    L("关注开工和缺料。已识别的工程师优先研究任职工厂的产品。"),
+    L("偏好能源和流通行业，商站封锁、航路遇袭会降低仓位。"),
+    L("跟踪材料短缺和矿区风险。断供利好上游，矿船遇袭则削弱预期。"),
+    L("关注军工、边境动员与实战损失。高战损可能抵消订单利好。")}
+  local categories={L("全部席位"),L("主权与平准"),L("央行"),L("专业"),L("职业散户"),L("本所")}
+  local id=menu.rankRegion or (d.items[d.selected] and d.items[d.selected].region) or 1
+  local current=menu.rankGroup or 0
+  local sort=menu.metric or "pct"
+  local rows={}
+  local function accept(v)
+    local k=v.role
+    return current==0 or (current==1 and (k==1 or k==2)) or (current==2 and k==3) or (current==3 and k==4) or
+      (current==4 and (k>=5 or k==0)) or (current==5 and v.home==id)
+  end
+  for _,v in ipairs(reports) do
+    if v.role~=nil and accept(v) then rows[#rows+1]=v end
+  end
+  table.sort(rows,function(a,b)
+    if sort=="pct" and yes(a.rated)~=yes(b.rated) then return yes(a.rated) end
+    local x,y=a[sort] or 0,b[sort] or 0
+    if x==y then return a.home*10+a.role<b.home*10+b.role end
+    if menu.lowFirst then return x<y end
+    return x>y
+  end)
+  local pub=d.published or 0
+  local r=row(t,true,shade.low)
+  text(r,1,6,L("资金排行   ")..stamp(pub).."  ·  "..max(0,pub+10-d.minute)..L(" 分钟后披露  ·  ")..#rows..L(" 席"),shade.aqua)
+  button(r,7,2,L("我的排名"),function()
+    menu.rankGroup=0;menu.rankFocus=0;menu.rankLocate=true;rerender()
+  end)
+  button(r,9,2,menu.lowFirst and L("升序 ↑") or L("降序 ↓"),function() menu.lowFirst=not menu.lowFirst;menu.rankPage=1;menu.rankFocus=nil;rerender() end)
+  button(r,11,2,L("返回交易台"),function() go(1) end)
+  r=row(t,true)
+  for i,title in ipairs(categories) do
+    local j=i-1
+    button(r,1+j*2,2,j==5 and d.regions[id] and d.regions[id].code or title,function()
+      menu.rankGroup=j;menu.rankPage=1;menu.rankFocus=nil;rerender()
+    end,j~=5 or d.regions[id]~=nil,j==current)
+  end
+  line(t,L("除本人外均为模拟账户。真实角色只提供岗位和技能参考。点击席位查看公开持仓，点击列名排序。"),shade.soft)
+  r=row(t,true,shade.low)
+  text(r,1,1,L("名次"),shade.soft,"center")
+  text(r,2,3,L("交易员 / 机构"),shade.soft)
+  for j,k in ipairs({"nav","size","float","pct"}) do
+    local metric=k
+    local label=({L("净值 Cr"),L("持仓规模 Cr"),L("浮盈亏 Cr"),L("累计收益率")})[j]
+    button(r,3+2*j,2,label..(metric==sort and (menu.lowFirst and " ↑" or " ↓") or ""),function()
+      if menu.metric==metric then menu.lowFirst=not menu.lowFirst else menu.lowFirst=false end
+      menu.metric=metric;menu.rankPage=1;menu.rankFocus=nil;rerender()
+    end,true,metric==sort)
+  end
+  if #rows==0 then line(t,L("当前范围暂无披露。"),shade.gold);return end
+  local step=Helper.scaleY(menu.th)+(Helper.borderSize or 2)
+  local count=clamp(floor((h-t:getFullHeight()-menu.step*2.6-step*4.3)/menu.step),2,26)
+  local index
+  for n,v in ipairs(rows) do if 10*v.home+v.role==menu.rankFocus then index=n;break end end
+  if menu.rankLocate and index then menu.rankPage=ceil(index/count) end
+  menu.rankLocate=nil
+  local first,last=pager(t,"rankPage",#rows,count,false)
+  if not index or index<first or index>last then index=first end
+  local function title(v)
+    if v.role==0 then return roles[0] end
+    local code=d.regions[v.home] and d.regions[v.home].code or "?"
+    local alias=v.operator and v.operator~="" and v.operator or seats[v.role]
+    if code=="XEN" then alias=({L("矩阵资本"),L("冗余节点"),L("算力储备")})[v.role] or alias end
+    return code.." · "..(alias or "—")
+  end
+  for j=first,last do
+    local q=rows[j]
+    local key=q.home*10+q.role
+    local col=q.role==0 and shade.gold or shade.normal
+    local eligible=sort~="pct" or yes(q.rated)
+    r=row(t,true,j==index and shade.focus or (j%2==0 and shade.low or nil))
+    text(r,1,1,eligible and tostring(j) or "—",col,"center")
+    button(r,2,3,title(q),function() menu.rankFocus=key;rerender() end,true,j==index,title(q),col,"left")
+    text(r,5,2,cash(q.nav),col,"right")
+    text(r,7,2,cash(q.size),col,"right")
+    text(r,9,2,cash(q.float,true),paint(q.float,d),"right")
+    text(r,11,2,yes(q.rated) and fmt("%+.2f%%",q.pct) or "—",paint(q.pct,d),"right")
+  end
+  local v=rows[index]
+  local s=d.items[v.id]
+  local profession=yes(v.patrol) and L("巡警") or roles[v.role] or "—"
+  if v.role==5 and yes(v.expert) then profession=L("工厂工程师") end
+  local who=v.role==0 and L("本人") or yes(v.expert) and (seats[v.role].."  "..L("角色映射 ")..(v.post or "")) or L("模拟席位")
+  local level=v.role==0 and "" or ("  ·  "..profession.."  ·  "..who.."  ·  "..L("研判 ")..(v.skill or 0).."/100")
+  r=row(t,true,shade.low)
+  text(r,1,8,title(v)..level,shade.aqua)
+  button(r,9,2,L("查看持仓标的"),function() if s and menu.data==d then choose(s.id) end end,s~=nil and (v.qty or 0)~=0,shade.focus)
+  button(r,11,2,L("势力资料"),function() menu.country=v.home;menu.lorePage=1;go(10) end,v.home>0)
+  local asset=s and (v.qty or 0)~=0 and (s.code.."  "..s.name.."  × "..group(v.qty)) or L("空仓")
+  local delta=v.role==0 and "" or (L("    本轮净买入 ")..fmt("%+d",v.move or 0))
+  line(t,L("最大持仓  ")..asset..delta..L("    累计损益 ")..cash(v.net,true)..L(" Cr    可用 ")..cash(v.cash).." Cr",shade.normal)
+  local cue=v.role==0 and (L("最大持仓按名义金额，负数为做空。收益率以历史净投入峰值为分母。无本金时不排名。")) or
+    ((yes(v.late) and L("境外 · 上期披露") or L("本地 · 本期观测")).."    "..fmt(L("情绪 %+.0f    判断 %+.0f    本期回报变化 %+.2f 个百分点"),100*(v.tone or 0),100*(v.reading or 0),v.delta or 0))
+  line(t,cue,shade.gold)
+  line(t,methods[v.role] or "",shade.soft)
+end
 local function render()
   menu.probe=nil
   Helper.clearDataForRefresh(menu)
@@ -2116,9 +2485,11 @@ local function render()
   local head=pane(1,pad,pad,full,h-2*pad,shade.panel,false)
   if menu.drawFailure then d=nil end
   header(head,d)
-  if not d or not d.items or not d.items[d.selected] then
-    line(head,menu.drawFailure or menu.waitMessage or "正在连接星海交易所。首次采样后会自动读取行情。",shade.gold)
-    button(row(head,true),1,4,"重新读取行情",function()
+  if menu.page==5 and not menu.drawFailure then
+    help(head,d)
+  elseif not d or not d.items or not d.items[d.selected] then
+    line(head,menu.drawFailure or menu.waitMessage or L("正在连接星海交易所。首次采样后会自动读取行情。"),shade.gold)
+    button(row(head,true),1,4,L("重新读取行情"),function()
       menu.drawFailure=nil;menu.waitMessage=nil;menu.simple=false
       send("open")
     end)
@@ -2148,11 +2519,13 @@ local function render()
       if menu.page==2 then lowerPanel(t,s,d,space,false)
       elseif menu.page==3 then news(t,d,space)
       elseif menu.page==4 then bank(t,d)
-            elseif menu.page==6 then placePanel(t,d,s,space)
-    elseif menu.page==7 then company(t,s,d,space,true)
-    elseif menu.page==8 then webPage(t)
-    elseif menu.page==9 then relatedPage(t,s,d,space)
-      else help(t,d) end
+      elseif menu.page==6 then placePanel(t,d,s,space)
+      elseif menu.page==7 then company(t,s,d,space,true)
+      elseif menu.page==8 and menu.live then webPage(t)
+      elseif menu.page==9 then relatedPage(t,s,d,space)
+      elseif menu.page==10 then factionPanel(t,d,space)
+      elseif menu.page==11 then boardPanel(t,d,space)
+      end
     end
   end
   frame:display()
@@ -2163,7 +2536,7 @@ local function update()
     menu.retries=menu.retries+1
     menu.retryAt=menu.retries<3 and gameTime()+3 or nil
     if not menu.retryAt then
-      menu.waitMessage="尚未收到行情。请确认游戏时间正在推进，然后重新读取行情。"
+      menu.waitMessage=L("尚未收到行情。请确认游戏时间正在推进，然后重新读取行情。")
       menu.dirty=true
     end
     send("open")
@@ -2174,14 +2547,14 @@ local function update()
     if not ok then
       if not menu.plainNews and (menu.page==3 or menu.page==9 or (menu.page==1 and menu.panel==4)) then
         menu.plainNews=true
-        menu.feedback="快讯已切换为纯文本。重新点击新闻可重试跳转按钮。"
+        menu.feedback=L("快讯已切换为纯文本。重新点击新闻可重试跳转按钮。")
         menu.dirty=true
       elseif not menu.simple then
         menu.simple=true
-        menu.feedback="当前图表不可用，显示最近的开高低收。"
+        menu.feedback=L("当前图表不可用，显示最近的开高低收。")
         menu.dirty=true
       elseif not menu.drawFailure then
-        menu.drawFailure="行情页面绘制失败。请重新读取行情，或切换其他页面。"
+        menu.drawFailure=L("行情页面绘制失败。请重新读取行情，或切换其他页面。")
         menu.dirty=true
       end
       DebugError("X4M|DRAW| "..tostring(err))
@@ -2215,7 +2588,7 @@ function menu.viewCreated(_,...) menu.tables={...} end
 function menu.cleanup()
   if menu.active then send("leave") end
   if menu.live and menu.live.active then menu.live.refresh=true end
-  menu.probe=nil
+  menu.probe=nil;menu.playerEntity=nil
   menu.active=false;menu.editing=nil;menu.frame=nil;menu.data=nil;menu.draft=nil;menu.wanted=nil;menu.tables=nil
 end
 function menu.onCloseElement(why)
@@ -2223,12 +2596,15 @@ function menu.onCloseElement(why)
   Helper.closeMenu(menu,why or "close")
 end
 -- Native blackboard keys are normally stripped of their MD $ prefix. Accept either form.
-local function normalize(x)
-  if type(x)~="table" then return x end
+local function normalize(x,translate)
+  if type(x)~="table" then
+    if translate and type(x)=="string" then return locale.display(x) end
+    return x
+  end
   local out={}
   for k,v in pairs(x) do
     if type(k)=="string" and k:sub(1,1)=="$" then k=k:sub(2) end
-    out[k]=normalize(v)
+    out[k]=normalize(v,translate and k~="official" and k~="lore" and k~="survey" and k~="mapcode" and k~="operator" and k~="post")
   end
   return out
 end
@@ -2255,8 +2631,8 @@ local function cleanSeries(rows,ohlc)
   table.sort(out,function(a,b) return a.t<b.t end)
   return out
 end
-local function packetValues(raw)
-  local d=normalize(raw)
+local function packetValues(raw,inGame)
+  local d=normalize(raw,inGame and locale and locale.english)
   if type(d)~="table" or type(d.items)~="table" then return nil end
   for _,s in ipairs(d.items) do
     local mark,delta,ref=finite(s.price),finite(s.delta),finite(s.ref)
@@ -2275,21 +2651,22 @@ local function packetValues(raw)
 end
 local function onPacket(_,entity)
   if not menu.active then return end
-  local ok,packet=pcall(function()
+  local ok,packet,owner=pcall(function()
     local id=entity
     if type(id)=="string" or type(id)=="cdata" then id=ConvertStringToLuaID(tostring(id)) end
-    local data=packetValues(GetNPCBlackboard(id,"$X4M_Exchange_Snapshot"))
+    local data=packetValues(GetNPCBlackboard(id,"$X4M_Exchange_Snapshot"),true)
         if data and data.survey then sectorStats(id,data.survey) end
-        return data
+    return data,id
   end)
   if not ok or not packet or not packet.items[packet.selected] or not packet.items[packet.selected].kind then
-    menu.waitMessage="行情数据不完整，请重新读取行情。"
+    menu.waitMessage=L("行情数据不完整，请重新读取行情。")
     menu.feedback=menu.waitMessage
     rerender()
     DebugError("X4M|DATA| "..(ok and "exchange snapshot not available" or tostring(packet)))
     return
   end
   if menu.data and packet.rev<menu.data.rev then return end
+  menu.playerEntity=owner
   -- Snapshots carry only values. Preserve a live ticket and active filters on a new
   -- price, but never silently transfer an adjustment to a different position.
   local s=packet.items[packet.selected]
@@ -2339,7 +2716,7 @@ end
     local pos=held(packet,s.id,q.ticket)
     if not pos or pos.ticket~=q.ticket then
       q.ticket=0;q.mode="new";q.error=nil
-      if not pending(before) then menu.feedback="所选仓位已结算，请核对持仓和成交记录。" end
+      if not pending(before) then menu.feedback=L("所选仓位已结算，请核对持仓和成交记录。") end
     end
   end
   rerender()
@@ -2354,8 +2731,8 @@ local function attachTab()
     if entry.id=="x4m_exchange" or entry.menu==menu.name then return end
     if entry.id=="map" then slot=i+1 end
   end
-  table.insert(list,slot,{id="x4m_exchange",name="星海交易所",icon="pi_statistics",shortcut="",
-    menu=menu.name,param={0,0},helpOverlayID="x4m_exchange_top",helpOverlayText="查看行情、交易和持仓"})
+  table.insert(list,slot,{id="x4m_exchange",name=L("星海交易所"),icon="pi_statistics",shortcut="",
+    menu=menu.name,param={0,0},helpOverlayID="x4m_exchange_top",helpOverlayText=L("查看行情、交易和持仓")})
 end
 -- Re-check at build time. Some menus finish initialising after the extension,
 -- or replace the tab list on a UI reload. Keep the native tab table and its
@@ -2373,7 +2750,7 @@ local function attachNavigation()
     if t and t.type=="table" and t.numcolumns and t.numcolumns>=3 and t.properties.tabOrder==20
        and parent.topLevelOffsetY and parent.topLevelOffsetY>0 and (parent.mode=="docked" or parent.mode=="cockpit") then
       local r=t:addRow(true,{fixed=true,borderBelow=false,scaling=true})
-      r[2]:setColSpan(t.numcolumns-2):createButton({bgColor=shade.action,mouseOverText="打开交易台、持仓与星海新闻"}):setText("星海交易所",{halign="center",color=shade.normal})
+      r[2]:setColSpan(t.numcolumns-2):createButton({bgColor=shade.action,mouseOverText=L("打开交易台、持仓与星海新闻")}):setText(L("星海交易所"),{halign="center",color=shade.normal})
       r[2].handlers.onClick=function()
         Helper.closeMenuAndOpenNewMenu(parent,menu.name,{0,0},parent.mode=="cockpit" or parent.currentplayership==0)
         parent.cleanup()
@@ -2399,7 +2776,7 @@ local function attach()
       if not result or not id or id==0 then return false end
       if not (IsComponentClass(id,"ship") or IsComponentClass(id,"station")) then return false end
       parent.insertInteractionContent("main",{
-        text="星海交易所", active=true, mouseOverText="股票、指数、外汇、期货与企业新闻",
+        text=L("星海交易所"), active=true, mouseOverText=L("股票、指数、外汇、期货与企业新闻"),
         script=function()
           parent.onCloseElement("close",nil,false)
           OpenMenu(menu.name,{0,0},nil,true)
@@ -2413,7 +2790,7 @@ local function attach()
   parent.x4mExchangeHook=true
 end
 if Helper and Menus and not Helper.getMenu(menu.name) then
-  menu.liveHooks={normalize=packetValues,cleanNews=cleanNews,gameTime=gameTime,seta=setaActive,touch=touch,pending=pending}
+  menu.liveHooks={normalize=packetValues,cleanNews=cleanNews,channels=channels,gameTime=gameTime,seta=setaActive,touch=touch,pending=pending}
   table.insert(Menus,menu)
   Helper.registerMenu(menu)
   RegisterEvent("X4M_Snapshot",onPacket)

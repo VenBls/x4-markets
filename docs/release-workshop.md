@@ -1,6 +1,6 @@
 # 星海交易所 · GitHub 与 Steam 创意工坊发布预案
 
-这份说明只用于后续评估。当前是本地测试版，以下步骤没有执行。没有分配工坊 ID，也没有把网页助手配置成自动运行。
+当前为 1.18 本地测试版，已准备首发材料。上传和更新指令仅供发布者使用。离线准备不会分配工坊 ID、提交作品或配置网页助手自动运行。
 
 ## 费用与账号
 
@@ -10,44 +10,64 @@
 - 受限账号不能提交工坊作品。通常需有至少等值 5 美元的 Steam 合格消费或充值记录。已满足的账号不需要为本 Mod 再消费一次。礼物、零售密钥等不一定计入，见 [Steam 账号限制](https://help.steampowered.com/en/faqs/view/71D3-35C2-AD96-AA3A)。
 - 正式上传前由账号本人查看并接受 [Steam 创意工坊协议](https://steamcommunity.com/workshop/workshoplegalagreement/)。切换过 Steam 账号时，先确认当前号和工坊作者身份。
 
-## 推荐分发方式
+## 一份源码，两种安装包
 
-| 渠道 | 交付物 | 玩家要做什么 |
-|---|---|---|
-| [X4 创意工坊](https://steamcommunity.com/app/392160/workshop/) | 一个「星海交易所 · X4 Markets」条目，只发布游戏扩展 | 订阅后启动 X4，进入飞船或停靠交互页即可在游戏里交易 |
-| GitHub 仓库 | 此仓库的源码、测试、文档、版本记录 | 开发者查看规则、提交问题或自行构建 |
-| GitHub Releases | 与工坊同版本的 `x4m-live-windows.zip`、校验和及变更说明，另可附手动安装包 | 想用浏览器和 AI 的玩家再按[助手说明](../live/README.md)下载安装。只玩游戏内界面无需助手 |
+- 给工坊玩家的是独立运行的游戏扩展，UI 跟随 X4 的简中或英文设置。工坊包不含 Windows 程序、管道脚本、网页入口或第三方 Mod，不要求关闭受保护的用户界面。
+- 给 GitHub 用户提供源码、[安装文档](../extension/README.md)和单独的可选构建。网页需要 `x4m_exchange-with-web.zip`、同版 `x4m-live-windows.zip` 和相应的本机环境。请读[连接说明](../live/README.md)。同时只启用一个交易所副本。
+- 计划公开源码时，检查 Git 历史中的玩家信息、存档、日志、第三方资源和许可证。项目所有者决定源代码授权条款，在确定之前不要代为声明开源许可证。[GitHub 许可说明](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository)
 
-工坊条目应明确写出 X4 9.00、中文、单机、测试版和另存建议。网页功能依赖 Windows、ASP.NET Core 8 和 [SirNukes Mod Support APIs](https://steamcommunity.com/workshop/filedetails/?id=2042901274)。将它列为**可选依赖**并指向原作，不捆绑他的代码或 DLL。保留游戏内核心的独立运行能力。网页不会自动安装、下载或执行其他程序，玩家也不应为使用原生菜单而调整安全选项。
+## 在本机准备
 
-网页管道需要非受保护 UI 环境，涉及全体 UI Mod。应在工坊说明和 GitHub 发布页显著提示这一点，见 [SirNukes 的接口说明](https://github.com/bvbohnen/x4-projects/blob/master/extensions/sn_mod_support_apis/Readme.md)。工坊自动更新游戏端后，外部助手仍由玩家自行更新。当前握手限制同版，请把配套版本号及更新链接放在工坊更新说明开头。
-
-## 发布前检查
-
-1. 本地完成[离线验证](exchange-engineering.md)和实机验收。重点测试干净订阅、现有 Mod 队列、无助手、受保护模式、1.11 旧档、切档断线、新闻翻页、SETA、跨端下单与出入金隔离。单独做一轮订阅更新后的存读档回归，核对赠金、仓位、委托、信用和贷款。没有这轮实机结果时不要承诺无损迁移。
-2. 使用同一次已通过验证的提交。扩展的 `version="116"` 对应显示版本 `1.16`。建议 Git 标签使用 `v1.16.0` 这样的格式，后续按实际发布版本替换。避免对已发标签重复改包。[GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)会关联标签和源码，可另附构建产物。
-3. 检查公开仓库的全部历史及示例数据。排除存档、玩家目录、账号标识、密钥、日志、第三方文件和未授权的游戏资源。当前没有为项目指定授权协议。如果要开放他人修改或再发布，先确认拥有相应权利并选定代码许可证。见 [GitHub 的许可说明](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository)。
-4. 从 Steam 库的「工具」安装 X Tools，使用其中的 `WorkshopTool.exe`。准备 JPG 或 PNG 预览图，官方建议宽屏、至少 640 × 360。首图建议用实际游戏界面，第二张再展示可选网页。演示数据要标明来源。
-5. 准备独立上传目录，例如 `E:\x4-markets\local\workshop\x4m_exchange`。用 `tools/package-exchange.ps1` 生成的游戏包做首发副本，解压后下面只有 `content.xml`、`ui.xml`、`md/x4m_exchange.xml`、`ui/market.lua` 和 `ui/live.lua`。不要把仓库根、网页助手或已经启用的游戏目录当作上传目录。
-
-## 首发和更新
-
-依照 [Egosoft 发布指南](https://wiki.egosoft.com/X%20Rebirth%20Wiki/Modding%20support/Steam%20Workshop%20for%20X%20Rebirth%20and%20X4/?language=en)整理。发布前先在 X Tools 目录运行 `WorkshopTool.exe` 查看已安装版本的参数帮助。以下两条是不同阶段的示例。只有确认要提交到 Steam 时才运行相应命令。
-
-首次建立条目，用当前扩展文件夹名 `x4m_exchange`。`-buildcat` 由工具生成游戏目录包。
+在 `E:\x4-markets` 用 PowerShell 7.2 以上运行。第二条只执行离线打包、生成介绍、官方 CAT 工具压缩和解包比对，完全不调用 WorkshopTool。
 
 ```powershell
-.\WorkshopTool.exe publishx4 -path "E:\x4-markets\local\workshop\x4m_exchange" -preview "E:\x4-markets\local\workshop\preview.png" -buildcat
+.\tools\verify.ps1 -GamePath 'D:\Steam\steamapps\common\X4 Foundations'
+.\tools\prepare-workshop.ps1 -ToolsPath 'D:\Steam\steamapps\common\X Tools'
 ```
 
-工具会提示确认并在成功后改写上传副本的 `content.xml`，包括分配的 `id` 和作者端同步设置。单独备份这份文件，保存作品网址和物品编号。先在物品页核对可见性、说明、图集和依赖，再决定何时开放订阅。如果结果不明确，先查自己的工坊作品，避免重复创建条目。
+输出在 `local/workshop`。只有下面表格第一行的目录是游戏上传源。其他材料留在外面。
 
-后续发布要在**保留首发返回 ID** 的副本上替换更新文件，合并新的清单字段，递增版本号，核对目录名和物品号。不要用源码中 `id="x4m_exchange"` 的开发清单覆盖上传清单。更新示例中的说明要换成实际修改内容。
+| 文件或目录 | 用途 |
+|---|---|
+| `x4m_exchange/` | 独立首发副本。只有 content.xml、ui.xml、md/x4m_exchange.xml、ui/locale.lua 和 ui/market.lua |
+| `preview.jpg` | 1920 × 1080 实机入口图。用作首发预览 |
+| `gallery/` | 两张 F12 原图和中英图注。手动补充至作品页面。1.17 交易台有旧网页按钮，发售前优先用 1.18 同角度画面替换 |
+| `title-english.txt`、`description-english.txt` | 英文页标题与正文 |
+| `title-schinese.txt`、`description-schinese.txt` | 简体中文页标题与正文 |
+| `title-bilingual.txt`、`description-bilingual.txt` | 工具首次上传时使用的双语默认标题和说明 |
+
+**介绍只改两处**。[中文 README](../README.md) 和 [English README](../README.en.md) 的 `workshop:start` 与 `workshop:end` 之间是玩家版正文。准备脚本转换小标题、粗体和列表，保留段落和措辞。开发者说明、路径、API 和网页工具不会混进工坊正文。
+
+## 两种语言如何切换
+
+游戏菜单用游戏语言，简体中文为 86，英文为 44，其他已识别语言暂回退到英文。扩展清单里有两份短说明。派系介绍直接读取游戏本局提供的百科文本，真实人物、玩家自定义名称和站名按原样显示。
+
+Steam 商店语言与游戏语言各自独立。Steam 支持按语言提交作品标题和描述，未指定语言时按英文处理。见 [Steamworks 的 SetItemUpdateLanguage](https://partner.steamgames.com/doc/api/ISteamUGC?l=schinese#SetItemUpdateLanguage)。本机的 X Workshop Tool 1.15 只有 `-namedesc up|down`，没有逐语言上传开关。因此首发副本用同页中英双语作保底。选择英文或中文查看网页本身不会自动生成另一份文案。
+
+建立条目后，用作者账号检查「编辑标题与描述」。若可以选择语言，分别填入上述 `english`、`schinese` 文件并保存。若界面未提供此选项，保留同页双语，或使用支持逐语言提交的官方 UGC 集成。仅在使用同一个物品号，分别以 `&l=english` 和 `&l=schinese` 打开作品页，确认标题与正文各自变化后，才可宣称工坊页面会按语言切换。
+
+## 首次发布
+
+先用测试槽实测开新局、已有档升级、首笔入金与出金、点击使用说明、切到合约、持仓和新闻、总部定位、排行榜以及存读档。准备新 F12 画面时，建议顺序为交易台、入口、新闻、席位详情。请避开其他 Mod 菜单和私人信息。预览图和工坊简介由发布者最后核对。
+
+下列命令会向 Steam 提交内容，只在决定发布时执行。参数依据 [Egosoft 的 X4 工坊指南](https://wiki.egosoft.com/X%20Rebirth%20Wiki/Modding%20support/Steam%20Workshop%20for%20X%20Rebirth%20and%20X4/?language=en) 和本机 X Tools 1.15 帮助。保持 Steam 登录正确账号，检查工具的确认提示。
 
 ```powershell
-.\WorkshopTool.exe update -path "E:\x4-markets\local\workshop\x4m_exchange" -buildcat -changenote "Improved news and live desk compatibility"
+Set-Location -LiteralPath 'D:\Steam\steamapps\common\X Tools'
+.\WorkshopTool.exe publishx4 -path "E:\x4-markets\local\workshop\x4m_exchange" -preview "E:\x4-markets\local\workshop\preview.jpg" -buildcat
 ```
 
-## 手装用户转订阅
+1. 成功后立即备份工具写回的 `content.xml`，记下工坊 ID 和作品网址。若上传结果不明确，先查看自己的工坊作品，避免重复创建。
+2. 用作者页面补充截图和语言，检查可见性、标签与依赖。根据提示处理邮件确认或审核。[Steam 使用者生成内容说明](https://help.steampowered.com/zh-cn/wizard/HelpWithUGCSubmission/)
+3. 如有条件，先用可控的可见性测试订阅和更新。退出 X4，备份并暂时移开同一手装扩展。订阅后确认只加载一份。工坊首次分配的扩展 ID 与手装版不同，必须用存档副本复核余额、仓位、委托、信用和贷款，再决定开放给所有人。
 
-测试时先退出 X4，另存并备份存档及手装副本。将手装副本移出游戏扫描目录，再订阅同一个工坊条目，确认只加载一个星海交易所。首发时的清单 ID 会变化，保留原脚本和 cue 名称仍需实测。用存档副本核对余额、持仓和赠金，确认无重复初始化再推广。回退时先取消订阅并退出游戏，再恢复匹配的手装版本和存档副本。
+## 后续更新
+
+已签发 ID 的首发目录会受到准备脚本保护。使用 `-StageName workshop-next` 生成新材料。将新脚本和 UI 放进保留了工坊 ID 的上传副本，合并版本号、日期和本地化字段，保留工具写回的标识与同步字段。不要用开发版清单整份覆盖回执。上传目录里不能残留旧 CAT，否则 `-buildcat` 可能沿用旧文件。更改示例变更说明后再执行。
+
+```powershell
+Set-Location -LiteralPath 'D:\Steam\steamapps\common\X Tools'
+.\WorkshopTool.exe update -path "E:\x4-markets\local\workshop\x4m_exchange" -buildcat -changenote "Updated market news and trading controls"
+```
+
+普通更新默认保留作品页面标题和描述。更新双语内容时单独核对，避免 `-namedesc up` 把已编辑的页面覆盖。更新后核验订阅目录版本、游戏界面版本和存档数据。若需要回退，先退出游戏并取消订阅，再恢复配套的手装版与原存档副本。

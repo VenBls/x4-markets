@@ -407,8 +407,8 @@ ui.onUpdate()
 assert(ui.plainNews and not ui.simple and #current.panels==5 and has("延迟报道") and has("纯文本"))
 brokenNews=false
 click("5/新闻");assert(not ui.plainNews and buttons["5/00:23  风险"])
-click("星海新闻");click("账户");assert(has("仅账户"))
-click("风险");assert(has("延迟报道") and not has("仅账户"))
+click("星海新闻");click("钱包有话说");assert(has("仅账户"))
+click("舱位告急");assert(has("延迟报道") and not has("仅账户"))
 click("00:23  风险","select");assert(request.value==2 and ui.page==1)
 ui.wanted=nil
 packet["$news"]={}
@@ -448,7 +448,7 @@ do
 end
 packet["$news"]=oldnews;show()
 click("持仓委托");assert(#current.panels==2);click("委托 1");click("成交")
-click("星海新闻");click("风险");click("全部");click("银行上市")
+click("星海新闻");click("舱位告急");click("星闻总汇");click("银行上市")
 assert(buttons["预览入金"] and not buttons["预览出金"])
 trace("wallet");click("出金 · 股票账户 → 游戏钱包");assert(buttons["预览出金"])
 click("信用报告");assert(has("信用流水"))

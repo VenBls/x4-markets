@@ -6,6 +6,8 @@ namespace X4Markets.Live;
 // so selecting a stock never changes another window's active chart.
 internal sealed class QuoteSet
 {
+    internal sealed record NewsChannel(int Id, string? Name, string? Hint);
+    public readonly NewsChannel[] Channels;
     public readonly int Rev, Minute, Selected, ReceiptId, MaxLev;
     public readonly bool Busy, Applied;
     public readonly string Answer, Session;
@@ -46,8 +48,21 @@ internal sealed class QuoteSet
         }:null;
         Account=new {maxlev=MaxLev,rank,cash=Money("cash"),nav=Money("nav"),floating=Money("float"),invested=Money("invested"),
             locked=Money("locked"),holding=Num("holding"),orders=Num("orders")};
-        Snapshot=new {session,rev=Rev,minute=Minute,red=Flag(root,"red"),account=Account,selected=Selected,
+        Channels=root.TryGetProperty("channels",out var feed) && feed.ValueKind==JsonValueKind.Array
+            ? feed.EnumerateArray().Take(11).Select((c,i)=>new NewsChannel(i,c.GetProperty("name").GetString(),c.GetProperty("hint").GetString())).ToArray() : [];
+        Snapshot=new {session,rev=Rev,minute=Minute,red=Flag(root,"red"),account=Account,selected=Selected,channels=Channels,
             items=Items,regions=Regions,positions=Positions,fills=Fills,news=News};
+    }
+    // A thematic channel can include several confidence categories. Keep
+    // these identifiers stable across languages and dated follow-up stories.
+    public static bool MatchesFeed(JsonElement story, int feed)
+    {
+        if (feed==0) return true;
+        var category=story.GetProperty("category").GetInt32();
+        if (feed==2) return category==2 && !Flag(story,"rumour");
+        if (feed==9) return Flag(story,"rumour");
+        return category==feed || (feed==4 && Flag(story,"personal")) ||
+               (story.TryGetProperty("beat",out var beat) && beat.GetInt32()==feed);
     }
     public object Portfolio()=>new {Session,Rev,Minute,account=Account,positions=Positions,
         symbols=Positions.Select(p=>p.GetProperty("symbol").GetInt32()).Distinct().Select(id=>Summary(Item(id))),
@@ -68,7 +83,7 @@ internal sealed class QuoteSet
             if(e.Name is "id" or "name" or "code" or "kind" or "region" or "price" or "delta" or "ref"
                 or "open" or "valid" or "unpriced" or "retired" or "band" or "ceiling" or "bottom" or "industry" or "good"
                 or "samples" or "plants" or "shares" or "ready" or "qty" or "lots" or "pnl" or "expiry" or "order"
-                or "orderlev" or "autocap" or "limit" or "trigger" or "locked" or "size") d[e.Name]=e.Value;
+                or "orderlev" or "legacyhold" or "autocap" or "limit" or "trigger" or "locked" or "size") d[e.Name]=e.Value;
         return d;
     }
     public IEnumerable<JsonElement> Find(string? term, int kind,string? region)

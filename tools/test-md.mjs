@@ -34,14 +34,20 @@ function benchmark(){
     if(s.$kind===1){
       s.$ceiling=11000;s.$bottom=9000;
       if(s.$valuation)s.$valuation.$fair=s.$valuation.$normal=s.$valuation.$target=s.$valuation.$base=10000;
-      delete s.$sum20;delete s.$sum5;
+      delete s.$sum20;delete s.$sum5;s.$ma5=s.$ma20=10000;
     }
     for(const p of s.$tape)p.$c=10000;
     for(const b of [...s.$bars,...(s.$periods||[]).flatMap(k=>k.$history)]){
       b.$o=b.$l=b.$h=b.$c=10000;
     }
   }
-  for(const r of w.x.$Regions)r.$strength=1;
+  // The opening fund portfolios must inherit the same benchmark quotes.
+  // Otherwise the fixture itself creates an FX crash and a market rally.
+  for(const r of w.x.$Regions){
+    r.$strength=1;
+    delete r.$desks;delete r.$fxStart;delete r.$indexStart;
+  }
+  w.runCue('PublicReport');
   w.cmd('open');
   return w;
 }
@@ -198,7 +204,7 @@ test('unfunded account, refresh spam, unconfirmed funds, wrong tiers and leverag
   for(const op of ['long','short','limitlong','limitshort']){
     w.request(op,{$lev:6,$qty:1,$limit:10000});assert.equal(x.$Pending,'');assert.match(x.$Message,/最高 5/);
   }
-  for(const cap of [0,4,5.5,1001,'20']){w.cmd('levcap',cap);assert.equal(a.$cap,1000)}
+  for(const cap of [0,4,5.5,1001,'20',1000]){w.cmd('levcap',cap);assert.equal(a.$cap,undefined);assert.equal(a.$allowed,5)}
   w.cmd('license',10);assert.equal(x.$Pending,'');
   w.request('deposit',{$amount:10000000});w.request('dismiss');
   assert.deepEqual([a.$xp,a.$tier,a.$minutes,a.$rate,a.$allowed,x.$Positions.length,x.$Cash],[0,1,0,0,5,0,0]);
@@ -224,7 +230,7 @@ test('sustained player capital, credit, tickets and risk capital change only the
   assert.equal(a.$credit,0);assert.equal(a.$tier,2);assert.equal(a.$xp,xp);
   w.step();assert.ok(a.$xp>xp);assert.equal(a.$tier,2);
 });
-test('every free tier is reachable with time alone, including 1000x and the independent default 100x personal ceiling',()=>{
+test('every rank opens its leverage automatically, all the way to 1000x',()=>{
   const w=makeWorld(),x=w.x,a=x.$Access;
   moveMoney(w,'deposit',100);
   const cash=x.$Cash,wallet=w.player.money,milestones=[];
@@ -234,15 +240,15 @@ test('every free tier is reachable with time alone, including 1000x and the inde
     x.$Minute=minute;const start=a.$tier;w.runCue('AdvanceRank');
     if(a.$tier!==start)milestones.push([minute,a.$owned,a.$allowed]);
   }
-  assert.deepEqual(milestones,[[60,10,10],[180,20,20],[450,50,50],[1080,100,100],[2700,200,100],[6000,500,100],[12000,1000,100]]);
+  assert.deepEqual(milestones,[[60,10,10],[180,20,20],[450,50,50],[1080,100,100],[2700,200,200],[6000,500,500],[12000,1000,1000]]);
   assert.equal(a.$xp,24000);assert.equal(a.$tier,8);assert.equal(a.$rate,0);
   assert.equal(x.$Cash,cash);assert.equal(w.player.money,wallet);
   assert.equal(x.$History.filter(n=>n.$text.startsWith('晋升 Lv.')).length,7);
   assert.equal(x.$History.at(-1).$category,4);
   moveMoney(w,'withdraw',100);w.cmd('leave');w.cmd('open');assert.equal(a.$tier,8);
   moveMoney(w,'deposit',10000000);
-  w.request('long',{$qty:1000,$lev:101});assert.equal(x.$Pending,'');
-  w.cmd('levcap',1000);w.request('long',{$qty:1000,$lev:1001});assert.equal(x.$Pending,'');
+  w.request('long',{$qty:1000,$lev:101});assert.equal(x.$Pending,'long');w.cmd('dismiss');
+  w.request('long',{$qty:1000,$lev:1001});assert.equal(x.$Pending,'');
   w.trade('long',{$qty:1000,$lev:1000});
   const p=x.$Positions[0];assert.equal(p.$lev,1000);assert.equal(p.$margin,p.$paid);
   assert.equal(p.$margin,w.book()[0].$price);w.trade('close',{$ticket:p.$ticket});
@@ -288,8 +294,20 @@ test('1.15 save adoption leaves positions intact, pauses high pending orders and
   const available=x.$Cash;w.trade('cancel');assert.equal(x.$Cash,available+locked);
   x.$Access.$tier=3;x.$Access.$xp=360;w.cmd('open');
   w.trade('limitshort',{$qty:10,$lev:20,$trigger:1,$limit:9980});
-  w.cmd('levcap',5);w.step();assert.equal(s.$order,-2);
-  w.cmd('levcap',20);w.step();assert.equal(s.$order,0);assert.equal(x.$Positions[0].$lev,20);
+  w.step();assert.equal(s.$order,0);assert.equal(x.$Positions[0].$lev,20);
+});
+test('1.17 personal ceiling migrates to automatic tiers without activating a manually paused order',()=>{
+  const w=benchmark(),x=w.x,s=w.book()[0],a=x.$Access;
+  w.trade('limitshort',{$qty:10,$lev:20,$trigger:1,$limit:9980});
+  a.$cap=5;a.$allowed=5;
+  const locked=s.$locked,cash=x.$Cash;
+  w.cmd('open');w.step();w.cmd('open');
+  assert.equal(a.$allowed,100);assert.equal(a.$cap,undefined);
+  assert.equal(s.$order,-2);assert.equal(s.$locked,locked);assert.equal(x.$Cash,cash);
+  assert.equal(w.packet().$items[0].$legacyhold,true);
+  w.trade('cancel');assert.equal(s.$legacyhold,undefined);assert.equal(x.$Cash,cash+locked);
+  w.trade('limitshort',{$qty:10,$lev:20,$trigger:1,$limit:9980});w.step();
+  assert.equal(s.$order,0);assert.equal(x.$Positions[0].$lev,20);
 });
 function deniedLoan(w,args,why){
   const x=w.x;
@@ -985,7 +1003,7 @@ test('same Xenon shock and order for a safe supplier, a hit, a ruined HQ and a f
     const cushion=Math.min(.145,.045+v.$depth*.0000045);
     assert.ok(Math.abs(v.$maker+Math.min(60,Math.max(-60,cushion*(v.$target-10000))))<.00001);
   }
-  assert.deepEqual(cases.map(w=>w.book()[0].$price),[10130,9991,9838,9708]);
+  assert.deepEqual(cases.map(w=>w.book()[0].$price),[10135,9997,9844,9708]);
   assert.equal(safe.x.$Xpower,104);
   assert.ok(safe.book()[0].$price>safe.book()[2].$price);
   assert.ok(hurt.book()[0].$price<10000);
@@ -1005,10 +1023,10 @@ test('mood, queued orders, cancelled work, refits and resupply alone never incre
   assert.match(view.$items[0].$hint,/舰体/);
   r.builds.queued=[];r.builds.inprogress.push(job);w.step();
   assert.match(w.packet().$regions[0].$report,/造舰 1（玩家 1）.*排队 0/);
-  assert.equal(h.$price,10128);
+  assert.equal(h.$price,10133);
   const npc=benchmark();npc.world.yards[0].builds.inprogress.push({...job,faction:npc.faction.argon});npc.step();
   assert.equal(h.$price,npc.book()[0].$price);
-  w.step(12);assert.ok(h.$price<10128&&h.$price>=10000);assert.equal(h.$valuation.$pulse,0);
+  w.step(12);assert.ok(h.$price<10133&&h.$price>=10000);assert.equal(h.$valuation.$pulse,0);
 });
 test('expansion exposure and port disruptions have distinct effects on different industries',()=>{
   const w=benchmark(),h=w.book()[0],m=w.book()[2];
@@ -1545,7 +1563,9 @@ test('OHLC extrema and independent 3/6/15/30 minute histories exceed MACD warm-u
 console.log(count+' MD fixture scenarios passed, '+cache.size+' expression forms parsed. No X4 runtime involved.');
 if(process.argv.includes('--fixture')){
   const w=priorAccount();
-  w.execute('buy');w.execute('short');w.execute('bid');w.execute('loan20');
+  w.execute('buy');w.execute('short');
+  // Keep one bid resting across the simulated news and the first two fund rebalances.
+  w.trade('bid',{$qty:10,$limit:8000});w.execute('loan20');
   for(let j=0;j<20;j++){
     w.book()[0].$sites[0].cargo.hullparts.count=400+j*3;
     w.world.yards[0].builds.inprogress=j%2===0?[{isshipbuild:true,iscancelled:false,faction:w.faction.argon}]:[];
@@ -1555,6 +1575,8 @@ if(process.argv.includes('--fixture')){
   mkdirSync(out,{recursive:true});
   const lua=v=>Array.isArray(v)?'{'+v.map(lua).join(',')+'}':typeof v==='object'&&v!=null?'{'+Object.entries(v).map(([k,x])=>'['+JSON.stringify(k)+']='+lua(x)).join(',')+'}':JSON.stringify(v);
   writeFileSync(new URL('first-quote.lua',out),'return '+lua(priorAccount().packet())+'\n');
+  assert.equal(w.packet().$orders,1,'UI replay needs an unfilled bid to test cancellation');
+  assert.equal(w.packet().$holding,2,'UI replay needs a spot and a short position');
   writeFileSync(new URL('packet.lua',out),'return '+lua(w.packet())+'\n');
   const emit=(file,w)=>writeFileSync(new URL(file+'.lua',out),'return '+lua(w.packet())+'\n');
   const position=picture();
@@ -1562,10 +1584,10 @@ if(process.argv.includes('--fixture')){
   const top=makeWorld();
   moveMoney(top,'deposit',10000000);
   Object.assign(top.x.$Access,{$tier:8,$xp:24000});
-  top.cmd('levcap',1000);
+  top.cmd('open');
   top.trade('limitshort',{$lev:1000,$qty:100,$limit:top.book()[0].$price+1000,$trigger:1});
   emit('max-rank',top);
-  top.cmd('levcap',5);emit('paused-order',top);
+  Object.assign(top.x.$Access,{$tier:1,$xp:0});top.cmd('open');emit('paused-order',top);
   const machine=makeWorld(null,false,111,machineFixture);
   machine.world.machine.yard.cargo.ore.count=100;machine.step(4);
   machine.cmd('select',machine.book().find(s=>s.$code==='XEN-S').$id);

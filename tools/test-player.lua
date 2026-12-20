@@ -160,14 +160,15 @@ local score=ui.data.bank.score
 tick(60,"delay");assert(ui.data.bank.score==score+2 and ui.data.wallet.balance==wallet)
 click("交易员等级")
 local own=ui.data.cash
-assert(ui.data.maxlev==5 and ui.data.access.cap==100 and ui.data.access.xp<120)
+assert(ui.data.maxlev==5 and not ui.data.access.cap and ui.data.access.xp<120)
+assert(lastBar and lastBar.current==ui.data.access.xp and lastBar.max==120)
 assert(ui.data.access.rounds>0 and ui.data.access.wins>0)
 tick(120)
 local earned=ui.data.access.owned
 assert(ui.data.cash==own and earned>=10 and ui.data.maxlev==earned)
-chooseOption("个人杠杆上限",5);assert(request.cmd=="levcap");present(deliver(request))
-assert(ui.data.maxlev==5 and ui.data.access.owned==earned)
-transactStep("使用等级上限","levcap")
+local rank=ui.data.access
+assert(lastBar.current==rank.xp-rank.levels[rank.tier] and lastBar.max==rank.target-rank.levels[rank.tier])
+assert(not edits["个人杠杆上限"] and not clicks["使用等级上限"] and not clicks["恢复默认 100×"])
 assert(ui.data.maxlev==earned and ui.data.wallet.balance==wallet and ui.data.cash==own)
 click("交易台");click("合约");click("10×");assert(ui.draft.lev==10 and not clicks["1000×"])
 click("4/上限 "..earned.."×");assert(ui.banking==5 and ui.page==4)

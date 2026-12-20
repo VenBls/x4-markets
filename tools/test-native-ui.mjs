@@ -128,6 +128,12 @@ local function descriptor(t)
 end
 CreateFontString=descriptor;CreateButton=descriptor;CreateEditBox=descriptor
 CreateSliderCell=descriptor;CreateDropDown=descriptor
+local lastBar
+function CreateStatusBar(bar)
+  assert(bar.max>0 and bar.start==bar.current and bar.current>=0 and bar.current<=bar.max)
+  lastBar=bar
+  return descriptor(bar)
+end
 function CreateGraph(g)
   graphs=graphs+1
   graphCount=graphCount+1
@@ -150,6 +156,7 @@ function CreateTable(header,content,widths)
 end
 `;
 const tests=`
+local guideHeight=0
 -- X4 9.00 also validates rows in native UpdateFrame, after the Lua Helper
 -- builds the descriptors. A slider must be the only interactive cell.
 local controls={button=true,editbox=true,dropdown=true,checkbox=true,slidercell=true}
@@ -164,12 +171,23 @@ local function checkSliderRow(row,pane,index)
   end
 end
 function widgetPrototypes.frame:display()
+  lastBar=nil
   graphCount=0
   edits={}
   local bounds={}
   for j,t in ipairs(self.content) do
     local a=t.properties
     local height=t:getVisibleHeight()
+    if ui.page==5 then
+      assert(j==1 and t:getFullHeight()<=t:getMaxVisibleHeight(),"guide outside the visible table")
+      if Helper.viewWidth==1920 and Helper.viewHeight==1080 then
+        guideHeight=math.max(guideHeight,t:getFullHeight())
+        assert(t:getFullHeight()<=873,"guide exceeds the reported 873 px available in X4")
+      end
+    end
+    if j==2 and (ui.page==10 or ui.page==11) then
+      assert(not t:hasScrollBar(),"faction or rankings table clipped")
+    end
     if (j==5 and ui.panel==5) or (j==2 and (ui.page==7 or ui.page==8)) then
       assert(not t:hasScrollBar(),string.format("profile or connection page clipped at %dx%d: %d > %d",
         Helper.viewWidth,Helper.viewHeight,t:getFullHeight(),t:getMaxVisibleHeight()))
@@ -196,8 +214,9 @@ function widgetPrototypes.frame:display()
   frames=frames+1
 end
 function widgetPrototypes.frame:update() end
+dofile("extension/x4m_exchange/ui/locale.lua")
 dofile("extension/x4m_exchange/ui/market.lua")
-dofile("extension/x4m_exchange/ui/live.lua")
+if not publicBuild then dofile("extension/x4m_exchange/ui/live.lua") end
 Helper.createTopLevelConfig()
 local function topTest(id,lock,accelerated)
   local host={name="Host",cleanup=function() cleaned=true end}
@@ -249,6 +268,13 @@ end
 receive("empty-account")
 assert(clicks["4/前往入金"] and not clicks["4/买入现货 · 开新仓"])
 request=nil
+if publicBuild then
+assert(not ui.live and not clicks["网页交易"] and not clicks["网页交易 · 受限"])
+click("势力档案");assert(ui.page==10);click("返回交易台")
+click("资金排行");assert(ui.page==11);click("返回交易台")
+click("前往入金");assert(not clicks["预览入金"] and not request)
+click("交易台")
+else
 click("网页交易 · 受限")
 assert(ui.page==8 and ui.live.problem:find("受保护") and not ui.live.active and not request)
 click("重试连接");assert(ui.page==8 and not request)
@@ -258,6 +284,7 @@ click("前往入金");assert(not clicks["预览入金"] and not request)
 click("交易台");click("网页交易")
 assert(ui.page==8 and ui.live.problem:find("SirNukes") and not ui.live.active and not request)
 click("返回上一页")
+end
 receive("first-quote")
 click("K 线");click("5/公司资料")
 -- Same transition as a newly listed company after nine game minutes.
@@ -301,7 +328,16 @@ for _,m in ipairs({{1280,720,1},{1366,768,1},{1920,1080,1},{1920,1080,1.25},{256
   end
   assert(clicks["5/资料上页"])
   click("5/展开资料");assert(ui.page==7)
+  click("2/势力资料");assert(ui.page==10)
+  click("下一势力");click("上一势力")
   click("返回交易台");click("5/持仓 2")
+  click("星海新闻");click("星门联播");click("股海名舰");click("资金排行")
+  click("央行");click("职业散户");click("我的排名");assert(ui.page==11 and ui.rankFocus==0)
+  click("返回交易台");click(ui.narrow and "说明" or "使用说明")
+  for j,topic in ipairs({"新手入门","看盘与消息","买卖与持仓","合约与风控","银行与上市","交易时段"})do
+    click(topic);assert(ui.page==5 and ui.guide==j and #ui.frame.content[1].rows>5)
+  end
+  click("返回交易台")
 end
 click("持仓委托");click("委托 1");click("成交");click("星海新闻")
 quote["$news"]={{["$minute"]="3",["$category"]=1,["$text"]="公告"},{["$id"]="1",["$category"]=3,["$text"]="测试",["$asof"]="0"}}
@@ -323,7 +359,8 @@ click("合约")
 for _,m in ipairs({{1280,720,1},{1920,1080,1.25},{3840,2160,2}}) do
   Helper.viewWidth=m[1];Helper.viewHeight=m[2];zoom=m[3]
   click("200×");click("500×");click("1000×");assert(ui.draft.lev==1000)
-  click("4/上限 1000×");assert(ui.page==4 and ui.banking==5)
+  click("4/上限 1000×");assert(ui.page==4 and ui.banking==5 and lastBar and lastBar.current==lastBar.max)
+  assert(not edits["个人杠杆上限"] and not clicks["恢复默认 100×"] and not clicks["使用等级上限"])
   click("返回交易台");assert(ui.page==1 and not ui.simple and not ui.drawFailure)
 end
 receive("paused-order")
@@ -331,6 +368,8 @@ assert(ui.draft.lev<=5 and not clicks["1000×"] and clicks["4/撤单"])
 click("持仓委托");click("交易台")
 assert(not ui.simple and not ui.drawFailure)
 assert(graphs>10 and panes>100 and descriptors>800)
+assert(guideHeight>0)
+print(string.format("%s · guide at 1080p (100–125%%) max %d / 873 px",publicBuild and "Public" or "Optional web",guideHeight))
 print(string.format("X4 9.00 offline Helper passed: top tabs with SETA and lock, actual axis labels, %d frames, %d panes, %d widget descriptors, %d graphs. No game runtime.",frames,panes,descriptors,graphs))
 `;
 const helper=[prelude,widgets,top,dockTop,makeAxis].join('\n');
@@ -338,10 +377,12 @@ const player=[helper,tests.split('receive("empty-account")')[0]].join('\n');
 if(process.argv.includes('--player-only')){
   runPlayer(player,resolve(process.argv[3]));
 } else {
-const result=spawnSync(process.execPath,[lua,'-'],{input:[helper,tests].join('\n'),encoding:'utf8',maxBuffer:256*1024});
+for(const mode of ['true','false']){
+const result=spawnSync(process.execPath,[lua,'-'],{input:[helper,'local publicBuild='+mode,tests].join('\n'),encoding:'utf8',maxBuffer:256*1024});
 if(result.error)throw result.error;
 if(result.stderr)process.stderr.write(result.stderr);
 if(result.status!==0||!result.stdout.includes('X4 9.00 offline Helper passed:'))process.exitCode=1;
 process.stdout.write(result.stdout);
+}
 if(!process.exitCode)runPlayer(player,resolve(process.argv[3]));
 }

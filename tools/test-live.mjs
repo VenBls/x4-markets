@@ -80,6 +80,21 @@ async function realtime(){
   assert.ok(!JSON.stringify(b).includes('PRIVATE-TRANSFER-MESSAGE'));
   assert.ok(!b.wallet&&!b.bank&&!b.channel);
   assert.ok(b.news.some(n=>n.id===0&&n.text.includes('历史')));
+  assert.deepEqual(b.channels.map(c=>c.id),Array.from({length:11},(_,i)=>i));
+  assert.deepEqual(b.channels.map(c=>c.name),["星闻总汇","实锤财经","各执一舰","舱位告急","钱包有话说","谣言粉碎舰","星门联播","造舰有财","舰闻前线","道听途赚","股海名舰"]);
+  for(const {id,hint} of b.channels){
+    assert.ok(hint);
+    const stories=await req('/api/v1/news?feed='+id+'&limit=90');
+    assert.equal(stories.feed,id);assert.deepEqual(stories.channels,b.channels);
+    const expected=b.news.filter(n=>!id||(id===9?n.rumour:id===2?n.category===2&&!n.rumour:
+      n.category===id||n.beat===id||id===4&&n.personal));
+    assert.deepEqual(stories.news,expected.reverse());
+  }
+  const rumour=await req('/api/v1/news?feed=9&id='+b.selected+'&related=1&limit=1');
+  assert.equal(rumour.news[0].source,'商会传闻');
+  await req('/api/v1/news?feed=11',readKey,undefined,400);
+  await req('/api/v1/news?feed=-1',readKey,undefined,400);
+  await req('/api/v1/news?feed=7','',undefined,403);
   const xen=b.items.filter(s=>s.code.startsWith('XEN-'));
   assert.deepEqual(xen.map(s=>s.code),['XEN-07','XEN-K','XEN-S','XEN-IX','XEN-CR']);
   assert.ok(xen.every(s=>s.open&&s.valid));
@@ -224,6 +239,11 @@ async function analyze(){
   const ship=w.book().find(s=>s.$code==='XEN-IX');
   const linked=await rpc('tools/call',{name:'get_news',arguments:{id:ship.$id,related:1,limit:90}});
   assert.ok(JSON.parse(linked.result.content[0].text).news.some(n=>n.links?.['s'+ship.$id]==='成分股'));
+  const filtered=await rpc('tools/call',{name:'get_news',arguments:{feed:7,limit:90}});
+  const topic=JSON.parse(filtered.result.content[0].text);
+  assert.equal(topic.channels[7].name,'造舰有财');
+  assert.ok(topic.news.every(n=>n.beat===7));
+  assert.ok((await rpc('tools/call',{name:'get_news',arguments:{feed:11}})).error);
   assert.ok((await rpc('tools/call',{name:'get_bars',arguments:{id:3,url:'ignored'}})).error);
   assert.ok((await rpc('tools/call',{name:'game_status',arguments:{op:'sell'}})).error);
   assert.ok((await rpc('tools/call',{name:'get_bars',arguments:{id:'not-a-number'}})).error);
@@ -279,7 +299,10 @@ async function website(browserPrefix){
     await click('#leadNews');
     assert.ok((await text('#history')).includes('直接'));
     assert.doesNotMatch(await text('#history'),/历史快讯缺少标的编号|XEN-K 自动造舰/);
-    await click('[data-channel="2"]');assert.ok((await text('#history')).includes('商会传闻'));
+    assert.equal(await text('[data-channel="9"]'),'道听途赚');
+    assert.equal(await text('[data-channel="10"]'),'股海名舰');
+    await click('[data-channel="2"]');assert.doesNotMatch(await text('#history'),/商会传闻/);
+    await click('[data-channel="9"]');assert.ok((await text('#history')).includes('商会传闻'));
     await shot('news');
     await click('#history [data-scope="all"]');
     assert.ok((await text('#history')).includes('历史快讯缺少标的编号'));
@@ -362,19 +385,18 @@ async function website(browserPrefix){
     assert.equal(p.$extra,12345);
     await confirm('[data-manage="close"]');
     assert.ok(!w.x.$Positions.includes(p));
-    // Native controls remain authoritative. Lower the personal limit, then
-    // simulate reaching the top grade and send a real 1000x bridge order.
-    w.cmd('levcap',5);script.changed();
+    // Simulate a low-rank account, then a max-rank account. Only the MD sets permissions.
+    Object.assign(w.x.$Access,{$tier:1,$xp:0});w.cmd('open');script.changed();
     await until(async()=>await page.getAttribute('#leverage','max')==='5','ceiling lowered');
     assert.ok(await page.locator('[data-lev="10"]').isHidden());
     assert.equal(await page.inputValue('#leverage'),'5');
-    Object.assign(w.x.$Access,{$tier:8,$xp:24000});w.cmd('levcap',1000);script.changed();
+    Object.assign(w.x.$Access,{$tier:8,$xp:24000});w.cmd('open');script.changed();
     await until(async()=>await page.getAttribute('#leverage','max')==='1000','ceiling raised');
     await click('[data-lev="1000"]');await click('#quantityTools [data-size="100"]');
     await page.uncheck('#auto');assert.match(await text('#risk'),/0\.075%/);
     await confirm('#submit');const high=w.x.$Positions.at(-1);assert.equal(high.$lev,1000);
     await selectTab(0);await click('[data-position="'+high.$ticket+'"]');
-    w.cmd('levcap',100);script.changed();
+    Object.assign(w.x.$Access,{$tier:5,$xp:2160});w.cmd('open');script.changed();
     await until(async()=>await page.locator('[data-manage="increase"]').isDisabled(),'over-limit additions blocked');
     assert.ok(await page.locator('[data-manage="close"]').isEnabled());
     await confirm('[data-manage="close"]');assert.ok(!w.x.$Positions.includes(high));

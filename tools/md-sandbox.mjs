@@ -163,9 +163,10 @@ function run(nodes,ctx){
         o[k]=arr.filter(a=>a.amount>0&&(!n.wares||value('wares').includes(a.ware)));
       }
       else if(n.tag==='find_ship'){
-        const purpose=n.primarypurpose.split('.')[1], valid=new Set(n.class.match(/ship_[a-z]+/g).map(t=>t.slice(5)));
-        assert.ok(['trade','mine','fight'].includes(purpose)&&valid.size===2);
-        store(ctx.world.ships.filter(s=>(s.primarypurpose||(s.fight?'fight':''))===purpose&&(!s.docked||!n.docked)&&valid.has(s.class)));
+        const purpose=n.primarypurpose?.split('.')[1], valid=new Set(n.class.match(/ship_[a-z]+/g).map(t=>t.slice(5)));
+        const jobs=n.job?value('job'):null;
+        assert.ok((jobs?Array.isArray(jobs):['trade','mine','fight'].includes(purpose))&&valid.size===2);
+        store(ctx.world.ships.filter(s=>(jobs?jobs.includes(s.job):(s.primarypurpose||(s.fight?'fight':''))===purpose)&&(!s.docked||!n.docked)&&valid.has(s.class)));
       }
       else if(n.tag==='create_group'){
         const [o,k]=expression(n.groupname).location(ctx);o[k]=new Set();
@@ -213,7 +214,7 @@ function makeWorld(tape,legacy=false,seed=111,prepare){
   // Deterministic substitute for X4's bounded integer draw in opening-price tests.
   const draw=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   const ids=[...new Set(['argon','teladi','paranid','holyorder','antigone','xenon','player',...(tape?.firms.map(f=>f.owner)||[])])];
-  const faction=Object.fromEntries(ids.map(id=>[id,{id,name:id,relationto:Object.fromEntries(ids.map(k=>[k,0]))}]));
+  const faction=Object.fromEntries(ids.map(id=>[id,{id,name:id,knownname:id,description:'Lore: '+id,isactive:true,relationto:Object.fromEntries(ids.map(k=>[k,0]))}]));
   for(const f of Object.values(faction))f.ishostileto=Object.fromEntries(ids.map(k=>[k,false]));
   const moodlevel=Object.fromEntries(['verylow','low','normal','high','veryhigh'].map(v=>[v,v]));
   for(const f of Object.values(faction))f.mood={aggression:({paranid:'high',teladi:'low',xenon:'veryhigh'})[f.id]||'normal'};
@@ -266,6 +267,17 @@ function makeWorld(tape,legacy=false,seed=111,prepare){
   const killmethod=Object.fromEntries('hitbyareadamage hitbybomb hitbybullet hitbymine hitbymissile lowattentionattack removed'.split(' ').map(k=>[k,k]));
   const ctx={lookup,faction,moodlevel,ware,purpose,killmethod,world:{ships:[],sites,yards,sectors,events:0,draw,transfers:[],transferCap:Infinity},Exchange:{},player:{age:1000,money:1025000000,entity:{},galaxy:{}}};
   sectors.forEach((s,i)=>{s.id='sec'+i});
+  if(prepare)prepare(ctx,tape);
+  const w=resumeWorld(ctx);
+  if(legacy)w.runCue('StartBook');
+  else {w.runCue('Exchange');w.cmd('open')}
+  return w;
+}
+
+// Bind a new script revision to the existing fixture graph without replaying
+// StartBook. Object identities and table keys must survive a simulated load.
+function resumeWorld({lookup,faction,moodlevel,ware,purpose,killmethod,world,Exchange,player}){
+  const ctx={lookup,faction,moodlevel,ware,purpose,killmethod,world,Exchange,player};
   const x=ctx.Exchange,book=()=>x.$Book;
   const runCue=(name,event)=>run(trees[name],{...ctx,event});
   const cmd=(cmd,value=0,rev=x.$Revision)=>runCue('Input',{param3:{$cmd:cmd,$rev:rev,$value:value}});
@@ -286,11 +298,8 @@ function makeWorld(tape,legacy=false,seed=111,prepare){
     assert.ok(snap.$cash>=0&&Number.isSafeInteger(snap.$cash));
     return snap;
   };
-  if(prepare)prepare(ctx,tape);
-  if(legacy)runCue('StartBook');
-  else {runCue('Exchange');cmd('open')}
   return {...ctx,x,book,cmd,execute,step,packet,runCue,request,trade};
 }
 
-return {makeWorld,cache};
+return {makeWorld,resumeWorld,cache};
 }

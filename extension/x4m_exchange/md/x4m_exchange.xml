@@ -348,6 +348,74 @@
         </do_if>
       </actions>
     </library>
+    <!-- The same industry has different exposures in different economies.
+         These are scenario coefficients, not hidden faction properties. -->
+    <library name="FactionMarkets" purpose="include_actions">
+      <actions>
+        <set_value name="$AdditionalIDs" exact="['scavenger','alliance','ministry','fallensplit','yaki','khaak','buccaneers','trinity','court','holyorderfanatic']"/>
+        <set_value name="$AdditionalInfo" exact="[
+          table[$code='RIP',$title='分潮清道夫',$prefix='拾荒',$venue='贪婪回收交易所',$indexname='破烂变蓝筹指',$cashname='分潮盾',$stems=['分潮','废宝','逐潮'],$shift=31],
+          table[$code='ALI',$title='约言联盟',$prefix='约言',$venue='星门学社交易所',$indexname='引文加权指',$cashname='约言法郎',$stems=['约言','引力','同行评议'],$shift=14],
+          table[$code='MIN',$title='财政部',$prefix='财部',$venue='利润护航交易所',$indexname='预算不封顶指',$cashname='财部金盾',$stems=['金库','查账','护利'],$shift=20],
+          table[$code='FAF',$title='陨落部族联盟',$prefix='陨落',$venue='漂泊舰团场外市场',$indexname='浮动甲板指',$cashname='漂泊第纳尔',$stems=['落星','漂泊','失地'],$shift=37],
+          table[$code='YAK',$title='Yaki',$prefix='夜行',$venue='暗网场外市场',$indexname='夜盘不眠指',$cashname='夜行圆',$stems=['暗网','隐形','无名'],$shift=50],
+          table[$code='KHK',$title='Kha’ak',$prefix='蜂巢',$venue='晶簇观察板',$indexname='蜂巢振幅指',$cashname='晶簇铢',$stems=['晶簇','蜂群','棱镜'],$shift=7],
+          table[$code='BUC',$title='公爵的海盗',$prefix='公爵',$venue='公爵私募场外市场',$indexname='掠有所得指',$cashname='公爵金镑',$stems=['私掠','公爵','分赃'],$shift=44],
+          table[$code='TRI',$title='三位一体国度',$prefix='三一',$venue='三一联合交易所',$indexname='合三为一指',$cashname='统一金盾',$stems=['合众','三一','归一'],$shift=40],
+          table[$code='CUB',$title='抑制者王庭',$prefix='王庭',$venue='王庭复兴交易所',$indexname='重整山河指',$cashname='王庭第纳尔',$stems=['王庭','新锋','新生'],$shift=35],
+          table[$code='HOF',$title='圣教团信徒',$prefix='信徒',$venue='圣焰场外市场',$indexname='虔诚加权指',$cashname='圣焰金镑',$stems=['信众','圣焰','誓言'],$shift=42]]"/>
+        <!-- Append only. Never renumber a region or a held security on upgrade.
+             Plot-dependent regimes can activate mid-save. No sample, no listing. -->
+        <do_for_each in="lookup.faction.list" name="$CandidateNation">
+          <set_value name="$Slot" exact="$AdditionalIDs.indexof.{$CandidateNation.id}"/>
+          <do_if value="$Slot gt 0 and not Exchange.$Factions.indexof.{$CandidateNation} and $CandidateNation.isactive">
+            <set_value name="$BoardInfo" exact="$AdditionalInfo.{$Slot}"/>
+            <do_for_each in="Exchange.$Regions" name="$OldNation">
+              <do_if value="$OldNation.$enemies?">
+                <set_value name="$OldNation.$lastRel" operation="add" exact="$OldNation.$f.relationto.{$CandidateNation}"/>
+                <do_if value="$OldNation.$f.ishostileto.{$CandidateNation}"><set_value name="$OldNation.$enemies" operation="add"/></do_if>
+              </do_if>
+            </do_for_each>
+            <append_to_list name="Exchange.$Factions" exact="$CandidateNation"/>
+            <append_to_list name="Exchange.$Codes" exact="$BoardInfo.$code"/>
+            <append_to_list name="Exchange.$Offsets" exact="$BoardInfo.$shift"/>
+            <append_to_list name="Exchange.$Regions" exact="table[$f=$CandidateNation,$info=$BoardInfo,$yards=[],$ports=[],$strength=1.0,$lastWork=0.0,$lastRisk=0.0,$lastRel=0.0,$open=true,$ready=false,$report='等待下一次采样',$map=table[],$indexid=0,$currency=0,$issuers=0]"/>
+          </do_if>
+        </do_for_each>
+        <set_value name="$StyleCodes" exact="['ARG','TEL','PAR','ANT','BOR','FRF','HOP','VIG','PIO','SCA','ZYA','TER','HAT','XEN','RIP','ALI','MIN','FAF','YAK','KHK','BUC','TRI','CUB','HOF']"/>
+        <set_value name="$Styles" exact="[
+          table[$arms=1.04,$routes=1.05,$industry=1.13,$supply=1.02,$alarm=1.00,$note='联邦工业与军需兼重。造舰提振上游，核心厂受损会拖累星元。'],
+          table[$arms=0.72,$routes=1.45,$industry=0.94,$supply=0.95,$alarm=1.35,$note='利润靠流通。航线中断和外交转差对商股与泰利铢更不利。'],
+          table[$arms=1.09,$routes=0.96,$industry=1.11,$supply=1.05,$alarm=0.99,$note='精密工业与造舰并重。工厂开工和材料短缺对神界更关键。'],
+          table[$arms=0.95,$routes=1.06,$industry=1.25,$supply=1.10,$alarm=1.08,$note='重建与制造拉动需求。扩建受益明显，产线受损同样更痛。'],
+          table[$arms=0.70,$routes=1.22,$industry=1.07,$supply=1.09,$alarm=1.34,$note='科研和民用贸易偏好稳定。战火逼近时，航运和克朗对风险更敏感。'],
+          table[$arms=1.12,$routes=1.13,$industry=1.00,$supply=1.17,$alarm=1.03,$note='独立船材商依赖原料和销路。补库利好，断供会吞掉军需溢价。'],
+          table[$arms=1.34,$routes=0.75,$industry=1.08,$supply=1.15,$alarm=0.80,$note='军工动员敏感。新订单只有在工厂能交货时才利好，损失船厂仍伤币值。'],
+          table[$arms=1.05,$routes=1.30,$industry=0.85,$supply=1.28,$alarm=1.01,$note='补给与通行权重要。断航和紧缺冲击辛迪加库存及比索。'],
+          table[$arms=0.76,$routes=1.10,$industry=1.26,$supply=1.23,$alarm=1.12,$note='开拓建设依赖技术材料。增产和补给对先驱法郎更重要。'],
+          table[$arms=0.96,$routes=1.33,$industry=0.78,$supply=1.05,$alarm=0.95,$note='灰色市场也靠航线。商路受阻会损害交易，冲突本身不等于获利。'],
+          table[$arms=1.45,$routes=0.70,$industry=0.98,$supply=1.16,$alarm=0.70,$note='军事扩张与船坞接单权重高。若主力战损加大，马克也会加速下跌。'],
+          table[$arms=1.21,$routes=0.60,$industry=1.18,$supply=1.35,$alarm=0.88,$note='本土防卫与独立材料链为主。缺少计算基板比一般通商波动更值得警惕。'],
+          table[$arms=0.68,$routes=1.40,$industry=0.91,$supply=0.98,$alarm=1.28,$note='自由港重商。和平复航受益明显，封锁与关系恶化更伤港元。'],
+          table[$arms=1.44,$routes=0.25,$industry=1.26,$supply=1.45,$alarm=0.55,$note='机器集群看船厂、矿运和控制区。扩张有利，断矿或船厂被毁仍会重挫算力马克。'],
+          table[$arms=0.63,$routes=1.11,$industry=1.21,$supply=1.45,$alarm=1.24,$note='打捞、回收和供能是命脉。重建带来需求，缺电和断航则压制交付。'],
+          table[$arms=0.57,$routes=1.18,$industry=1.29,$supply=1.09,$alarm=1.30,$note='学术与探索依赖开放往来。生产恢复利好，外交裂痕和战争拖累科研供应。'],
+          table[$arms=1.32,$routes=1.24,$industry=0.94,$supply=0.97,$alarm=0.90,$note='负责保护商业利益。护航军力和商路畅通同时影响币值。'],
+          table[$arms=1.35,$routes=0.98,$industry=0.70,$supply=1.24,$alarm=0.88,$note='游牧舰队更看重军力和补给，地盘不是唯一指标。缺乏产业样本时只作观察。'],
+          table[$arms=1.25,$routes=1.08,$industry=0.82,$supply=1.34,$alarm=0.97,$note='隐蔽补给和舰队存续优先。舰损和补给告急的影响高于一般开工波动。'],
+          table[$arms=1.39,$routes=0.26,$industry=1.03,$supply=1.11,$alarm=0.62,$note='蜂巢活动影响矿区和安保。没有可核验的生产样本时，只追踪威胁。'],
+          table[$arms=1.17,$routes=1.22,$industry=0.80,$supply=1.13,$alarm=0.97,$note='私掠团依赖舰队与航道。武装需求增加，封锁也会打击销路。'],
+          table[$arms=1.11,$routes=1.05,$industry=1.20,$supply=1.06,$alarm=0.94,$note='统一市场受益于复产和贸易。再度分裂会打击工业和通行。'],
+          table[$arms=1.16,$routes=1.01,$industry=1.13,$supply=1.14,$alarm=0.95,$note='重整工业与防卫并行。补给和产能恢复均会改善预期。'],
+          table[$arms=1.45,$routes=0.50,$industry=0.82,$supply=1.34,$alarm=0.70,$note='军事动员敏感，补给薄弱时利好容易落空。']]"/>
+        <do_for_each in="Exchange.$Regions" name="$Board">
+          <set_value name="$Slot" exact="$StyleCodes.indexof.{$Board.$info.$code}"/>
+          <set_value name="$Board.$lens" exact="if $Slot gt 0 then $Styles.{$Slot} else table[$arms=1.0,$routes=1.0,$industry=1.0,$supply=1.0,$alarm=1.0,$note='']"/>
+        </do_for_each>
+        <set_value name="Exchange.$FactionModel" exact="118"/>
+      </actions>
+    </library>
+
     <library name="XenonListings" purpose="include_actions">
       <actions>
         <set_value name="$MachineSectors" exact="[
@@ -559,6 +627,18 @@
           <set_value name="Exchange.$Hulls.{$HullObject}" exact="table[$region=$NationID,$combat=$Capital,$worth=($HullObject.value)f]"/>
           <add_to_group groupname="Exchange.$HullWatch" object="$HullObject"/>
           <set_value name="$Tracked" exact="Exchange.$Regions.{$NationID}"/>
+          <!-- Reuse the existing ship census. Never create an NPC to fill a seat. -->
+          <do_if value="$Tracked.$faces? and @$HullObject.isknown and @$HullObject.pilot.exists">
+            <do_if value="$HullObject.primarypurpose == purpose.trade and not $Tracked.$faces.$hauler?">
+              <set_value name="$Tracked.$faces.$hauler" exact="$HullObject"/>
+            </do_if>
+            <do_elseif value="$HullObject.primarypurpose == purpose.mine and not $Tracked.$faces.$miner?">
+              <set_value name="$Tracked.$faces.$miner" exact="$HullObject"/>
+            </do_elseif>
+            <do_elseif value="$Capital and not $Tracked.$faces.$defence?">
+              <set_value name="$Tracked.$faces.$defence" exact="$HullObject"/>
+            </do_elseif>
+          </do_if>
           <do_if value="$Capital"><set_value name="$Tracked.$warCount" operation="add"/></do_if>
           <do_else><set_value name="$Tracked.$tradeCount" operation="add"/></do_else>
         </do_if>
@@ -591,6 +671,15 @@
         <find_ship name="$GuardPool" space="player.galaxy" class="[class.ship_l,class.ship_xl]" primarypurpose="purpose.fight" multiple="true"/>
         <find_ship name="$FreightPool" space="player.galaxy" class="[class.ship_m,class.ship_l]" primarypurpose="purpose.trade" multiple="true"/>
         <find_ship name="$MinerPool" space="player.galaxy" class="[class.ship_m,class.ship_l]" primarypurpose="purpose.mine" multiple="true"/>
+        <!-- Police careers require a verified patrol job, not just a combat hull. -->
+        <find_ship name="$PatrolJobs" space="player.galaxy" class="[class.ship_s,class.ship_m]" multiple="true" job="['argon_police_patrol_s','antigone_police_patrol_s','paranid_police_patrol_s','holyorder_police_patrol_s','trinity_police_patrol_s','ministry_frigate_police_patrol_m','zyarth_police_patrol_s','court_police_patrol_s','terran_police_patrol_s','loanshark_police_iceunion','loanshark_police_scrapyard','loanshark_police_aurora','loanshark_police_common','boron_police_patrol_s','boron_fighter_escort_s_police']"/>
+        <do_for_each in="$PatrolJobs" name="$Patroller">
+          <set_value name="$NationID" exact="Exchange.$Factions.indexof.{$Patroller.trueowner}"/>
+          <do_if value="$NationID gt 0 and $Patroller.isoperational and $Patroller.isknown and @$Patroller.pilot.exists and not Exchange.$Regions.{$NationID}.$faces.$police?">
+            <set_value name="Exchange.$Regions.{$NationID}.$faces.$police" exact="$Patroller"/>
+          </do_if>
+        </do_for_each>
+        <remove_value name="$PatrolJobs"/>
         <do_for_each in="[$GuardPool,$FreightPool,$MinerPool]" name="$PoolList">
           <do_for_each in="$PoolList" name="$HullObject"><include_actions ref="Enroll"/></do_for_each>
         </do_for_each>
@@ -1197,6 +1286,22 @@
             <set_value name="$Intensity" exact="[1.0,(0.06 + 0.16 * $Scale + 0.15 * $Incursion + 0.82 * $Nation.$heat)].min"/>
             <set_value name="$Damping" exact="1.0 / (1.0 + $OldForecast.$repeat)"/>
             <set_value name="$OldForecast.$repeat" exact="$OldForecast.$repeat * 0.985"/>
+            <!-- Publish one relationship bulletin even for a symmetric change.
+                 Diplomatic flags alone never imply a battle or a victory. -->
+            <do_if value="$Enemy != $OldForecast.$hostile and ($Nation.$indexid gt 0 or $Opponent.$indexid gt 0)">
+              <set_value name="$DomesticID" exact="Exchange.$Factions.indexof.{$Nation.$f}"/>
+              <do_if value="($DomesticID lt $RivalID or $Enemy != $Opponent.$f.ishostileto.{$Nation.$f}) and (not $OldForecast.$wire? or Exchange.$Minute ge $OldForecast.$wire + 10)">
+                <set_value name="$OldForecast.$wire" exact="Exchange.$Minute"/>
+                <set_value name="$StoryID" exact="if $Nation.$indexid gt 0 then $Nation.$indexid else $Opponent.$indexid"/>
+                <set_value name="$SourceText" exact="'国际通讯'"/>
+                <set_value name="$KeyText" exact="'INT-DIP-%s-%s-%s'.[$DomesticID,$RivalID,Exchange.$Minute]"/>
+                <set_value name="$SeenAt" exact="Exchange.$Minute"/>
+                <set_value name="$Category" exact="1"/>
+                <set_value name="$Story" exact="if $Enemy then '%s 对 %s 转为敌对，市场此前警戒值 %s/100。尚无胜负结论。'.[$Nation.$info.$code,$Opponent.$info.$code,($OldForecast.$alert * 100)i] else '%s 对 %s 解除敌对，复航与产能恢复仍待观察。'.[$Nation.$info.$code,$Opponent.$info.$code]"/>
+                <include_actions ref="Dispatch"/>
+                <set_value name="Exchange.$History.{Exchange.$History.count}.$other" exact="if $Nation.$indexid gt 0 then $RivalID else $DomesticID"/>
+              </do_if>
+            </do_if>
             <do_if value="$Enemy">
               <append_to_list name="$Rivals" exact="$RivalID"/>
               <set_value name="$OpposingMove" operation="add" exact="$Opponent.$balanceMove"/>
@@ -1207,7 +1312,9 @@
                 <set_value name="$Nation.$surprise" operation="add" exact="$Unpriced * $Intensity"/>
                 <set_value name="$Nation.$panic" operation="add" exact="$Unpriced * $Intensity"/>
                 <set_value name="$Edge" exact="1.0 - 2.0 * $Scale"/>
-                <set_value name="$NewsPremium" operation="add" exact="(78.0 * $Edge - 12.0) * $Unpriced"/>
+                <!-- The force advantage and the cost of mobilisation are different
+                     exposures. A large fleet does not amplify the fixed war scare. -->
+                <set_value name="$NewsPremium" operation="add" exact="(78.0 * $Edge * $Nation.$lens.$arms - 12.0 * $Nation.$lens.$alarm) * $Unpriced"/>
                 <set_value name="$OldForecast.$repeat" operation="add" exact="1.5"/>
               </do_if>
               <set_value name="$OldForecast.$alert" exact="1.0"/>
@@ -1224,7 +1331,7 @@
         </do_for_each>
         <set_value name="$Nation.$panic" exact="[[$Nation.$panic,1.0].min,-1.0].max"/>
         <set_value name="$Nation.$rivals" exact="$Rivals"/>
-        <set_value name="$Nation.$relief" exact="[[($NewsPremium - 0.6 * $OpposingMove / [$Rivals.count,1].max),120.0].min,-120.0].max"/>
+        <set_value name="$Nation.$relief" exact="[[($NewsPremium - 0.6 * $Nation.$lens.$arms * $OpposingMove / [$Rivals.count,1].max),120.0].min,-120.0].max"/>
         <!-- Foreign carrier turnover is explicitly an estimate, not true national
         trade flows. Exclude unknown prices. Normalise by an activity floor. -->
         <set_value name="$Balance" exact="$Nation.$flow / [$Nation.$turnover,100000000.0].max"/>
@@ -1303,6 +1410,7 @@
       <actions>
         <include_actions ref="BuildGlossary"/>
         <include_actions ref="XenonBoard"/>
+        <include_actions ref="FactionMarkets"/>
         <do_if value="not Exchange.$NewsLag?"><set_value name="Exchange.$NewsLag" exact="3"/></do_if>
         <!-- A new book explicitly starts at 0. Only a pre-pricing save
              with no cursor should skip the original 20 instruments. -->
@@ -1333,10 +1441,16 @@
           <set_value name="$Region.$projects" exact="0"/>
           <find_station_by_true_owner name="$Found" faction="$Region.$f" space="player.galaxy" multiple="true" checkoperational="true"/>
           <set_value name="$Region.$locations" exact="$Found"/>
+          <set_value name="$Region.$faces" exact="table[]"/>
           <set_value name="$Pools" exact="table[]"/>
           <set_value name="$Seen" exact="[]"/>
           <do_for_each name="$Station" in="$Found">
             <set_value name="Exchange.$Monitor.{$Station}" exact="$RI"/>
+            <do_if value="$Station.isknown">
+              <do_if value="not $Region.$faces.$trade? and @$Station.tradenpc.exists"><set_value name="$Region.$faces.$trade" exact="$Station"/></do_if>
+              <do_if value="not $Region.$faces.$engineer? and @$Station.engineer.exists and $Station.originalproduct"><set_value name="$Region.$faces.$engineer" exact="$Station"/></do_if>
+              <do_if value="not $Region.$faces.$security? and @$Station.defencenpc.exists"><set_value name="$Region.$faces.$security" exact="$Station"/></do_if>
+            </do_if>
             <do_if value="$Station.isshipyard or $Station.iswharf">
               <append_to_list name="$Region.$yards" exact="$Station"/>
             </do_if>
@@ -1940,11 +2054,13 @@
             <set_value name="$Inventory" exact="5000.0 * ($S.$stock - $Stock) / [$S.$stock,100].max"/>
             <set_value name="$Cost" exact="if $SameInputs and $Inputs gt 0 and $Inputs == $S.$inputs then [[10000.0 * ($InputPrice - $S.$inputPrice) / [$S.$inputPrice,1.0].max,500.0].min,-500.0].max * $Profile.$input else 0.0"/>
             <set_value name="$Deliver" exact="(1.0 - $Front) * ($Running)f / [$Modules,1].max"/>
-            <set_value name="$Orders" exact="$Profile.$yard * $R.$work + $Profile.$war * $War * (if $UnderFire gt 0 or $Exposed gt 0 then 1.0 else 0.05)"/>
+            <set_value name="$Weights" exact="$R.$lens"/>
+            <set_value name="$Cost" exact="$Cost * $Weights.$supply"/>
+            <set_value name="$Orders" exact="($Profile.$yard * $R.$work + $Profile.$war * $War * (if $UnderFire gt 0 or $Exposed gt 0 then 1.0 else 0.05)) * $Weights.$arms"/>
             <set_value name="$Demand" exact="if $Orders gt 0.0 then $Orders * $Deliver else $Orders"/>
-            <set_value name="$Build" exact="$Profile.$build * $R.$expansion * (if $R.$expansion gt 0.0 then $Deliver else 1.0)"/>
-            <set_value name="$Security" exact="(0.45 * $R.$risk + 0.55 * ($Front - $S.$front)) * $Profile.$front"/>
-            <set_value name="$Politics" exact="$Profile.$trade * ((if $R.$outbreak != 0 then 0.0 else 0.24 * $R.$rel) - $R.$portChange)"/>
+            <set_value name="$Build" exact="$Profile.$build * $R.$expansion * (if $R.$expansion gt 0.0 then $Deliver else 1.0) * $Weights.$industry"/>
+            <set_value name="$Security" exact="(0.45 * $R.$risk + 0.55 * ($Front - $S.$front)) * $Profile.$front * $Weights.$alarm"/>
+            <set_value name="$Politics" exact="$Profile.$trade * ((if $R.$outbreak != 0 then 0.0 else 0.24 * $R.$rel) - $R.$portChange) * $Weights.$routes"/>
             <set_value name="$Competition" exact="200.0 * ($Share - $S.$share)"/>
             <set_value name="$Operations" exact="if not $S.$efficiency? then 0.0 else [[$Efficiency - $S.$efficiency,150.0].min,-150.0].max"/>
             <set_value name="$Disruption" exact="if not $S.$riskScore? then 0.0 else $RiskScore - $S.$riskScore"/>
@@ -2097,13 +2213,24 @@
       <actions>
         <include_actions ref="OperatingAnchor"/>
         <set_value name="$Beta" exact="[125.0,65.0,100.0,-50.0,215.0,55.0,-62.0,-118.0,-200.0].{$S.$sector}"/>
-        <set_value name="$WarMove" exact="$R.$panic * $Beta"/>
+        <!-- A trade economy discounts the risk to shipping, even for a supplier
+             that would otherwise benefit. Never add a return for identity alone. -->
+        <set_value name="$Weights" exact="$R.$lens"/>
+        <set_value name="$Response" exact="$Beta * (if $Beta gt 0.0 then $Weights.$arms else $Weights.$routes) - 160.0 * ($Weights.$alarm - 1.0)"/>
+        <set_value name="$WarMove" exact="$R.$panic * $Response"/>
         <do_if value="$WarMove gt 0.0"><set_value name="$WarMove" exact="$WarMove * $Making"/></do_if>
         <set_value name="$Shipping" exact="[[1200.0 * ($R.$haulNow)f / [$R.$tradeCount,10].max,100.0].min,0.0].max"/>
-        <set_value name="$Transport" exact="0.0 - $V.$lag * Exchange.$Profiles.{$S.$sector}.$trade / 120.0"/>
+        <set_value name="$Transport" exact="0.0 - $V.$lag * Exchange.$Profiles.{$S.$sector}.$trade * $Weights.$routes / 120.0"/>
         <set_value name="$V.$lag" exact="$Shipping"/>
         <set_value name="$Signal" exact="if $S.$comparable and $S.$rumour gt 0 and $S.$rumour == Exchange.$Minute + 5 then 12.0 * $Making else 0.0"/>
-        <set_value name="$PulseBP" exact="$S.$raw - $Peer + $WarMove + $Transport + $Signal + $V.$shipOrder"/>
+        <set_value name="$Funds" exact="if $S.$netOrders? then [[$S.$netOrders,24.0].min,-24.0].max else 0.0"/>
+        <set_value name="$S.$drivers.$funds" exact="($Funds)i"/>
+        <set_value name="$Routes" exact="if $R.$laneShock? then 0.0 - 0.30 * $R.$laneShock * $Weights.$routes * Exchange.$Profiles.{$S.$sector}.$trade else 0.0"/>
+        <set_value name="$Dispatches" exact="if $R.$launchShock? then 0.25 * $R.$launchShock * $Weights.$arms * Exchange.$Profiles.{$S.$sector}.$yard else 0.0"/>
+        <do_if value="$Dispatches gt 0.0"><set_value name="$Dispatches" exact="$Dispatches * $Making"/></do_if>
+        <set_value name="$S.$drivers.$lanes" exact="($Routes)i"/>
+        <set_value name="$S.$drivers.$launch" exact="($Dispatches)i"/>
+        <set_value name="$PulseBP" exact="$S.$raw - $Peer + $WarMove + $Transport + $Signal + $V.$shipOrder + $Funds + $Routes + $Dispatches"/>
         <do_if value="$S.$stress ge 2 or $S.$stalled"><set_value name="$PulseBP" exact="[$PulseBP,0.0].min"/></do_if>
         <set_value name="$V.$premium" exact="[[0.855 * $V.$premium + [[$PulseBP,660.0].min,-660.0].max,2450.0].min,-2450.0].max"/>
         <set_value name="$V.$target" exact="$V.$fair * (1.0 + $V.$premium / 10000.0)"/>
@@ -2312,6 +2439,7 @@
           <do_else>
             <include_actions ref="ClearEquity"/>
           </do_else>
+          <set_value name="$S.$netOrders" exact="0.0"/>
           <!-- Price bands use the preceding local close, not the previous minute. -->
           <set_value name="$VenueOpen" exact="$R.$open"/>
           <do_if value="$S.$price gt 0"><include_actions ref="QuoteBands"/></do_if>
@@ -2359,6 +2487,8 @@
           <include_actions ref="BusinessReport"/>
           <set_value name="$R.$liquid" exact="$R.$weight gt 0"/>
           <set_value name="$R.$breadth" exact="if $R.$total ge 3 then ($R.$up - $R.$down)f / $R.$total else 0.0"/>
+          <set_value name="$R.$policyBP" exact="0.0"/>
+          <set_value name="$R.$fxnote" exact="''"/>
           <do_if value="$R.$indexid gt 0">
             <set_value name="$Index" exact="Exchange.$Book.{$R.$indexid}"/>
             <set_value name="$Index.$why" exact="if $RI == Exchange.$MachineBoard then 'XEN 股指 · 有效成分按模拟市值加权，战线热度单独统计。' else '%s 股指　按模拟市值加权，%s 座生产站。休市保持末次报价。'.[Exchange.$Codes.{$RI},$R.$weight]"/>
@@ -2381,14 +2511,18 @@
                   <include_actions ref="Publish"/>
                 </do_if>
               </do_if>
-              <set_value name="$ProductionBP" exact="$R.$driver * 0.22 / $R.$weight + $R.$economyMove"/>
-              <set_value name="$SecurityBP" exact="$R.$balanceMove - 98.0 * $R.$risk - 55.0 * $R.$panic"/>
-              <set_value name="$PolicyBP" exact="(if $R.$outbreak != 0 then 0.0 else 32.0) * $R.$rel + $R.$relief + 14.0 * $R.$commerce + $R.$funding"/>
-              <set_value name="$R.$fxnote" exact="'本轮基点  产业与供应 %s    实力与战损 %s    外交与对手 %s'.[($ProductionBP)i,($SecurityBP)i,($PolicyBP)i]"/>
-              <set_value name="$Drift" exact="[[($ProductionBP + $SecurityBP + $PolicyBP),250.0].min,-250.0].max / 10000.0"/>
+              <set_value name="$Weights" exact="$R.$lens"/>
+              <set_value name="$ProductionBP" exact="$R.$driver * 0.22 / $R.$weight + $Weights.$industry * $R.$economyMove + $Weights.$supply * $R.$funding"/>
+              <set_value name="$SecurityBP" exact="$Weights.$arms * $R.$balanceMove - $Weights.$alarm * (98.0 * $R.$risk + 55.0 * $R.$panic)"/>
+              <set_value name="$PolicyBP" exact="$Weights.$routes * ((if $R.$outbreak != 0 then 0.0 else 32.0) * $R.$rel + 14.0 * $R.$commerce) + $R.$relief"/>
+              <set_value name="$R.$policyBP" exact="(if $R.$fxFlow? then [[$R.$fxFlow,15.0].min,-15.0].max else 0.0) - (if $R.$dilution? then $R.$dilution else 0.0)"/>
+              <set_value name="$R.$fxnote" exact="'汇率基点  产业补给 %s    军力战损 %s    外交对手 %s    干预与增发 %s'.[($ProductionBP)i,($SecurityBP)i,($PolicyBP)i,($R.$policyBP)i]"/>
+              <set_value name="$Drift" exact="[[($ProductionBP + $SecurityBP + $PolicyBP + $R.$policyBP),250.0].min,-250.0].max / 10000.0"/>
               <set_value name="$R.$strength" exact="[[($R.$strength * (1.0 + $Drift)),2.0].min,0.5].max"/>
             </do_if>
             <set_value name="$FX" exact="Exchange.$Book.{$R.$currency}"/>
+            <set_value name="$R.$fxFlow" exact="0.0"/>
+            <set_value name="$R.$dilution" exact="0.0"/>
             <set_value name="$FX.$valid" exact="$R.$liquid"/>
             <set_value name="$FX.$why" exact="'模拟派系货币对 Cr。每手 100 单位，产业、外交和船厂争夺影响币值。'"/>
             <do_if value="$RI == Exchange.$MachineBoard"><set_value name="$FX.$why" exact="'XEN 算力马克 / Cr · 模拟机器产能、控制区、主力舰队与船厂信用，每手 100 单位。'"/></do_if>
@@ -2657,6 +2791,7 @@
         <set_value name="Exchange.$Cash" operation="add" exact="$Leg.$locked"/>
         <set_value name="$Leg.$locked" exact="0L"/>
         <set_value name="$Leg.$order" exact="0"/>
+        <do_if value="$Leg.$legacyhold?"><remove_value name="$Leg.$legacyhold"/></do_if>
         <set_value name="$Leg.$trigger" exact="0"/>
         <set_value name="$Leg.$ordercap" exact="0L"/>
       </actions>
@@ -2828,16 +2963,28 @@
         <include_actions ref="LeverageAccess"/>
       </actions>
     </library>
-    <!-- Per-save progression. A player can lower their own risk ceiling.
+    <!-- Per-save progression. Rank is the sole ceiling for new orders.
          Rank and experience are monotone and never touch either balance. -->
     <library name="LeverageAccess" purpose="include_actions">
       <actions>
         <do_if value="not Exchange.$Access?">
-          <set_value name="Exchange.$Access" exact="table[$tier=1,$cap=100,$xp=0,$last=Exchange.$Minute,$minutes=0,$from=Exchange.$Minute,$net=0L,$batch=0L,$batchTime=-1,$rounds=0,$wins=0,$losses=0,$forced=0,$rate=0,$tiers=[5,10,20,50,100,200,500,1000],$levels=[0,120,360,900,2160,5400,12000,24000],$names=['见习交易员','独立交易员','资深交易员','职业操盘手','基金经理','星区合伙人','跨星系资本家','星海巨头']]"/>
+          <set_value name="Exchange.$Access" exact="table[$tier=1,$xp=0,$last=Exchange.$Minute,$minutes=0,$from=Exchange.$Minute,$net=0L,$batch=0L,$batchTime=-1,$rounds=0,$wins=0,$losses=0,$forced=0,$rate=0,$tiers=[5,10,20,50,100,200,500,1000],$levels=[0,120,360,900,2160,5400,12000,24000],$names=['见习交易员','独立交易员','资深交易员','职业操盘手','基金经理','星区合伙人','跨星系资本家','星海巨头']]"/>
         </do_if>
         <set_value name="$Access" exact="Exchange.$Access"/>
         <set_value name="$Access.$owned" exact="$Access.$tiers.{$Access.$tier}"/>
-        <set_value name="$Access.$allowed" exact="[$Access.$owned,$Access.$cap].min"/>
+        <!-- 1.16/1.17 could manually block a live order by lowering the
+             personal limit. Never execute such an order merely by upgrading. -->
+        <do_if value="$Access.$cap?">
+          <do_if value="$Access.$cap lt $Access.$owned">
+            <do_for_each in="Exchange.$Book" name="$PriorOrder">
+              <do_if value="abs($PriorOrder.$order) == 2 and $PriorOrder.$orderlev gt $Access.$cap and $PriorOrder.$orderlev le $Access.$owned">
+                <set_value name="$PriorOrder.$legacyhold" exact="true"/>
+              </do_if>
+            </do_for_each>
+          </do_if>
+          <remove_value name="$Access.$cap"/>
+        </do_if>
+        <set_value name="$Access.$allowed" exact="$Access.$owned"/>
         <set_value name="$Access.$next" exact="if $Access.$tier lt $Access.$tiers.count then $Access.$tiers.{$Access.$tier + 1} else 0"/>
         <set_value name="$Access.$target" exact="if $Access.$next gt 0 then $Access.$levels.{$Access.$tier + 1} else 0"/>
       </actions>
@@ -2897,7 +3044,7 @@
               <do_if value="$Access.$next == 0"><set_value name="$Access.$rate" exact="0"/></do_if>
               <set_value name="$StoryID" exact="0"/>
               <set_value name="$Category" exact="4"/>
-              <set_value name="$Story" exact="'晋升 Lv.%s %s，免费解锁 %s×。当前可用 %s×。'.[$Access.$tier,$Access.$names.{$Access.$tier},$Access.$owned,$Access.$allowed]"/>
+              <set_value name="$Story" exact="'晋升 Lv.%s %s，已自动解锁 %s× 杠杆。'.[$Access.$tier,$Access.$names.{$Access.$tier},$Access.$owned]"/>
               <include_actions ref="Publish"/>
             </do_if>
           </do_if>
@@ -3289,6 +3436,7 @@
               <set_value name="Exchange.$Cash" operation="add" exact="$Done"/>
               <set_value name="$Wallet.$own" operation="add" exact="$Done"/>
               <set_value name="$Wallet.$deposited" operation="add" exact="$Done"/>
+              <set_value name="$Wallet.$peakIn" exact="[(if $Wallet.$peakIn? then $Wallet.$peakIn else 0L),$Wallet.$opening + $Wallet.$deposited + (if $Wallet.$issued? then $Wallet.$issued else $Wallet.$public) - $Wallet.$withdrawn].max"/>
             </do_if>
             <do_else>
               <set_value name="Exchange.$Cash" operation="subtract" exact="$Done"/>
@@ -3386,6 +3534,630 @@
       </actions>
     </library>
 
+    <!-- Simulation budgets use cents. X4 documents faction.money as a large
+         random dummy value when hasownaccount is false. Do not even read it.
+         A real account only adjusts the production-backed limit by +/-20%. -->
+    <library name="PublicCapital" purpose="include_actions">
+      <actions>
+        <set_value name="$Productive" exact="$Polity.$working + 0.20 * $Polity.$plants + 3.0 * $Polity.$shipyards * $Polity.$health"/>
+        <set_value name="$Footprint" exact="1.0 + [0.45,0.015 * $Polity.$land + 0.003 * $Polity.$strengthFleet + 0.0008 * $Polity.$tradeCount].min"/>
+        <set_value name="$Safety" exact="[[1.0 - 0.55 * $Polity.$heat - 0.25 * $Polity.$shortage - 0.20 * $Polity.$burn,1.0].min,0.05].max"/>
+        <do_if value="$Polity.$land le 0"><set_value name="$Safety" exact="$Safety * 0.60"/></do_if>
+        <set_value name="$Polity.$backing" exact="if $Polity.$f.isactive and $Polity.$liquid and ($Polity.$working gt 0 or $Polity.$shipyards gt 0) then [(7000000.0 * $Productive * $Footprint * $Safety)L,12000000000L].min else 0L"/>
+        <set_value name="$Polity.$hasTreasury" exact="@$Polity.$f.hasownaccount"/>
+        <set_value name="$CashWeight" exact="1.0"/>
+        <do_if value="$Polity.$hasTreasury and $Polity.$backing gt 0">
+          <set_value name="$Resources" exact="[($Polity.$f.money)L,0L].max"/>
+          <set_value name="$CashWeight" exact="0.8 + 0.4 * [1.0,($Resources)f / (2.0 * $Polity.$backing)].min"/>
+        </do_if>
+        <set_value name="$Polity.$budget" exact="($Polity.$backing * $CashWeight)L"/>
+        <set_value name="$Polity.$deployable" exact="0L"/>
+        <set_value name="$Polity.$deployed" exact="0L"/>
+        <set_value name="$Polity.$fxReserve" exact="0L"/>
+      </actions>
+    </library>
+
+    <!-- The account belongs to the seat, never to the native character.
+         A replacement operator inherits its book. Publish no component IDs. -->
+    <library name="SeatOperator" purpose="include_actions">
+      <actions>
+        <set_value name="$Face" exact="$Polity.$faces"/>
+        <set_value name="$HostObject" exact="null"/>
+        <set_value name="$Operator" exact="null"/>
+        <set_value name="$Seat.$patrol" exact="false"/>
+        <set_value name="$Seat.$operator" exact="''"/>
+        <set_value name="$Seat.$post" exact="''"/>
+        <set_value name="$Seat.$expert" exact="false"/>
+        <set_value name="$Seat.$skill" exact="$Seat.$talent"/>
+        <do_if value="$Role == 4">
+          <set_value name="$HostObject" exact="@$Face.$trade"/>
+          <set_value name="$Operator" exact="@$HostObject.tradenpc"/>
+        </do_if>
+        <do_elseif value="$Role == 5">
+          <set_value name="$HostObject" exact="@$Face.$engineer"/>
+          <set_value name="$Operator" exact="@$HostObject.engineer"/>
+        </do_elseif>
+        <do_elseif value="$Role == 6 or $Role == 7">
+          <set_value name="$HostObject" exact="if $Role == 6 then @$Face.$hauler else @$Face.$miner"/>
+          <set_value name="$Operator" exact="@$HostObject.pilot"/>
+        </do_elseif>
+        <do_elseif value="$Role == 8">
+          <do_if value="@$Face.$police.isoperational">
+            <set_value name="$HostObject" exact="$Face.$police"/>
+            <set_value name="$Operator" exact="@$HostObject.pilot"/>
+            <set_value name="$Seat.$patrol" exact="true"/>
+          </do_if>
+          <do_elseif value="@$Face.$security.isoperational">
+            <set_value name="$HostObject" exact="$Face.$security"/>
+            <set_value name="$Operator" exact="@$HostObject.defencenpc"/>
+          </do_elseif>
+          <do_else>
+            <set_value name="$HostObject" exact="@$Face.$defence"/>
+            <set_value name="$Operator" exact="@$HostObject.pilot"/>
+          </do_else>
+        </do_elseif>
+        <do_if value="@$Operator.exists and @$HostObject.isoperational and $HostObject.isknown and $HostObject.trueowner == $Polity.$f and $Operator.name != ''">
+          <set_value name="$Seat.$operator" exact="$Operator.name"/>
+          <set_value name="$Seat.$post" exact="$HostObject.idcode"/>
+          <set_value name="$Seat.$skill" exact="(0.30 * $Seat.$talent + 0.70 * $Operator.combinedskill)i"/>
+          <set_value name="$Seat.$expert" exact="true"/>
+        </do_if>
+        <remove_value name="$Operator"/>
+        <remove_value name="$HostObject"/>
+        <remove_value name="$Face"/>
+      </actions>
+    </library>
+
+    <!-- The fund desk is sampled after settlement, never from a UI callback.
+         International readers see the last disclosed economic signal. -->
+    <library name="DeskResearch" purpose="include_actions">
+      <actions>
+        <do_for_each in="Exchange.$Regions" name="$Polity">
+          <set_value name="$Polity.$leading" exact="0"/>
+          <set_value name="$Polity.$leader" exact="0"/>
+          <set_value name="$Polity.$largest" exact="0.0"/>
+          <set_value name="$Polity.$baskets" exact="[]"/>
+          <do_all exact="9"><append_to_list name="$Polity.$baskets" exact="table[$load=0.0,$top=0,$best=0.0]"/></do_all>
+        </do_for_each>
+        <do_for_each in="Exchange.$Stocks" name="$CandidateID">
+          <set_value name="$Company" exact="Exchange.$Book.{$CandidateID}"/>
+          <do_if value="$Company.$ok and not $Company.$retired and $Company.$price gt 0 and ($CandidateID != 10 or Exchange.$Minute ge 60)">
+            <set_value name="$Polity" exact="Exchange.$Regions.{$Company.$venue}"/>
+            <set_value name="$Class" exact="$Company.$sector"/>
+            <set_value name="$MixGroup" exact="$Polity.$baskets.{$Class}"/>
+            <set_value name="$Advantage" exact="if $Class == 1 or $Class == 5 then $Polity.$lens.$arms else if $Class == 2 or $Class == 6 then $Polity.$lens.$supply else if $Class == 8 or $Class == 9 then $Polity.$lens.$routes else $Polity.$lens.$industry"/>
+            <set_value name="$ScaleFactor" exact="($Company.$running + 0.15 * $Company.$plants + (if @$Company.$network == 'haul' then 0.25 * $Polity.$tradeCount else 0.0)) * $Company.$health * $Advantage"/>
+            <set_value name="$MixGroup.$load" operation="add" exact="$ScaleFactor"/>
+            <do_if value="$ScaleFactor gt $MixGroup.$best">
+              <set_value name="$MixGroup.$best" exact="$ScaleFactor"/>
+              <set_value name="$MixGroup.$top" exact="$CandidateID"/>
+            </do_if>
+          </do_if>
+        </do_for_each>
+        <do_for_each in="Exchange.$Regions" name="$Polity" counter="$Home">
+          <set_value name="$Polity.$backup" exact="0"/>
+          <set_value name="$Polity.$second" exact="0.0"/>
+          <do_for_each in="$Polity.$baskets" name="$MixGroup" counter="$Class">
+            <do_if value="$MixGroup.$load gt $Polity.$largest">
+              <set_value name="$Polity.$second" exact="$Polity.$largest"/>
+              <set_value name="$Polity.$backup" exact="$Polity.$leader"/>
+              <set_value name="$Polity.$leading" exact="$Class"/>
+              <set_value name="$Polity.$largest" exact="$MixGroup.$load"/>
+              <set_value name="$Polity.$leader" exact="$MixGroup.$top"/>
+            </do_if>
+            <do_elseif value="$MixGroup.$load gt $Polity.$second">
+              <set_value name="$Polity.$second" exact="$MixGroup.$load"/>
+              <set_value name="$Polity.$backup" exact="$MixGroup.$top"/>
+            </do_elseif>
+          </do_for_each>
+          <set_value name="$Polity.$friend" exact="0"/>
+          <set_value name="$Polity.$bestTie" exact="0.0"/>
+          <set_value name="$Polity.$peerScale" exact="-1"/>
+          <do_for_each in="Exchange.$Regions" name="$Neighbor" counter="$There">
+            <do_if value="$There != $Home and $Neighbor.$liquid and not $Polity.$f.ishostileto.{$Neighbor.$f}">
+              <set_value name="$Tie" exact="$Polity.$f.relationto.{$Neighbor.$f}"/>
+              <!-- A neutral exchange can be a research comparator. It is not an ally. -->
+              <do_if value="$Tie gt $Polity.$bestTie or ($Tie == $Polity.$bestTie and $Neighbor.$working gt $Polity.$peerScale)">
+                <set_value name="$Polity.$bestTie" exact="$Tie"/>
+                <set_value name="$Polity.$peerScale" exact="$Neighbor.$working"/>
+                <set_value name="$Polity.$friend" exact="$There"/>
+              </do_if>
+            </do_if>
+          </do_for_each>
+          <include_actions ref="PublicCapital"/>
+          <set_value name="$Polity.$priorMood" exact="if $Polity.$opinion? then $Polity.$opinion else 0.0"/>
+          <set_value name="$Polity.$marketMove" exact="if $Polity.$indexid gt 0 and @$Polity.$indexStart gt 0 then (Exchange.$Book.{$Polity.$indexid}.$price)f / $Polity.$indexStart - 1.0 else 0.0"/>
+          <set_value name="$Polity.$moneyMove" exact="if @$Polity.$fxStart gt 0 then $Polity.$strength / $Polity.$fxStart - 1.0 else 0.0"/>
+          <set_value name="$Polity.$opinion" exact="[[0.45 * $Polity.$priorMood + 7.0 * $Polity.$marketMove + 3.5 * $Polity.$moneyMove + 0.25 * $Polity.$breadth - 0.5 * $Polity.$panic + 0.002 * $Polity.$economyMove,1.0].min,-1.0].max"/>
+          <set_value name="$Polity.$fxStart" exact="$Polity.$strength"/>
+          <do_if value="$Polity.$indexid gt 0">
+            <set_value name="$Polity.$indexStart" exact="Exchange.$Book.{$Polity.$indexid}.$price"/>
+            <include_actions ref="PolicyWire"/>
+          </do_if>
+        </do_for_each>
+      </actions>
+    </library>
+
+    <!-- A funding rumour is a proposal, never a fabricated X4 order. Audit
+         the premise on the next ten-minute report. A rescue is reversible,
+         requires productive backing, and cannot be rolled over indefinitely. -->
+    <library name="PolicyWire" purpose="include_actions">
+      <actions>
+        <set_value name="$Country" exact="$Polity.$info.$code"/>
+        <set_value name="$StoryID" exact="$Polity.$indexid"/>
+        <set_value name="$SeenAt" exact="Exchange.$Minute"/>
+        <set_value name="$Need" exact="$Polity.$budget gt 0 and ($Polity.$burn ge 0.30 or $Polity.$heat ge 0.45 or ($Polity.$shortage ge 0.55 and $Polity.$queued gt 0) or ($Polity.$marketMove lt -0.03 and $Polity.$moneyMove lt -0.01))"/>
+        <do_if value="not $Polity.$issueUntil?">
+          <set_value name="$Polity.$issueUntil" exact="0"/>
+          <set_value name="$Polity.$liquidity" exact="0L"/>
+          <set_value name="$Polity.$nextIssue" exact="Exchange.$Minute + 10"/>
+          <set_value name="$Polity.$proposal" exact="-1"/>
+          <set_value name="$Polity.$briefAt" exact="Exchange.$Minute + 30"/>
+        </do_if>
+        <do_if value="$Polity.$issueUntil gt 0">
+          <do_if value="Exchange.$Minute ge $Polity.$issueUntil or not $Polity.$budget">
+            <set_value name="$Polity.$liquidity" exact="0L"/>
+            <set_value name="$Polity.$issueUntil" exact="0"/>
+            <set_value name="$SourceText" exact="'模拟政策'"/>
+            <set_value name="$KeyText" exact="'INT-EXIT-%s-%s'.[$Country,$SeenAt]"/>
+            <set_value name="$Category" exact="1"/>
+            <set_value name="$Story" exact="'%s 临时流动性额度到期，平准基金开始回收资金。'.[$Country]"/>
+            <include_actions ref="Dispatch"/>
+          </do_if>
+          <do_else><set_value name="$Polity.$liquidity" exact="[$Polity.$liquidity,(0.05 * $Polity.$budget)L].min"/></do_else>
+        </do_if>
+        <do_elseif value="$Polity.$proposal ge 0">
+          <set_value name="$SourceText" exact="'政策核验'"/>
+          <set_value name="$SeenAt" exact="$Polity.$proposal"/>
+          <set_value name="$KeyText" exact="'INT-EASE-%s-%s'.[$Country,$SeenAt]"/>
+          <set_value name="$Category" exact="5"/>
+          <do_if value="$Need">
+            <set_value name="$Polity.$liquidity" exact="(0.05 * $Polity.$budget)L"/>
+            <set_value name="$Polity.$issueUntil" exact="Exchange.$Minute + 30"/>
+            <set_value name="$Polity.$nextIssue" exact="Exchange.$Minute + 90"/>
+            <set_value name="$Polity.$dilution" exact="10.0 + 15.0 * $Polity.$heat"/>
+            <set_value name="$Story" exact="'%s 模拟央行临时增发，平准额度增加常规预算的 5/100，30 分钟后收回。币值面临稀释。'.[$Country]"/>
+          </do_if>
+          <do_else>
+            <set_value name="$Polity.$nextIssue" exact="Exchange.$Minute + 30"/>
+            <set_value name="$Story" exact="'%s 增发传闻未获证实，复核时已不满足预算或压力条件。'.[$Country]"/>
+          </do_else>
+          <set_value name="$Polity.$proposal" exact="-1"/>
+          <include_actions ref="Dispatch"/>
+        </do_elseif>
+        <do_elseif value="$Need and Exchange.$Minute ge $Polity.$nextIssue">
+          <set_value name="$Polity.$proposal" exact="$SeenAt"/>
+          <set_value name="$SourceText" exact="'道听途说'"/>
+          <set_value name="$KeyText" exact="'INT-EASE-%s-%s'.[$Country,$SeenAt]"/>
+          <set_value name="$Category" exact="2"/>
+          <set_value name="$Flavor" min="1" max="2"/>
+          <set_value name="$Story" exact="if $Flavor == 1 then '%s 交易员猜测央行将增发。财政席位尚未确认，等待下次复核。'.[$Country] else '%s 盘房传出放水风声。有人押注救市，也有人担心稀释。尚无决议。'.[$Country]"/>
+          <include_actions ref="Dispatch"/>
+        </do_elseif>
+        <!-- A change in industry leadership has an observable production basis. -->
+        <do_if value="$Polity.$leading gt 0 and @$Polity.$oldCore gt 0 and $Polity.$leading != $Polity.$oldCore and Exchange.$Minute ge $Polity.$briefAt">
+          <set_value name="$StoryID" exact="$Polity.$leader"/>
+          <set_value name="$SourceText" exact="'产业观察'"/>
+          <set_value name="$KeyText" exact="'ECO-CORE-%s-%s'.[$Country,Exchange.$Minute]"/>
+          <set_value name="$Category" exact="1"/>
+          <set_value name="$Story" exact="'%s 优势产业由%s转向%s。领先样本 %s，按开工、结构与行业权重估算。'.[$Country,Exchange.$Profiles.{$Polity.$oldCore}.$name,Exchange.$Profiles.{$Polity.$leading}.$name,Exchange.$Book.{$StoryID}.$code]"/>
+          <set_value name="$SeenAt" exact="Exchange.$Minute"/>
+          <include_actions ref="Dispatch"/>
+          <set_value name="$Polity.$briefAt" exact="Exchange.$Minute + 40"/>
+        </do_if>
+        <set_value name="$Polity.$oldCore" exact="$Polity.$leading"/>
+      </actions>
+    </library>
+
+    <!-- Roles: sovereign, stabilisation fund, central bank, professional,
+         industrial, haulier, miner and patrol/defence. One public position
+         per seat keeps the simulation independent of the number of NPCs. -->
+    <library name="FundMandate" purpose="include_actions">
+      <actions>
+        <set_value name="$NewSeat" exact="$Polity.$desks.count lt $Role"/>
+        <do_if value="$NewSeat">
+          <set_value name="$Talent" exact="[80,68,88,92,54,34,47,61].{$Role}"/>
+          <set_value name="$Seat" exact="table[$role=$Role,$capital=0L,$high=0L,$cash=0L,$qty=0,$basis=0L,$symbol=0,$closed=0L,$talent=$Talent,$trades=0,$age=0,$turn=0L,$previous=0.0,$move=0,$entry=Exchange.$Minute,$lastStory=-60]"/>
+          <append_to_list name="$Polity.$desks" exact="$Seat"/>
+        </do_if>
+        <do_else><set_value name="$Seat" exact="$Polity.$desks.{$Role}"/></do_else>
+        <include_actions ref="SeatOperator"/>
+        <set_value name="$Cap" exact="0L"/>
+        <do_if value="$Role le 3">
+          <set_value name="$Cap" exact="if $Role == 1 then (0.55 * $Polity.$budget)L else if $Role == 2 then (0.20 * $Polity.$budget)L + $Polity.$liquidity else (0.25 * $Polity.$budget)L"/>
+        </do_if>
+        <do_else>
+          <!-- Only paid in once. Success, losses and costs persist after that. -->
+          <do_if value="$NewSeat">
+            <set_value name="$SeedCapital" exact="if $Role == 4 then 28000000.0 else if $Role == 5 then 2200000.0 else if $Role == 6 then 5700000.0 else if $Role == 7 then 4400000.0 else 3400000.0"/>
+            <set_value name="$Cap" exact="($SeedCapital * (0.65 + 0.006 * $Seat.$skill) * (1.0 + [$Polity.$working / 200.0,1.5].min))L"/>
+          </do_if>
+          <do_else><set_value name="$Cap" exact="$Seat.$capital"/></do_else>
+        </do_else>
+        <set_value name="$Seat.$limit" exact="$Cap"/>
+        <do_if value="$Cap gt $Seat.$capital">
+          <set_value name="$Seat.$cash" operation="add" exact="$Cap - $Seat.$capital"/>
+          <set_value name="$Seat.$capital" exact="$Cap"/>
+        </do_if>
+        <set_value name="$Seat.$high" exact="[$Seat.$high,$Seat.$capital].max"/>
+        <set_value name="$Seat.$move" exact="0"/>
+        <set_value name="$Seat.$age" operation="add"/>
+        <set_value name="$Seat.$idea" exact="$Polity.$leader"/>
+        <do_if value="$Role == 3">
+          <set_value name="$Seat.$idea" exact="$Polity.$currency"/>
+        </do_if>
+        <do_elseif value="$Role == 4 and $Polity.$friend gt 0 and $Polity.$lens.$routes ge 1.0">
+          <set_value name="$PeerState" exact="Exchange.$Regions.{$Polity.$friend}"/>
+          <do_if value="@$PeerState.$lastLeader gt 0 and $PeerState.$priorMood gt $Polity.$opinion + 0.05">
+            <set_value name="$Seat.$idea" exact="$PeerState.$lastLeader"/>
+          </do_if>
+        </do_elseif>
+        <do_elseif value="$Role ge 5">
+          <set_value name="$FocusID" exact="if $Role == 5 then 3 else if $Role == 6 then 2 else if $Role == 7 then 6 else 5"/>
+          <set_value name="$Favorite" exact="$Polity.$baskets.{$FocusID}.$top"/>
+          <do_if value="$Role == 5 and $Seat.$expert and @$Polity.$map.{$Polity.$faces.$engineer.originalproduct} gt 0">
+            <set_value name="$Favorite" exact="$Polity.$map.{$Polity.$faces.$engineer.originalproduct}"/>
+          </do_if>
+          <do_if value="$Favorite gt 0"><set_value name="$Seat.$idea" exact="$Favorite"/></do_if>
+          <do_elseif value="$Role == 8 and $Polity.$baskets.{1}.$top gt 0"><set_value name="$Seat.$idea" exact="$Polity.$baskets.{1}.$top"/></do_elseif>
+          <do_elseif value="$Polity.$backup gt 0"><set_value name="$Seat.$idea" exact="$Polity.$backup"/></do_elseif>
+        </do_elseif>
+        <do_if value="$Seat.$qty le 0"><set_value name="$Seat.$symbol" exact="$Seat.$idea"/></do_if>
+        <set_value name="$Target" exact="if $Seat.$symbol gt 0 then Exchange.$Book.{$Seat.$symbol} else null"/>
+        <set_value name="$Seat.$reading" exact="0.0"/>
+        <set_value name="$Seat.$stale" exact="false"/>
+        <set_value name="$Seat.$value" exact="0L"/>
+        <do_if value="$Target != null">
+          <set_value name="$Seat.$value" exact="($Seat.$qty)L * $Target.$price"/>
+          <set_value name="$Venue" exact="if $Target.$kind == 1 then Exchange.$Regions.{$Target.$venue} else $Polity"/>
+          <set_value name="$Seat.$stale" exact="$Venue.$f != $Polity.$f"/>
+        </do_if>
+      </actions>
+    </library>
+
+    <!-- Publicly observed data, local operating conditions and a delayed
+         foreign brief are not interchangeable. Skill discounts hearsay. -->
+    <library name="ResearchOrder" purpose="include_actions">
+      <actions>
+        <set_value name="$Know" exact="$Seat.$skill / 100.0"/>
+        <set_value name="$Seat.$risk" exact="0.0"/>
+        <set_value name="$Seat.$tone" exact="0.0"/>
+        <set_value name="$Seat.$target" exact="0.0"/>
+        <set_value name="$Seat.$conviction" exact="0.0"/>
+        <set_value name="$Seat.$inquiry" exact="0.0"/>
+        <set_value name="$Seat.$source" exact="$Home"/>
+        <set_value name="$Evidence" exact="if $Seat.$stale then $Venue.$priorMood else $Venue.$opinion"/>
+        <set_value name="$Leak" exact="if $Seat.$stale then 0.0 else if $Venue.$proposal ge 0 then 1.0 else 0.0"/>
+        <set_value name="$Seat.$risk" exact="if $Seat.$stale then 0.0 else $Venue.$heat"/>
+        <set_value name="$Seat.$tone" exact="$Evidence"/>
+        <set_value name="$Seat.$inquiry" exact="$Leak"/>
+        <set_value name="$PositionShare" exact="0.0"/>
+        <do_if value="$Role == 3">
+          <!-- A reserve desk buys domestic currency on stress and unwinds
+               on recovery. It cannot spend the same reserve twice. -->
+          <set_value name="$FXDrop" exact="[[0.0 - $Polity.$moneyMove * 20.0,1.0].min,0.0].max"/>
+          <set_value name="$PositionShare" exact="if $FXDrop ge 0.04 then 0.15 + 0.80 * $FXDrop else if $Polity.$moneyMove gt 0.002 then 0.0 else 0.15"/>
+          <set_value name="$Seat.$reading" exact="$FXDrop"/>
+        </do_if>
+        <do_else>
+          <set_value name="$Cheap" exact="if $Seat.$stale or not @$Target.$valuation.$fair then 0.0 else [[5.0 * ($Target.$valuation.$fair / [$Target.$price,1].max - 1.0),1.0].min,-1.0].max"/>
+          <set_value name="$Trend" exact="if @$Target.$ma5 gt 0 and $Target.$tape.count ge 5 then [[10.0 * (($Target.$price)f / $Target.$ma5 - 1.0),1.0].min,-1.0].max else 0.0"/>
+          <set_value name="$Outlook" exact="if $Seat.$stale then $Evidence else 0.50 * $Evidence + 0.35 * $Cheap + 0.15 * $Trend"/>
+          <set_value name="$Gossip" exact="$Leak * (1.0 - $Know) * (if $Role == 6 or $Role == 4 then -0.45 else 0.45)"/>
+          <set_value name="$Specialty" exact="0.0"/>
+          <do_if value="not $Seat.$stale">
+            <do_if value="$Role == 4"><set_value name="$Specialty" exact="0.45 * $Cheap + 0.20 * $Venue.$commerce"/></do_if>
+            <do_elseif value="$Role == 5"><set_value name="$Specialty" exact="0.25 * (($Target.$running)f / [$Target.$modules,1].max - 1.0) - 0.15 * $Venue.$shortage"/></do_elseif>
+            <do_elseif value="$Role == 6"><set_value name="$Specialty" exact="0.3 * $Venue.$commerce - 0.50 * $Venue.$lastPortRisk - 0.20 * $Venue.$laneRisk"/></do_elseif>
+            <do_elseif value="$Role == 7"><set_value name="$Specialty" exact="0.35 * $Venue.$shortage - 0.6 * $Venue.$laneRisk"/></do_elseif>
+            <do_elseif value="$Role == 8"><set_value name="$Specialty" exact="0.35 * $Venue.$intensity - 0.60 * $Venue.$burn - 0.35 * $Venue.$exposed"/></do_elseif>
+          </do_if>
+          <set_value name="$Conviction" exact="[[($Know * $Outlook + (1.0 - $Know) * $Trend + $Specialty + $Gossip - 0.20 * $Seat.$risk),1.0].min,-1.0].max"/>
+          <do_if value="$Role == 1">
+            <set_value name="$PositionShare" exact="0.42 + 0.32 * $Conviction"/>
+          </do_if>
+          <do_elseif value="$Role == 2">
+            <set_value name="$Conviction" exact="[[0.0 - 14.0 * $Polity.$marketMove + 0.25 * $Cheap + (if $Polity.$issueUntil gt 0 then 0.20 else 0.0),1.0].min,-1.0].max"/>
+            <set_value name="$PositionShare" exact="0.08 + 0.90 * $Conviction"/>
+          </do_elseif>
+          <do_else>
+            <set_value name="$PositionShare" exact="(if $Role == 4 then 0.45 else 0.29) + (0.80 - 0.30 * $Know) * $Conviction"/>
+          </do_else>
+          <do_if value="$Target.$stress ge 2 or $Target.$stalled or $Target.$retired or $Seat.$symbol != $Seat.$idea or ($Seat.$stale and $Polity.$f.ishostileto.{$Venue.$f})">
+            <set_value name="$PositionShare" exact="0.0"/>
+          </do_if>
+          <set_value name="$Seat.$reading" exact="$Conviction"/>
+        </do_else>
+        <set_value name="$Seat.$target" exact="[[$PositionShare,0.95].min,0.0].max"/>
+      </actions>
+    </library>
+
+    <!-- An inherited opening holding is marked at the observed quote. It
+         creates no opening print. Subsequent trades pay friction and produce
+         signed demand for the next quote, netted across all participating seats. -->
+    <library name="ClearFundOrder" purpose="include_actions">
+      <actions>
+        <set_value name="$IsFX" exact="$Target.$kind == 3"/>
+        <set_value name="$Liquidation" exact="not $IsFX and $Target.$retired"/>
+        <set_value name="$CanDeal" exact="$Target.$price gt 0 and ($Liquidation or ($NewSeat and not $IsFX and $Target.$ok and not $Target.$retired) or ($Target.$valid and ($IsFX or ($Venue.$open and $Target.$ok))))"/>
+        <do_if value="$CanDeal">
+          <set_value name="$MarkPrice" exact="$Target.$price"/>
+          <set_value name="$Notional" exact="[$Seat.$cash + $Seat.$value,$Cap].min"/>
+          <set_value name="$UnitsWanted" exact="[($Notional * $Seat.$target / $MarkPrice)i,1000000].min"/>
+          <set_value name="$Depth" exact="if $IsFX then [5000.0,500.0 * $Productive].max else [1500.0,(@$Target.$valuation.$depth)f].max"/>
+          <set_value name="$Room" exact="[(0.12 * $Depth)i,1].max"/>
+          <set_value name="$Units" exact="if $Liquidation then 0 - $Seat.$qty else if $NewSeat then $UnitsWanted else [[$UnitsWanted - $Seat.$qty,$Room].min,0 - $Room].max"/>
+          <do_if value="not $NewSeat and not $Liquidation">
+            <do_if value="(not $IsFX and (($Units gt 0 and $Target.$band == 1) or ($Units lt 0 and $Target.$band == -1))) or ($Cap ge $Seat.$capital and abs($Units) * $MarkPrice lt 0.005 * $Notional)">
+              <set_value name="$Units" exact="0"/>
+            </do_if>
+          </do_if>
+          <do_if value="$Units gt 0">
+            <set_value name="$Units" exact="[$Units,($Seat.$cash / ($MarkPrice * 1.005))i].min"/>
+          </do_if>
+          <do_if value="$Units != 0">
+            <set_value name="$Turn" exact="(abs($Units))L * $MarkPrice"/>
+            <set_value name="$Charge" exact="if $Liquidation or $NewSeat then 0L else [1L,($Turn * (0.001 + 0.006 * (abs($Units))f / $Depth))L].max"/>
+            <do_if value="$Units gt 0 and $Seat.$cash ge $Turn + $Charge">
+              <set_value name="$Seat.$basis" operation="add" exact="$Turn + $Charge"/>
+              <set_value name="$Seat.$cash" operation="subtract" exact="$Turn + $Charge"/>
+            </do_if>
+            <do_elseif value="$Units lt 0 and abs($Units) le $Seat.$qty">
+              <set_value name="$Returned" exact="if abs($Units) == $Seat.$qty then $Seat.$basis else ($Seat.$basis * abs($Units) / $Seat.$qty)L"/>
+              <set_value name="$Seat.$basis" operation="subtract" exact="$Returned"/>
+              <set_value name="$Seat.$closed" operation="add" exact="$Turn - $Charge - $Returned"/>
+              <set_value name="$Seat.$cash" operation="add" exact="$Turn - $Charge"/>
+            </do_elseif>
+            <do_else><set_value name="$Units" exact="0"/></do_else>
+            <set_value name="$Seat.$qty" operation="add" exact="$Units"/>
+            <set_value name="$Seat.$value" exact="($Seat.$qty)L * $MarkPrice"/>
+            <do_if value="not $NewSeat and $Units != 0">
+              <set_value name="$Seat.$move" exact="$Units"/>
+              <set_value name="$Seat.$trades" operation="add"/>
+              <set_value name="$Seat.$turn" operation="add" exact="$Turn"/>
+              <do_if value="not $Liquidation">
+                <set_value name="$Pressure" exact="115.0 * $Units / $Depth"/>
+                <do_if value="$IsFX"><set_value name="$Polity.$fxFlow" operation="add" exact="$Pressure"/></do_if>
+                <do_else>
+                  <do_if value="not $Target.$netOrders?"><set_value name="$Target.$netOrders" exact="0.0"/></do_if>
+                  <set_value name="$Target.$netOrders" operation="add" exact="$Pressure"/>
+                </do_else>
+              </do_if>
+            </do_if>
+          </do_if>
+        </do_if>
+      </actions>
+    </library>
+
+    <library name="DiscloseSeat" purpose="include_actions">
+      <actions>
+        <do_if value="$Role le 3">
+          <!-- Capital calls and redemptions do not count towards performance.
+               Unsold positions stay marked until they can actually be reduced. -->
+          <set_value name="$Redeem" exact="[$Seat.$cash,[0L,$Seat.$capital - $Cap].max].min"/>
+          <set_value name="$Seat.$cash" operation="subtract" exact="$Redeem"/>
+          <set_value name="$Seat.$capital" operation="subtract" exact="$Redeem"/>
+          <set_value name="$ReturnSurplus" exact="[$Seat.$cash,[0L,$Seat.$cash + $Seat.$value - $Cap].max].min"/>
+          <set_value name="$Seat.$cash" operation="subtract" exact="$ReturnSurplus"/>
+          <set_value name="$Polity.$deployed" operation="add" exact="$Seat.$value"/>
+          <set_value name="$Polity.$deployable" operation="add" exact="$Seat.$cash"/>
+          <do_if value="$Role == 3"><set_value name="$Polity.$fxReserve" exact="$Seat.$cash"/></do_if>
+        </do_if>
+        <set_value name="$Floating" exact="$Seat.$value - $Seat.$basis"/>
+        <set_value name="$Net" exact="$Floating + $Seat.$closed"/>
+        <set_value name="$Pct" exact="if $Seat.$high gt 0 then 100.0 * $Net / $Seat.$high else 0.0"/>
+        <set_value name="$ChangePct" exact="$Pct - $Seat.$previous"/>
+        <set_value name="$Seat.$previous" exact="$Pct"/>
+        <append_to_list name="Exchange.$League" exact="table[$home=$Home,$role=$Role,$skill=$Seat.$skill,$operator=$Seat.$operator,$post=$Seat.$post,$patrol=$Seat.$patrol,$expert=$Seat.$expert,$nav=($Seat.$cash + $Seat.$value),$cash=$Seat.$cash,$size=$Seat.$value,$float=$Floating,$net=$Net,$pct=$Pct,$rated=($Seat.$high gt 0),$qty=$Seat.$qty,$id=$Seat.$symbol,$move=$Seat.$move,$delta=$ChangePct,$trades=$Seat.$trades,$reading=$Seat.$reading,$late=$Seat.$stale,$budget=$Cap,$basis=$Seat.$basis,$tone=$Seat.$tone,$gossip=$Seat.$inquiry]"/>
+        <do_if value="$Role ge 4 and $Seat.$move != 0 and Exchange.$Minute ge $Seat.$lastStory + 60 and abs($ChangePct) gt $TopMove and $Seat.$symbol gt 0">
+          <set_value name="$TopMove" exact="abs($ChangePct)"/>
+          <set_value name="$TopDesk" exact="$Seat"/>
+          <set_value name="$TopHome" exact="$Home"/>
+        </do_if>
+      </actions>
+    </library>
+
+    <library name="PublicReport" purpose="include_actions">
+      <actions>
+        <set_value name="Exchange.$Published" exact="Exchange.$Minute"/>
+        <set_value name="Exchange.$League" exact="[]"/>
+        <set_value name="$TopMove" exact="0.30"/>
+        <set_value name="$TopDesk" exact="null"/>
+        <include_actions ref="DeskResearch"/>
+        <do_for_each in="Exchange.$Regions" name="$Polity" counter="$Home">
+          <do_if value="$Polity.$indexid gt 0 and ($Polity.$liquid or $Polity.$desks?)">
+            <do_if value="not $Polity.$desks?"><set_value name="$Polity.$desks" exact="[]"/></do_if>
+            <do_if value="not $Polity.$fxFlow?"><set_value name="$Polity.$fxFlow" exact="0.0"/></do_if>
+            <do_if value="not $Polity.$laneRisk?"><set_value name="$Polity.$laneRisk" exact="0.0"/></do_if>
+            <set_value name="$Productive" exact="$Polity.$working + $Polity.$plants + $Polity.$shipyards"/>
+            <do_all exact="if $Home == Exchange.$MachineBoard then 3 else 8" counter="$Role">
+              <include_actions ref="FundMandate"/>
+              <set_value name="$Seat.$tone" exact="0.0"/>
+              <set_value name="$Seat.$inquiry" exact="0.0"/>
+              <do_if value="$Target != null">
+                <include_actions ref="ResearchOrder"/>
+                <include_actions ref="ClearFundOrder"/>
+              </do_if>
+              <include_actions ref="DiscloseSeat"/>
+            </do_all>
+          </do_if>
+        </do_for_each>
+        <do_for_each in="Exchange.$Regions" name="$Polity">
+          <set_value name="$Polity.$lastLeader" exact="$Polity.$leader"/>
+        </do_for_each>
+        <do_if value="$TopDesk != null and (not Exchange.$NextProfile? or Exchange.$Minute ge Exchange.$NextProfile)">
+          <set_value name="$StoryID" exact="$TopDesk.$symbol"/>
+          <set_value name="$SeenAt" exact="Exchange.$Minute"/>
+          <set_value name="$SourceText" exact="'人物动态'"/>
+          <set_value name="$KeyText" exact="'TAPE-%s-%s'.[$TopHome,$SeenAt]"/>
+          <set_value name="$Category" exact="1"/>
+          <set_value name="$Column" exact="['仓位不菲特','车间股东会','一路长虹货运','矿里有股','护航值班室'].{$TopDesk.$role - 3}"/>
+          <set_value name="$Story" exact="'%s「%s」对 %s %s %s 份，现持 %s 份。'.[Exchange.$Codes.{$TopHome},$Column,Exchange.$Book.{$StoryID}.$code,(if $TopDesk.$move gt 0 then '增持' else '减持'),abs($TopDesk.$move),$TopDesk.$qty]"/>
+          <include_actions ref="Dispatch"/>
+          <set_value name="Exchange.$History.{Exchange.$History.count}.$seat" exact="10 * $TopHome + $TopDesk.$role"/>
+          <set_value name="$TopDesk.$lastStory" exact="$SeenAt"/>
+          <set_value name="Exchange.$NextProfile" exact="Exchange.$Minute + 20"/>
+        </do_if>
+        <!-- Rank returns on peak paid-in capital, excluding deposits, withdrawals,
+             old grants and IPO proceeds. Borrowing is already net of debt in NAV. -->
+        <include_actions ref="NetValue"/>
+        <set_value name="$BookCash" exact="Exchange.$Wallet"/>
+        <do_if value="not $BookCash.$issued?"><set_value name="$BookCash.$issued" exact="$BookCash.$public"/></do_if>
+        <set_value name="$Funded" exact="$BookCash.$opening + $BookCash.$deposited + $BookCash.$issued - $BookCash.$withdrawn"/>
+        <set_value name="$Net" exact="Exchange.$NAV - $Funded"/>
+        <set_value name="$BookCash.$peakIn" exact="[$Funded,(if $BookCash.$peakIn? then $BookCash.$peakIn else 0L)].max"/>
+        <set_value name="$Pct" exact="if $BookCash.$peakIn gt 0 then 100.0 * $Net / $BookCash.$peakIn else 0.0"/>
+        <set_value name="$ChangePct" exact="if Exchange.$PriorRate? then $Pct - Exchange.$PriorRate else 0.0"/>
+        <set_value name="Exchange.$PriorRate" exact="$Pct"/>
+        <set_value name="$Gross" exact="0L"/>
+        <set_value name="$Highest" exact="0L"/>
+        <set_value name="$LargestID" exact="0"/>
+        <set_value name="$LargestQty" exact="0"/>
+        <do_for_each in="Exchange.$Positions" name="$Held">
+          <set_value name="$Marked" exact="($Held.$qty)L * Exchange.$Book.{$Held.$symbol}.$price"/>
+          <set_value name="$Gross" operation="add" exact="$Marked"/>
+          <do_if value="$Marked gt $Highest">
+            <set_value name="$Highest" exact="$Marked"/>
+            <set_value name="$LargestID" exact="$Held.$symbol"/>
+            <set_value name="$LargestQty" exact="if $Held.$side lt 0 then 0 - $Held.$qty else $Held.$qty"/>
+          </do_if>
+        </do_for_each>
+        <append_to_list name="Exchange.$League" exact="table[$home=0,$role=0,$nav=Exchange.$NAV,$cash=Exchange.$Cash,$size=$Gross,$float=Exchange.$Float,$net=$Net,$pct=$Pct,$rated=($BookCash.$peakIn gt 0),$qty=$LargestQty,$id=$LargestID,$delta=$ChangePct,$trades=Exchange.$Access.$rounds,$budget=$BookCash.$peakIn]"/>
+      </actions>
+    </library>
+
+    <!-- Distinct incidents, not individual hits. Each observed ship can
+         upgrade its case within a five-minute window. Never infer cargo loss
+         from an attack, or piracy merely from a transfer of ownership. -->
+    <library name="LaneEvidence" purpose="include_actions">
+      <actions>
+        <set_value name="$Log" exact="@Exchange.$Hulls.{event.object}"/>
+        <do_if value="$Log != null and not $Log.$combat">
+          <set_value name="$Area" exact="Exchange.$Regions.{$Log.$region}"/>
+          <set_value name="$RecentHit" exact="@event.object.lastattacktime ge 0s and player.age - @event.object.lastattacktime le 180s"/>
+          <do_if value="$Level != 4 or ($RecentHit and event.param != faction.ownerless and event.param != $Area.$f)">
+            <do_if value="not $Log.$seen? or player.age - $Log.$seen ge 300s or $Level gt $Log.$severity">
+              <set_value name="$Log.$seen" exact="player.age"/>
+              <set_value name="$Log.$severity" exact="$Level"/>
+              <do_if value="not $Area.$incident?">
+                <set_value name="$Area.$incident" exact="table[$start=Exchange.$Minute,$ships=table[],$n=0,$miners=0,$severity=0,$area='',$ship='']"/>
+              </do_if>
+              <set_value name="$Case" exact="$Area.$incident"/>
+              <do_if value="not $Case.$ships.{event.object}?">
+                <set_value name="$Case.$ships.{event.object}" exact="true"/>
+                <set_value name="$Case.$n" operation="add"/>
+                <do_if value="event.object.primarypurpose == purpose.mine"><set_value name="$Case.$miners" operation="add"/></do_if>
+              </do_if>
+              <do_if value="$Level gt $Case.$severity">
+                <set_value name="$Case.$severity" exact="$Level"/>
+                <set_value name="$Case.$area" exact="if @event.object.sector.isknown then event.object.sector.name else ''"/>
+                <set_value name="$Case.$ship" exact="if event.object.isknown then event.object.idcode else ''"/>
+              </do_if>
+            </do_if>
+          </do_if>
+        </do_if>
+      </actions>
+    </library>
+
+    <!-- Count every ship size at its actual builder, independently of the
+         filtered replacement-value sample used by the war model. -->
+    <library name="YardEvidence" purpose="include_actions">
+      <actions>
+        <set_value name="$Area" exact="Exchange.$Regions.{$Maker}"/>
+        <do_if value="not $Area.$launches?">
+          <set_value name="$Area.$launches" exact="table[$yards=table[],$keys=[],$seen=table[]]"/>
+        </do_if>
+        <set_value name="$Window" exact="$Area.$launches"/>
+        <do_if value="not $Window.$seen.{$HullObject}?">
+          <set_value name="$Window.$seen.{$HullObject}" exact="true"/>
+          <do_if value="not $Window.$yards.{event.object}?">
+            <set_value name="$Window.$yards.{event.object}" exact="table[$s=0,$m=0,$l=0,$xl=0,$work=0.0,$name=(if @event.object.isknown and @event.object.idcode then event.object.idcode else '')]"/>
+            <append_to_list name="$Window.$keys" exact="$Window.$yards.{event.object}"/>
+          </do_if>
+          <set_value name="$Log" exact="$Window.$yards.{event.object}"/>
+          <do_if value="@$HullObject.isclass.ship_s">
+            <set_value name="$Log.$s" operation="add"/>
+            <set_value name="$Log.$work" operation="add" exact="1.0"/>
+          </do_if>
+          <do_elseif value="@$HullObject.isclass.ship_m">
+            <set_value name="$Log.$m" operation="add"/>
+            <set_value name="$Log.$work" operation="add" exact="3.0"/>
+          </do_elseif>
+          <do_elseif value="@$HullObject.isclass.ship_l">
+            <set_value name="$Log.$l" operation="add"/>
+            <set_value name="$Log.$work" operation="add" exact="9.0"/>
+          </do_elseif>
+          <do_elseif value="@$HullObject.isclass.ship_xl">
+            <set_value name="$Log.$xl" operation="add"/>
+            <set_value name="$Log.$work" operation="add" exact="16.0"/>
+          </do_elseif>
+        </do_if>
+      </actions>
+    </library>
+
+    <!-- One wire for actual operations. Quote pressure comes from the
+         underlying counts. Repeating or translating a story has no effect. -->
+    <library name="OperationsWire" purpose="include_actions">
+      <actions>
+        <do_for_each in="Exchange.$Regions" name="$R" counter="$Market">
+          <set_value name="$StoryID" exact="$R.$indexid"/>
+          <set_value name="$Tag" exact="$R.$info.$code"/>
+          <set_value name="$R.$laneShock" exact="0.0"/>
+          <set_value name="$R.$launchShock" exact="0.0"/>
+          <set_value name="$R.$laneRisk" exact="if $R.$laneRisk? then $R.$laneRisk * 0.91 else 0.0"/>
+          <do_if value="$R.$incident? and Exchange.$Minute ge $R.$incident.$start + Exchange.$NewsLag">
+            <set_value name="$Case" exact="$R.$incident"/>
+            <set_value name="$SeenAt" exact="$Case.$start"/>
+            <set_value name="$R.$laneShock" exact="[0.65,(1.0 + $Case.$severity) * (0.04 + $Case.$n / ([$R.$tradeCount,10].max * 1.0))].min"/>
+            <set_value name="$R.$laneRisk" exact="[1.0,$R.$laneRisk + $R.$laneShock].min"/>
+            <set_value name="$SourceText" exact="'航路通报'"/>
+            <set_value name="$Category" exact="if $Case.$severity == 4 then 2 else 3"/>
+            <set_value name="$Rank" exact="$Case.$severity"/>
+            <set_value name="$Topic" exact="'LANE'"/>
+            <set_value name="$EvidenceText" exact="if $Rank == 4 then '遇袭后易主，疑似被劫' else if $Rank == 3 then '船员弃船，原因待查' else if $Rank == 2 then '放出求救无人机' else '遭到攻击'"/>
+            <set_value name="$Story" exact="'%s 运输与采矿船遇险 %s 艘，其中矿船 %s 艘。重点个案 %s %s %s。'.[$Tag,$Case.$n,$Case.$miners,$Case.$area,$Case.$ship,$EvidenceText]"/>
+            <include_actions ref="Headline"/>
+            <remove_value name="$R.$incident"/>
+            <remove_value name="$Case"/>
+          </do_if>
+          <do_if value="not $R.$yardAt?">
+            <set_value name="$R.$yardAt" exact="Exchange.$Minute"/>
+            <set_value name="$R.$usualBuild" exact="0.0"/>
+          </do_if>
+          <do_if value="Exchange.$Minute ge $R.$yardAt + 10">
+            <set_value name="$SeenAt" exact="$R.$yardAt"/>
+            <set_value name="$R.$yardAt" exact="Exchange.$Minute"/>
+            <set_value name="$WindowTotal" exact="0.0"/>
+            <set_value name="$Peak" exact="null"/>
+            <set_value name="$R.$lastShips" exact="table[$s=0,$m=0,$l=0,$xl=0,$start=$SeenAt]"/>
+            <do_if value="$R.$launches?">
+              <do_for_each in="$R.$launches.$keys" name="$Output">
+                <set_value name="$R.$lastShips.$s" operation="add" exact="$Output.$s"/>
+                <set_value name="$R.$lastShips.$m" operation="add" exact="$Output.$m"/>
+                <set_value name="$R.$lastShips.$l" operation="add" exact="$Output.$l"/>
+                <set_value name="$R.$lastShips.$xl" operation="add" exact="$Output.$xl"/>
+                <set_value name="$WindowTotal" operation="add" exact="$Output.$work"/>
+                <do_if value="$Peak == null or $Output.$work gt $Peak.$work"><set_value name="$Peak" exact="$Output"/></do_if>
+              </do_for_each>
+              <remove_value name="$R.$launches"/>
+            </do_if>
+            <set_value name="$RunRate" exact="10.0 * $WindowTotal / [Exchange.$Minute - $SeenAt,10].max"/>
+            <set_value name="$R.$launchShock" exact="[[($RunRate - $R.$usualBuild) / [10.0,8.0 * $R.$shipyards + $R.$usualBuild].max,1.0].min,-1.0].max"/>
+            <set_value name="$R.$usualBuild" exact="0.75 * $R.$usualBuild + 0.25 * $RunRate"/>
+            <do_if value="$Peak != null and $Peak.$work ge 6.0">
+              <set_value name="$Category" exact="1"/>
+              <set_value name="$Topic" exact="'BUILD'"/>
+              <set_value name="$Rank" exact="if $Peak.$work ge 80.0 then 3 else if $Peak.$work ge 24.0 then 2 else 1"/>
+              <set_value name="$SourceText" exact="'船坞交付'"/>
+              <set_value name="$Story" exact="'%s 船厂 %s 在 %s 分钟内实际交付 S %s、M %s、L %s、XL %s 艘。'.[$Tag,$Peak.$name,Exchange.$Minute - $SeenAt,$Peak.$s,$Peak.$m,$Peak.$l,$Peak.$xl]"/>
+              <include_actions ref="Headline"/>
+            </do_if>
+            <remove_value name="$Peak"/>
+          </do_if>
+        </do_for_each>
+      </actions>
+    </library>
+
     <library name="ProcessTick" purpose="include_actions">
       <actions>
         <set_value name="Exchange.$Open" exact="(Exchange.$Minute % 60) lt 45"/>
@@ -3393,8 +4165,12 @@
           <include_actions ref="Targets"/>
         </do_if>
         <include_actions ref="ReadEconomy"/>
+        <include_actions ref="OperationsWire"/>
         <include_actions ref="PriceBook"/>
         <include_actions ref="SettlePortfolio"/>
+        <do_if value="not Exchange.$Published? or Exchange.$Minute ge Exchange.$Published + 10">
+          <include_actions ref="PublicReport"/>
+        </do_if>
       </actions>
     </library>
     <!-- Everything after the market tick can also be replayed on a recorded
@@ -3475,7 +4251,7 @@
           <do_if value="$Leg.$expiring">
             <set_value name="$Leg.$expiry" exact="Exchange.$Minute - (Exchange.$Minute % 120) + 120"/>
           </do_if>
-          <do_if value="$Leg.$order != 0 and $Leg.$active and (abs($Leg.$order) != 2 or $Leg.$orderlev le Exchange.$Access.$allowed) and not ($Leg.$kind == 1 and ((@$Leg.$band == 1 and $Leg.$order gt 0) or (@$Leg.$band == -1 and $Leg.$order == -2)))">
+          <do_if value="$Leg.$order != 0 and not @$Leg.$legacyhold and $Leg.$active and (abs($Leg.$order) != 2 or $Leg.$orderlev le Exchange.$Access.$allowed) and not ($Leg.$kind == 1 and ((@$Leg.$band == 1 and $Leg.$order gt 0) or (@$Leg.$band == -1 and $Leg.$order == -2)))">
             <set_value name="$Cross" exact="if @$Leg.$trigger == 1 then 1 else if @$Leg.$trigger == -1 then -1 else if $Leg.$order gt 0 then -1 else 1"/>
             <do_if value="($Cross == -1 and $Leg.$price le $Leg.$limit) or ($Cross == 1 and $Leg.$price ge $Leg.$limit)">
               <set_value name="$StartCap" exact="if @$Leg.$ordercap != null then $Leg.$ordercap else 0L"/>
@@ -3505,6 +4281,7 @@
           <do_if value="Exchange.$Streak ge 60 and Exchange.$Debt == 0 and Exchange.$NAV ge 8000000 and Exchange.$Founder == 100 and Exchange.$Bank.$eligible">
             <set_value name="$Raised" exact="(Exchange.$NAV / 4)L"/>
             <set_value name="Exchange.$Wallet.$public" operation="add" exact="$Raised"/>
+            <set_value name="Exchange.$Wallet.$issued" exact="$Raised"/>
             <set_value name="Exchange.$Cash" operation="add" exact="$Raised"/>
             <set_value name="Exchange.$Founder" exact="80"/>
             <set_value name="$Story" exact="'玩家公司增发成功，创始人保留 80%，募集款进入股票账户。'"/>
@@ -3708,6 +4485,37 @@
         <set_value name="$Packet.$autocap" exact="@Exchange.$AutoBudget"/>
         <include_actions ref="QuoteRows"/>
         <set_value name="$Packet.$span" exact="@Exchange.$Span"/>
+        <set_value name="$Packet.$league" exact="@Exchange.$League"/>
+        <set_value name="$Packet.$published" exact="@Exchange.$Published"/>
+        <!-- Official, localised lore stays in the game. Only scalar market
+             data can reach the optional live snapshot. -->
+        <do_for_each in="Exchange.$Regions" name="$Dossier" counter="$FileIndex">
+          <set_value name="$File" exact="$Packet.$regions.{$FileIndex}"/>
+          <set_value name="$File.$lens" exact="$Dossier.$lens"/>
+          <set_value name="$File.$official" exact="@$Dossier.$f.knownname"/>
+          <set_value name="$File.$lore" exact="@$Dossier.$f.description"/>
+          <set_value name="$File.$active" exact="@$Dossier.$f.isactive"/>
+          <set_value name="$File.$positive" exact="@$Dossier.$bestTie gt 0"/>
+          <set_value name="$File.$macro" exact="table[$budget=@$Dossier.$budget,$real=@$Dossier.$hasTreasury,$reserve=@$Dossier.$fxReserve,$cash=@$Dossier.$deployable,$held=@$Dossier.$deployed,$money=@$Dossier.$moneyMove,$policy=@$Dossier.$policyBP,$until=@$Dossier.$issueUntil,$facility=@$Dossier.$liquidity,$core=(if @$Dossier.$leading gt 0 then Exchange.$Profiles.{$Dossier.$leading}.$name else ''),$leader=@$Dossier.$leader,$mood=@$Dossier.$opinion,$friend=@$Dossier.$friend,$enemies=@$Dossier.$rivals,$route=@$Dossier.$laneRisk,$ships=@$Dossier.$lastShips]"/>
+        </do_for_each>
+        <!-- Never embed a component in the packet. Do not reveal an
+             undiscovered station, or pretend a network is a physical HQ. -->
+        <remove_value name="player.entity.$X4M_HQ"/>
+        <set_value name="$MapLeg" exact="Exchange.$Book.{Exchange.$Pick}"/>
+        <do_if value="$MapLeg.$kind == 1">
+          <set_value name="$Packet.$mapstate" exact="'pending'"/>
+          <do_if value="$MapLeg.$network?">
+            <set_value name="$Packet.$mapstate" exact="'network'"/>
+          </do_if>
+          <do_elseif value="not $MapLeg.$retired and $MapLeg.$hq and $MapLeg.$hq.isoperational and $MapLeg.$hq.originalproduct == $MapLeg.$ware">
+            <set_value name="$Packet.$mapstate" exact="'unknown'"/>
+            <do_if value="$MapLeg.$hq.isknown">
+              <set_value name="$Packet.$mapstate" exact="'known'"/>
+              <set_value name="$Packet.$mapcode" exact="$MapLeg.$hq.idcode"/>
+              <set_value name="player.entity.$X4M_HQ" exact="$MapLeg.$hq"/>
+            </do_if>
+          </do_elseif>
+        </do_if>
         <do_if value="@Exchange.$Scope gt 0"><include_actions ref="Survey"/></do_if>
         <set_value name="player.entity.$X4M_Exchange_Snapshot" exact="$Packet"/>
         <raise_lua_event name="'X4M_Snapshot'" param="player.entity"/>
@@ -3721,6 +4529,7 @@
         </do_for_each>
         <do_for_each in="Exchange.$Book" name="$Leg">
           <set_value name="$Mark" exact="table[$id=$Leg.$id,$name=$Leg.$name,$code=$Leg.$code,$kind=$Leg.$kind,$region=$Leg.$country,$price=$Leg.$price,$delta=$Leg.$delta,$open=$Leg.$active,$valid=$Leg.$valid,$qty=$Leg.$qty,$lots=$Leg.$lots,$fav=$Leg.$fav,$order=$Leg.$order,$limit=$Leg.$limit,$size=$Leg.$size,$orderlev=$Leg.$orderlev,$trigger=@$Leg.$trigger,$autocap=@$Leg.$ordercap,$locked=$Leg.$locked,$expiry=$Leg.$expiry,$retired=$Leg.$retired,$pnl=$Leg.$pnl]"/>
+          <do_if value="@$Leg.$legacyhold"><set_value name="$Mark.$legacyhold" exact="true"/></do_if>
           <do_if value="$Leg.$ware?"><set_value name="$Mark.$product" exact="$Leg.$ware.id"/></do_if>
           <do_if value="$Leg.$sector?"><set_value name="$Mark.$sector" exact="$Leg.$sector"/></do_if>
           <do_if value="$Leg.$kind == 1">
@@ -3830,7 +4639,7 @@
           <do_if value="not ((typeof @$Request.$ticket).isnumeric and $Request.$ticket ge 0 and $Request.$ticket le 2000000000 and $Request.$ticket == ($Request.$ticket)i)"><set_value name="$WebValid" exact="false"/></do_if>
           <do_if value="not ((typeof @$Request.$lev).isnumeric and $Request.$lev ge 2 and $Request.$lev le Exchange.$Access.$allowed and $Request.$lev == ($Request.$lev)i)">
             <set_value name="$WebValid" exact="false"/>
-            <set_value name="$WebResult" exact="'本局杠杆上限 %s×，请在游戏银行调整。'.[Exchange.$Access.$allowed]"/>
+            <set_value name="$WebResult" exact="'本级最高 %s×，升级后自动解锁更高杠杆。'.[Exchange.$Access.$allowed]"/>
           </do_if>
           <do_if value="not ((typeof @$Request.$limit).isnumeric and $Request.$limit ge 0 and $Request.$limit le 10000000 and $Request.$limit == ($Request.$limit)i)"><set_value name="$WebValid" exact="false"/></do_if>
           <do_if value="not ((typeof @$Request.$amount).isnumeric and $Request.$amount ge 0 and $Request.$amount le 1000000000 and $Request.$amount == ($Request.$amount)i)"><set_value name="$WebValid" exact="false"/></do_if>
@@ -3885,7 +4694,7 @@
         </do_if>
         <include_actions ref="BuildGlossary"/>
         <include_actions ref="SetupBank"/>
-        <do_if value="@Exchange.$Monitor == null or not Exchange.$NewsLag? or not @Exchange.$MachineBoard"><include_actions ref="Targets"/></do_if>
+        <do_if value="@Exchange.$Monitor == null or not Exchange.$NewsLag? or not @Exchange.$MachineBoard or @Exchange.$FactionModel != 118"><include_actions ref="Targets"/></do_if>
         <do_if value="not @Exchange.$Quotes113"><include_actions ref="RestoreQuotes"/></do_if>
       </actions>
     </library>
@@ -3903,7 +4712,7 @@
         <include_actions ref="Targets"/>
         <include_actions ref="ProcessTick"/>
         <set_value name="Exchange.$Quotes113" exact="true"/>
-        <debug_text filter="general" chance="100" context="false" text="'X4M|READY|game=%s|assets=%s|version=117'.[player.age,Exchange.$Book.count]"/>
+        <debug_text filter="general" chance="100" context="false" text="'X4M|READY|game=%s|assets=%s|version=118'.[player.age,Exchange.$Book.count]"/>
       </actions>
       <cues>
         <cue name="Observers" namespace="this" checktime="1s" checkinterval="5s">
@@ -3930,6 +4739,58 @@
                 </do_if>
               </actions>
             </cue>
+            <cue name="LaneAttack" namespace="this" instantiate="true">
+              <conditions>
+                <event_object_attacked group="Exchange.$HullWatch"/>
+                <check_value value="@Exchange.$Hulls.{event.object} != null and not @Exchange.$Hulls.{event.object}.$combat and (not Exchange.$Hulls.{event.object}.$seen? or player.age - Exchange.$Hulls.{event.object}.$seen ge 300s)"/>
+              </conditions>
+              <actions>
+                <set_value name="$Level" exact="1"/>
+                <include_actions ref="LaneEvidence"/>
+              </actions>
+            </cue>
+            <cue name="Distress" namespace="this" instantiate="true">
+              <conditions>
+                <event_object_launched_distressdrone group="Exchange.$HullWatch"/>
+                <check_value value="@Exchange.$Hulls.{event.object} != null and not @Exchange.$Hulls.{event.object}.$combat and (not Exchange.$Hulls.{event.object}.$seen? or player.age - Exchange.$Hulls.{event.object}.$seen ge 300s or Exchange.$Hulls.{event.object}.$severity lt 2)"/>
+              </conditions>
+              <actions>
+                <set_value name="$Level" exact="2"/>
+                <include_actions ref="LaneEvidence"/>
+              </actions>
+            </cue>
+            <cue name="Abandon" namespace="this" instantiate="true">
+              <conditions>
+                <event_object_abandoned group="Exchange.$HullWatch"/>
+                <check_value value="@Exchange.$Hulls.{event.object} != null and not @Exchange.$Hulls.{event.object}.$combat"/>
+              </conditions>
+              <actions>
+                <set_value name="$Level" exact="3"/>
+                <include_actions ref="LaneEvidence"/>
+              </actions>
+            </cue>
+            <cue name="Ownership" namespace="this" instantiate="true">
+              <conditions>
+                <event_object_changed_true_owner group="Exchange.$HullWatch"/>
+                <check_value value="@Exchange.$Hulls.{event.object} != null and not @Exchange.$Hulls.{event.object}.$combat"/>
+              </conditions>
+              <actions>
+                <set_value name="$Level" exact="4"/>
+                <include_actions ref="LaneEvidence"/>
+                <do_if value="$Log != null and not $Log.$combat and event.param != faction.ownerless">
+                  <set_value name="$NextOwner" exact="Exchange.$Factions.indexof.{event.param}"/>
+                  <do_if value="$NextOwner != $Log.$region">
+                    <set_value name="$Former" exact="Exchange.$Regions.{$Log.$region}"/>
+                    <set_value name="$Former.$tradeCount" exact="[0,$Former.$tradeCount - 1].max"/>
+                    <do_if value="$NextOwner gt 0">
+                      <set_value name="$Log.$region" exact="$NextOwner"/>
+                      <set_value name="Exchange.$Regions.{$NextOwner}.$tradeCount" operation="add"/>
+                    </do_if>
+                    <do_else><remove_value name="Exchange.$Hulls.{event.object}"/></do_else>
+                  </do_if>
+                </do_if>
+              </actions>
+            </cue>
             <cue name="Commission" namespace="this" instantiate="true">
               <conditions>
                 <event_build_finished group="Exchange.$YardWatch"/>
@@ -3939,6 +4800,7 @@
                 <set_value name="$HullObject" exact="@event.param3.buildobject"/>
                 <set_value name="$Maker" exact="@Exchange.$Monitor.{event.object}"/>
                 <do_if value="$Maker != null and @event.param3.isshipbuild and not @event.param3.iscancelled and @$HullObject.isoperational">
+                  <include_actions ref="YardEvidence"/>
                   <do_if value="($HullObject.primarypurpose == purpose.fight and ($HullObject.isclass.ship_l or $HullObject.isclass.ship_xl)) or (($HullObject.primarypurpose == purpose.trade or $HullObject.primarypurpose == purpose.mine) and ($HullObject.isclass.ship_m or $HullObject.isclass.ship_l))">
                     <set_value name="$Nation" exact="Exchange.$Regions.{$Maker}"/>
                     <set_value name="$Completed" exact="true"/>
@@ -4064,6 +4926,7 @@
               <set_value name="Exchange.$Pending" exact="''"/>
               <set_value name="Exchange.$Visible" exact="false"/>
               <remove_value name="player.entity.$X4M_Exchange_Snapshot"/>
+              <remove_value name="player.entity.$X4M_HQ"/>
               <remove_value name="player.entity.$X4M_Area"/>
               <set_value name="Exchange.$Scope" exact="0"/>
             </do_elseif>
@@ -4105,14 +4968,6 @@
                 </do_elseif>
                 <do_elseif value="$Command == 'colors'"><set_value name="Exchange.$RedUp" exact="not Exchange.$RedUp"/></do_elseif>
                 <do_elseif value="$Command == 'dismiss'"><set_value name="Exchange.$Message" exact="'已取消待确认操作'"/></do_elseif>
-                <do_elseif value="$Command == 'levcap'">
-                  <do_if value="(typeof @$Request.$value).isnumeric and $Request.$value ge 5 and $Request.$value le 1000 and $Request.$value == ($Request.$value)i">
-                    <set_value name="Exchange.$Access.$cap" exact="($Request.$value)i"/>
-                    <include_actions ref="LeverageAccess"/>
-                    <set_value name="Exchange.$Message" exact="'个人上限 %s×，当前可用 %s×。超出上限的挂单暂停触发，仍可撤单。'.[$Access.$cap,$Access.$allowed]"/>
-                  </do_if>
-                  <do_else><set_value name="Exchange.$Message" exact="'个人杠杆上限可设为 5 至 1000 倍。'"/></do_else>
-                </do_elseif>
                 <do_elseif value="$Command == 'loan' or $Command == 'loan20' or $Command == 'loan50'">
                   <include_actions ref="LoanRequest"/>
                 </do_elseif>
@@ -4134,7 +4989,7 @@
                     <set_value name="$ValidTicket" exact="false"/>
                   </do_if>
                   <do_if value="$ValidTicket and ['long','short','limitlong','limitshort'].indexof.{$Command} and (if $Request.$lev? then $Request.$lev else Exchange.$Lev) gt Exchange.$Access.$allowed">
-                    <set_value name="Exchange.$Message" exact="'当前最高 %s×。请到银行上市 → 交易员等级调整。'.[Exchange.$Access.$allowed]"/>
+                    <set_value name="Exchange.$Message" exact="'当前最高 %s×。升级后自动解锁更高杠杆。'.[Exchange.$Access.$allowed]"/>
                   </do_if>
                   <do_elseif value="$ValidTicket">
                     <set_value name="Exchange.$Trigger" exact="($RequestedTrigger)i"/>

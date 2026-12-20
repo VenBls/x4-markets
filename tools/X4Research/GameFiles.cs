@@ -175,9 +175,10 @@ internal static class GameFiles
         if(ui.Descendants("dependency").Any(dep=>!ids.Contains((string?)dep.Attribute("name"))))
             throw new InvalidDataException("界面依赖与基础游戏名称不符。");
         var uiFiles=ui.Descendants("file").Select(e=>(string?)e.Attribute("name")).ToArray();
-        if(!uiFiles.SequenceEqual(new[]{"ui/market.lua","ui/live.lua"}) ||
+        if((!uiFiles.SequenceEqual(new[]{"ui/locale.lua","ui/market.lua"}) &&
+            !uiFiles.SequenceEqual(new[]{"ui/locale.lua","ui/market.lua","ui/live.lua"})) ||
            uiFiles.Any(name=>!File.Exists(Path.Combine(extension,name!))))
-            throw new InvalidDataException("原生菜单和可选网页连接文件缺失或加载顺序错误。");
+            throw new InvalidDataException("语言表、交易台或可选网页连接文件缺失，或加载顺序错误。");
         var manifest=Doc(File.ReadAllText(Path.Combine(extension,"content.xml")));
         if((string?)manifest.Root?.Attribute("id")!="x4m_exchange" ||
             (string?)manifest.Root?.Attribute("save")!="false" ||
@@ -188,7 +189,7 @@ internal static class GameFiles
             throw new InvalidDataException("重复或缺失的脚本库。");
         string[] allowed=["mdscript","cues","cue","library","conditions","actions","delay","cue_is_complete",
             "check_value","do_if","do_elseif","do_else","do_all","do_for_each","include_actions","debug_text","event_game_loaded",
-            "event_ui_triggered","find_sector","find_station_by_true_owner","set_value","remove_value","append_to_list","raise_lua_event","reset_cue","transfer_money","find_ship","event_trade_completed","find_buy_offer","find_sell_offer","event_object_destroyed","event_build_finished","create_group","add_to_group","clear_group"];
+            "event_ui_triggered","find_sector","find_station_by_true_owner","set_value","remove_value","append_to_list","raise_lua_event","reset_cue","transfer_money","find_ship","event_trade_completed","find_buy_offer","find_sell_offer","event_object_destroyed","event_object_attacked","event_object_launched_distressdrone","event_object_abandoned","event_object_changed_true_owner","event_build_finished","create_group","add_to_group","clear_group"];
         var extra=md.Root!.DescendantsAndSelf().Select(x=>x.Name.LocalName).Except(allowed).ToArray();
         if(extra.Length!=0)throw new InvalidDataException("未审查的脚本指令 "+string.Join(", ",extra));
         // Allow the two bank transfers only in the confirmed UI path. Clock,
@@ -238,7 +239,10 @@ internal static class GameFiles
         foreach(var el in md.Descendants().Where(e=>e.Name.LocalName is "set_value" or "remove_value" or "append_to_list")){
             var name=(string?)el.Attribute("name")??"";
             if(!name.StartsWith('$') && !name.StartsWith("Exchange.$",StringComparison.Ordinal)
-                && name!="player.entity.$X4M_Exchange_Snapshot" && name!="player.entity.$X4M_Area" && name!="player.entity.$X4M_Live")throw new InvalidDataException("账户以外的写入目标 "+name);
+                && name!="player.entity.$X4M_Exchange_Snapshot" && name!="player.entity.$X4M_Area" && name!="player.entity.$X4M_Live"
+                && name!="player.entity.$X4M_HQ")throw new InvalidDataException("账户以外的写入目标 "+name);
+            if(name=="player.entity.$X4M_HQ" && Owner(el)!="Snapshot" && !(Owner(el)=="Input" && el.Name.LocalName=="remove_value"))
+                throw new InvalidDataException("总部地图引用只能来自游戏内快照。");
             if(name=="player.entity.$X4M_Live" && Owner(el) is not ("LiveSnapshot" or "WebInput")
                 && !(Owner(el)=="WebReload" && el.Name.LocalName=="remove_value"))
                 throw new InvalidDataException("网页快照来源错误。");

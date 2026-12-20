@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <addon name="x4m_exchange_lab" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../ui/core/addon.xsd">
   <environment type="menus">
+    <file name="ui/locale.lua"/>
     <file name="ui/market.lua"/>
-    <file name="ui/live.lua"/>
     <dependency name="ego_detailmonitorHelper"/>
     <dependency name="ego_detailmonitor"/>
     <dependency name="ego_interactmenu"/>

@@ -4,6 +4,7 @@
 local desk=Helper and Helper.getMenu and Helper.getMenu("X4M_Desk")
 if not desk or desk.live or not desk.liveHooks then return end
 local ui=desk.liveHooks
+local L=Helper.x4mLocale and Helper.x4mLocale.label or function(s) return s end
 local M={active=false,ready=false}
 desk.live=M
 local pipeName="X4Markets.Live.v1"
@@ -17,8 +18,8 @@ local function notify(s) if desk.active then ui.touch(s) end end
 -- Do not load the third-party interface or try to connect while protected.
 function M.restriction()
   local ok,enabled=pcall(GetUISafeModeOption)
-  if not ok or type(enabled)~="boolean" then return "无法确认 X4 界面保护状态，未打开网页管道。" end
-  if enabled then return "X4 已开启「受保护的用户界面模式」，网页管道被禁用。" end
+  if not ok or type(enabled)~="boolean" then return L("无法确认 X4 界面保护状态，未打开网页管道。") end
+  if enabled then return L("X4 已开启「受保护的用户界面模式」，网页管道被禁用。") end
 end
 local function unavailable(reason)
   M.problem=reason
@@ -34,7 +35,7 @@ end
 
 -- Serialize only the MD LiveSnapshot. Empty MD lists use the same representation
 -- as empty tables on the blackboard, so explicitly preserve the array fields.
-local lists={positions=true,fills=true,items=true,news=true,regions=true,tape=true,bars=true,periods=true,history=true}
+local lists={positions=true,fills=true,items=true,news=true,regions=true,tape=true,bars=true,periods=true,history=true,channels=true}
 local escapes={['"']='\\"',['\\']='\\\\'}
 local function escape(s) return escapes[s] or string.format("\\u%04x",string.byte(s)) end
 local function quote(s) return '"'..s:gsub('[%z\1-\31\\"]',escape)..'"' end
@@ -78,9 +79,9 @@ local function shutdown(reason)
   end
   notify(reason)
 end
-function M.stop() shutdown("网页连接已关闭。已成交与已挂出的委托仍保留。") end
+function M.stop() shutdown(L("网页连接已关闭。已成交与已挂出的委托仍保留。")) end
 RegisterEvent("X4M_Live_End",function()
-  if active then shutdown("已切换存档。本局需要重新连接网页。") end
+  if active then shutdown(L("已切换存档。本局需要重新连接网页。")) end
 end)
 function M.changed(rev)
   if active and rev~=active.rev then M.refresh=true end
@@ -104,6 +105,11 @@ local function receive(entity)
   p.positions=p.positions or {}
   p.fills=p.fills or {}
   p.news=ui.cleanNews(p,true)
+  p.channels={}
+  for id=0,#ui.channels do
+    local c=ui.channels[id]
+    p.channels[id+1]={name=c[1],hint=c[2]}
+  end
   local time=ui.gameTime()
   active.waiting=nil
   active.rev=p.rev
@@ -118,13 +124,13 @@ local function receive(entity)
   if not active.first then
     active.first=true
     M.ready=true
-    notify("已连接本机网页。关闭交易台后仍可交易，点「断开网页」结束。")
+    notify(L("已连接本机网页。关闭交易台后仍可交易，点「断开网页」结束。"))
   end
 end
 RegisterEvent("X4M_Live",function(_,entity)
   local ok,err=pcall(receive,entity)
   if not ok then
-    shutdown("行情传输异常，已停止共享。游戏内交易仍可用。")
+    shutdown(L("行情传输异常，已停止共享。游戏内交易仍可用。"))
     DebugError("X4M|LIVE| "..tostring(err))
   end
 end)
@@ -176,12 +182,12 @@ local function frame(t)
   if not s then return end
   if t<s.lastTime or (s.channel and ui.gameTime()+0.05<s.gameTime) or
     (okFFI and (ffi.C.IsGameOver() or tostring(ffi.C.GetPlayerID())~=s.player)) then
-    return shutdown("本局已结束，请重新连接网页。")
+    return shutdown(L("本局已结束，请重新连接网页。"))
   end
   s.lastTime=t
   s.gameTime=ui.gameTime()
   if (not s.channel and t-s.started>5) or (s.waiting and not paused() and t-s.waiting>10) then
-    return shutdown("连接超时，请检查网页助手并在运行中的游戏里重试。")
+    return shutdown(L("连接超时，请检查网页助手并在运行中的游戏里重试。"))
   end
   if s.waiting and paused() then s.waiting=t end
   if s.channel and t>=s.nextBeat then
@@ -214,7 +220,7 @@ tick=function()
   if not active then return end
   local ok,err=pcall(frame,now())
   if not ok then
-    shutdown("网页助手已断开，请核对成交记录后重新连接。")
+    shutdown(L("网页助手已断开，请核对成交记录后重新连接。"))
     DebugError("X4M|LIVE| "..tostring(err))
   end
 end
@@ -222,34 +228,34 @@ local function start()
   if active then
     if active.channel and active.first then
       send("SHOW|"..active.channel)
-      notify("已请求重新打开网页。此前的网页授权将失效。")
-    else notify("正在连接本机网页助手。") end
+      notify(L("已请求重新打开网页。此前的网页授权将失效。"))
+    else notify(L("正在连接本机网页助手。")) end
     return
   end
   local restriction=M.restriction()
   if restriction then return unavailable(restriction) end
   local ok,service=pcall(require,"extensions.sn_mod_support_apis.lua_interface")
   if not ok or type(service)~="table" or not service.Pipes or not service.Time then
-    return unavailable("未加载 SirNukes Mod Support APIs，请在当前账号的扩展列表检查是否已启用。")
+    return unavailable(L("未加载 SirNukes Mod Support APIs，请在当前账号的扩展列表检查是否已启用。"))
   end
   if not okFFI or not service.Pipes.winpipe_loaded or type(service.Pipes.Write_Pipe)~="function"
     or type(service.Pipes.Read_Pipe)~="function" or type(service.Time.Register_NewFrame_Callback)~="function" then
-    return unavailable("SirNukes 已加载，但 Windows 管道未就绪。若刚修改界面保护选项，请完整重启 X4。")
+    return unavailable(L("SirNukes 已加载，但 Windows 管道未就绪。若刚修改界面保护选项，请完整重启 X4。"))
   end
-  if paused() then return unavailable("游戏已暂停。请先恢复游戏时间，再连接网页。") end
+  if paused() then return unavailable(L("游戏已暂停。请先恢复游戏时间，再连接网页。")) end
   api=service
   local t=now()
   active={started=t,lastTime=t,poll=0,nextBeat=0,gameTime=ui.gameTime(),player=tostring(ffi.C.GetPlayerID())}
   M.active=true;M.refresh=false
   send("OPEN|112")
   service.Time.Register_NewFrame_Callback(tick)
-  notify("正在连接星海交易助手…")
+  notify(L("正在连接星海交易助手…"))
 end
 function M.open()
   M.problem=nil
   local ok=pcall(start)
   if not ok then
-    M.problem="本机助手未响应。请运行「启动网页交易.cmd」并保留窗口，然后重试。"
+    M.problem=L("本机助手未响应。请运行「启动网页交易.cmd」并保留窗口，然后重试。")
     shutdown(M.problem)
   end
   return M.active
