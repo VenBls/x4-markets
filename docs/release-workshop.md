@@ -1,6 +1,6 @@
 # 星海交易所 · GitHub 与 Steam 创意工坊发布指南
 
-1.19 沿用同一件作品的[简中页面](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=schinese)和[英文页面](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=english)。后续版本用 `update` 更新原条目。离线准备不会分配工坊 ID、提交作品或配置网页助手自动运行。
+1.20 沿用同一件作品的[简中页面](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=schinese)和[英文页面](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=english)。后续版本用 `update` 更新原条目。离线准备不会分配工坊 ID、提交作品或配置网页助手自动运行。
 
 ## 作品页面设置
 
@@ -29,10 +29,10 @@
 
 ```powershell
 .\tools\verify.ps1 -GamePath 'D:\Steam\steamapps\common\X4 Foundations'
-.\tools\prepare-workshop.ps1 -ToolsPath 'D:\Steam\steamapps\common\X Tools' -StageName workshop-119
+.\tools\prepare-workshop.ps1 -ToolsPath 'D:\Steam\steamapps\common\X Tools' -StageName workshop-120
 ```
 
-输出在 `local/workshop-119`。每版使用独立目录。表格第一行是未签发的游戏文件。更新既有条目时先按下文合并到保留原 ID 的作者副本。其他材料留在外面。
+输出在 `local/workshop-120`。每版使用独立目录。表格第一行是未签发的游戏文件。更新既有条目时先按下文合并到保留原 ID 的作者副本。其他材料留在外面。
 
 | 文件或目录 | 用途 |
 |---|---|
@@ -61,7 +61,7 @@ Steam 工坊语言和游戏语言各自独立。默认英文标题用 `X4 Market
 
 ```powershell
 Set-Location -LiteralPath 'D:\Steam\steamapps\common\X Tools'
-.\WorkshopTool.exe publishx4 -path "E:\x4-markets\local\workshop-119\x4m_exchange" -preview "E:\x4-markets\local\workshop-119\preview.jpg" -buildcat
+.\WorkshopTool.exe publishx4 -path "E:\x4-markets\local\workshop-120\x4m_exchange" -preview "E:\x4-markets\local\workshop-120\preview.jpg" -buildcat
 ```
 
 1. 成功后立即备份工具写回的 `content.xml`，记下工坊 ID 和作品网址。若上传结果不明确，先查看自己的工坊作品，避免重复创建。
@@ -74,7 +74,7 @@ Set-Location -LiteralPath 'D:\Steam\steamapps\common\X Tools'
 
 ```powershell
 Set-Location -LiteralPath 'D:\Steam\steamapps\common\X Tools'
-.\WorkshopTool.exe update -path "E:\x4-markets\local\workshop\x4m_exchange" -buildcat -changenote "Updated market news and trading controls"
+.\WorkshopTool.exe update -path "E:\x4-markets\local\workshop\x4m_exchange" -buildcat -changenote "1.20 - Keep X4 navigation visible on all exchange pages"
 ```
 
 普通更新默认保留作品页面标题和描述。只在确认默认文案后使用 `-namedesc up`。封面变更时提供 `-preview`，并用作者账号复核回读的文件。核对两种语言、作品可见性和游戏版本。若需要回退，先退出游戏，再恢复对应手装版和存档副本。

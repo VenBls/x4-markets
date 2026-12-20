@@ -38,6 +38,7 @@ end
 dofile("extension/x4m_exchange/ui/market.lua")
 assert(Helper.topLevelMenus[3].name==L("星海交易所"))
 OpenMenu(ui.name);ui.onUpdate()
+assert(ui.topLevelID=="x4m_exchange" and ui.frame.navLabel==L("星海交易所"))
 click(L("使用说明"));assert(has(L("第一笔现货交易")))
 click(L("交易时段"));assert(#labels>5)
 click(L("交易台"));show()

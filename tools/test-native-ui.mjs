@@ -30,6 +30,7 @@ const widget=script('ui/widget/lua/widget_fullscreen.lua');
 assert.equal(createHash('sha256').update(widget).digest('hex'),
   '20043d4ca481dcb2a80575fb79bc2b3e77de40c77e593e0dce103719aaf7b86d','Check graph tick adapter against this widget version.');
 const top=source.split('\n').slice(9771,10072).join('\n');
+const tabBindings=source.split('\n').slice(3043,3065).join('\n');
 const dockTop=script('ui/addons/ego_detailmonitor/menu_docked.lua').split('\n').slice(1424,1427).join('\n');
 assert.match(dockTop,/function menu\.createTopLevel\(frame\)[\s\S]+Helper\.createTopLevelTab[\s\S]+end/);
 const makeAxis=widget.split('\n').slice(13749,13848).join('\n');
@@ -41,6 +42,19 @@ const prelude=`
 local ui,signal,quote,request,clicks,edits
 local parent={name="InteractMenu",prepareActions=function() return true end,insertInteractionContent=function() end}
 local zoom=1
+local tabScript,controller,navCount,expectedColumns,barCells=nil,false,0,nil,{}
+local function unbind(m)
+  Helper.removeAllTabScrollCallbacks(m)
+  assert(not tabScript,"lost the top-level switch cleanup")
+end
+function SetScript(name,fn)
+  assert(name=="onTabScroll" and not tabScript,"duplicate tab binding")
+  tabScript=fn
+end
+function RemoveScript(name,fn)
+  assert(name=="onTabScroll" and tabScript==fn)
+  tabScript=nil
+end
 local frames,descriptors,graphs,panes=0,0,0,0
 Menus={parent}
 Helper={
@@ -48,7 +62,7 @@ Helper={
   standardFont="standard",standardFontBold="bold",standardFontSize=9,standardTextOffsetx=5,standardTextOffsety=0,
   numDropDownTexts=4,standardTextHeight=16,standardButtonHeight=25,standardEditBoxMaxTextLength=1024,standardFlowchartNodeHeight=20,
   standardFlowchartConnectorSize=10,slidercellMinHeight=16,editboxMinHeight=23,buttonMinHeight=16,
-  frameBorder=3,scrollbarWidth=14,borderSize=2,standardContainerOffset=2,viewWidth=1920,viewHeight=1080
+  frameBorder=18,titleFontSize=12,titleHeight=20,scrollbarWidth=14,borderSize=2,standardContainerOffset=2,viewWidth=1920,viewHeight=1080
 }
 Color=setmetatable({},{__index=function() return {r=223,g=224,b=230,a=100,glow=0} end})
 function Helper.scaleX(n,enabled) return math.floor((enabled==false and n or n*zoom)+0.5) end
@@ -62,7 +76,7 @@ function Helper.getMenu(name)
 end
 function Helper.registerMenu(m) ui=m end
 function Helper.clearDataForRefresh() clicks={} end
-function Helper.closeMenu() end
+function Helper.closeMenu(m) unbind(m) end
 function Helper.addTableDescRowDataMap() end
 function Helper.tableCopy(orig,levels)
   local out={}
@@ -77,13 +91,15 @@ function GetCurTime() return 2500 end
 function RegisterEvent(name,fn) if name=="X4M_Snapshot" then signal=fn end end
 local protected=true
 function GetUISafeModeOption() return protected end
-function AddUITriggeredEvent(name,control,payload) request=payload end
+function AddUITriggeredEvent(name,control,payload)
+  if name=="X4M_Desk" and control=="action" then request=payload end
+end
 function GetNPCBlackboard() return quote end
 function TruncateText(s) return s end
 function ReleaseDescriptor() end
 local docked,seta,opened,cleaned,graphCount=true,false,nil,false,0
 function GetPlayerActivity() return seta and "seta" or "" end
-function GetControllerInfo() return "mouseCursor" end
+function GetControllerInfo() return controller and "gamepad" or "mouseCursor" end
 function menu.cleanup() cleaned=true end
 function ReadText(a,b) return tostring(b) end
 function ConvertStringTo64Bit(x) return tonumber(x) end
@@ -93,8 +109,14 @@ function getElement() end
 function setAttribute() end
 function SetDiffuseColor() end
 function Helper.ffiVLA() end
-function Helper.closeMenuAndOpenNewMenu(menu,name,params)
-  assert(name==ui.name and params[1]==0 and params[2]==0)
+function Helper.closeMenuAndOpenNewMenu(menu,name,params,noreturn)
+  if menu==ui then
+    assert(noreturn,"top tabs must not stack the desk on the back path")
+    if name=="MapMenu" then assert(params[3]==true and not params[4]) end
+    unbind(menu)
+  else
+    assert(name==ui.name and params[1]==0 and params[2]==0)
+  end
   opened=name
 end
 Helper.sidebarWidth=40
@@ -149,7 +171,7 @@ function CreateGraph(g)
   return descriptor(g)
 end
 function CreateTable(header,content,widths)
-  assert(#content>0 and #widths==12)
+  assert(#content>0 and #widths==expectedColumns)
   for _,w in ipairs(widths) do assert(w>0) end
   panes=panes+1
   return panes
@@ -183,10 +205,42 @@ function widgetPrototypes.frame:display()
   graphCount=0
   edits={}
   local bounds={}
-  for j,t in ipairs(self.content) do
+  assert(self.properties.x==0 and self.properties.y==0 and self.properties.width==Helper.viewWidth and self.properties.height==Helper.viewHeight)
+  assert(tabScript==ui.onTabScroll and #ui.tabScrollMap==1)
+  local nav=self.content[1]
+  assert(ui.topLevelID=="x4m_exchange" and nav.properties.tabOrder==20 and #nav.rows==3,"native tabs missing")
+  local navBottom=nav.properties.y+nav:getFullHeight()
+  assert(self.content[2].properties.y>navBottom and navBottom>0)
+  local barWidth=nav.properties.width
+  if barWidth==0 then
+    barWidth=2*Helper.topLevelConfig.inputSize+(nav.numcolumns-2)*Helper.topLevelConfig.iconSize+(nav.numcolumns-1)*Helper.borderSize
+  end
+  assert(math.abs(2*nav.properties.x+barWidth-Helper.viewWidth)<=1,"bar is off centre")
+  barCells={}
+  local count=0
+  for index,cell in ipairs(nav.rows[2]) do
+    if cell.type=="button" then
+      local icon=cell.properties.icon.icon
+      barCells[icon]=cell
+      if icon=="pi_statistics" then
+        count=count+1
+        assert(cell.properties.active and not cell.handlers.onClick,"active tab must not reopen the desk")
+        assert(nav.rows[2][index-1].properties.icon.icon=="tlt_map")
+      end
+    end
+  end
+  assert(count==1 and barCells.tlt_map and barCells.tlt_playerinfo and barCells.tlt_help)
+  assert(barCells[docked and "tlt_docked" or "tlt_shipinteractions"])
+  assert(nav.rows[3][1].properties.text=="星海交易所","wrong active tab name")
+  navCount=navCount+1
+  for index,t in ipairs(self.content) do
     local a=t.properties
+    local j=a.tabOrder
+    local isNav=t==nav
+    assert(isNav or j==index-1)
+    if not isNav then assert(a.y>navBottom,"market table overlaps navigation") end
     local height=t:getVisibleHeight()
-    if ui.page==5 then
+    if ui.page==5 and not isNav then
       assert(j==1 and t:getFullHeight()<=t:getMaxVisibleHeight(),"guide outside the visible table")
       if Helper.viewWidth==1920 and Helper.viewHeight==1080 then
         guideHeight=math.max(guideHeight,t:getFullHeight())
@@ -204,20 +258,23 @@ function widgetPrototypes.frame:display()
     for _,r in ipairs(bounds) do
       assert(a.x+a.width<=r.x or r.x+r.w<=a.x or a.y+height<=r.y or r.y+r.h<=a.y,"overlap")
     end
-    bounds[j]={x=a.x,y=a.y,w=a.width,h=height}
+    bounds[index]={x=a.x,y=a.y,w=a.width,h=height}
     for index,r in ipairs(t.rows) do
       checkSliderRow(r,j,index)
       for _,c in ipairs(r) do
         if c.handlers and c.handlers.onEditBoxActivated then edits[c.properties.description]=c.handlers end
         if c.handlers and c.handlers.onDropDownConfirmed then edits[c.properties.mouseOverText]=c.handlers end
-        if c.type=="button" and c.properties.active then
+        if not isNav and c.type=="button" and c.properties.active then
           local label=c.properties.text.text
           clicks[label]=c.handlers.onClick;clicks[j.."/"..label]=c.handlers.onClick
         end
       end
     end
+    expectedColumns=isNav and t.numcolumns or 12
     assert(widgetHelpers.table.createDescriptor(t))
   end
+  ui.viewCreated(5,table.unpack(self.content))
+  assert(ui.topLevelTable==nav and ui.tables[1]==self.content[2] and #ui.tables==#self.content-1)
   if ui.data then assert(#self.functionCells>0,"countdown not registered") end
   frames=frames+1
 end
@@ -273,7 +330,56 @@ local function click(name)
   local fn=assert(clicks[name],"missing "..name)
   fn();ui.onUpdate()
 end
+local function switchAway(icon,destination)
+  local wasSeta=seta
+  request=nil;opened=nil
+  if icon=="left" or icon=="right" then
+    tabScript(icon)
+  elseif icon=="close" then
+    for _,c in ipairs(ui.topLevelTable.rows[1]) do
+      if c.handlers and c.handlers.onClick then c.handlers.onClick();break end
+    end
+  else
+    local btn=assert(barCells[icon],icon)
+    assert(btn.properties.active and btn.handlers.onClick,icon)
+    btn.handlers.onClick()
+  end
+  assert(opened==destination and seta==wasSeta,"incorrect native target for "..icon)
+  assert(request and request.cmd=="leave" and not tabScript and not ui.active)
+  assert(not ui.data and not ui.frame and not ui.topLevelID and not ui.topLevelTable)
+end
 receive("empty-account")
+-- The actual X4 helper resolves and transfers to the destination, including
+-- dock/flight changes, another mod's tab, controller arrows and the close chevron.
+do
+  local other={id="third_party",menu="OtherMenu",param={0,0},name="Other",shortcut="",icon="mock_other"}
+  table.insert(Helper.topLevelMenus,other)
+  for _,v in ipairs({{"tlt_map","MapMenu"},{"tlt_docked","DockedMenu"},{"tlt_shipinteractions","DockedMenu"},
+      {"tlt_playerinfo","PlayerInfoMenu"},{"tlt_research","ResearchMenu"},{"tlt_help","HelpMenu"},
+      {"mock_other","OtherMenu"},{"left","MapMenu"},{"right","EncyclopediaMenu"},{"close"}}) do
+    controller=v[1]=="left" or v[1]=="right"
+    docked=v[1]=="tlt_docked";seta=not docked
+    if v[1]=="tlt_playerinfo" then click("星海新闻") end
+    if v[1]=="tlt_research" then click("银行上市") end
+    if v[1]=="tlt_help" then click("使用说明") end
+    ui.dirty=true;ui.onUpdate()
+    if controller then
+      ui.editing="quantity";tabScript(v[1]);assert(ui.active,"tab scroll during an edit")
+      ui.editing=nil
+    end
+    switchAway(v[1],v[2])
+    ui.onShowMenu()
+    assert(request.cmd=="open" and navCount==frames)
+    receive("empty-account")
+  end
+  assert(table.remove(Helper.topLevelMenus)==other)
+  for i,entry in ipairs(Helper.topLevelMenus) do
+    if entry.id=="x4m_exchange" then table.remove(Helper.topLevelMenus,i);break end
+  end
+  controller=false;docked=false;seta=false
+  ui.dirty=true;ui.onUpdate()
+  assert(barCells.pi_statistics and not barCells.mock_other)
+end
 assert(clicks["4/前往入金"] and not clicks["4/买入现货 · 开新仓"])
 request=nil
 if publicBuild then
@@ -316,7 +422,7 @@ damaged["$tape"][1]["$c"]=nil
 damaged["$bars"][1]["$h"]=nil
 local before=panes
 signal("X4M_Snapshot",404);ui.onUpdate()
-assert(panes==before+5 and not ui.simple and not ui.drawFailure)
+assert(panes==before+6 and not ui.simple and not ui.drawFailure)
 assert(ui.data.items[1].unpriced and not clicks["4/买入现货 · 开新仓"])
 click("星海新闻");click("交易台");click("K 线");click("MACD");click("分时")
 assert(not ui.simple and not ui.drawFailure)
@@ -327,8 +433,9 @@ click("4/补仓");receive("pending-add");click("确认执行");receive("added")
 click("4/追加保证金");click("开新仓");click("合约");click("限价")
 receive("full")
 click("合约");click("100×");click("MACD")
-for _,m in ipairs({{1280,720,1},{1366,768,1},{1920,1080,1},{1920,1080,1.25},{2560,1440,1.5},{3840,2160,2}}) do
+for _,m in ipairs({{1280,720,1},{1366,768,1},{1920,1080,1},{1920,1080,1.25},{2560,1440,1.5},{3440,1440,1.25},{3840,2160,2}}) do
   Helper.viewWidth=m[1];Helper.viewHeight=m[2];zoom=m[3]
+  Helper.createTopLevelConfig()
   click("分时");click("K 线");click("5/公司资料")
   while clicks["5/资料下页"] do
     local prior=ui.profilePage;click("5/资料下页")
@@ -343,7 +450,7 @@ for _,m in ipairs({{1280,720,1},{1366,768,1},{1920,1080,1},{1920,1080,1.25},{256
   click("央行");click("职业散户");click("我的排名");assert(ui.page==11 and ui.rankFocus==0)
   click("返回交易台");click(ui.narrow and "说明" or "使用说明")
   for j,topic in ipairs({"新手入门","看盘与消息","买卖与持仓","合约与风控","银行与上市","交易时段"})do
-    click(topic);assert(ui.page==5 and ui.guide==j and #ui.frame.content[1].rows>5)
+    click(topic);assert(ui.page==5 and ui.guide==j and #ui.tables[1].rows>5)
   end
   click("返回交易台")
 end
@@ -356,6 +463,7 @@ receive("xenon")
 assert(ui.data.items[ui.data.selected].code=="XEN-S" and #ui.data.related>=2)
 for _,m in ipairs({{1280,720,1},{1920,1080,1.25},{3840,2160,2}}) do
   Helper.viewWidth=m[1];Helper.viewHeight=m[2];zoom=m[3]
+  Helper.createTopLevelConfig()
   click("分时");click("3/相关消息 "..#ui.data.related)
   click("关联动态");click("直接报道");click("返回交易台")
   click("3/公司详情");click("2/相关消息 "..#ui.data.related)
@@ -366,6 +474,7 @@ receive("max-rank")
 click("合约")
 for _,m in ipairs({{1280,720,1},{1920,1080,1.25},{3840,2160,2}}) do
   Helper.viewWidth=m[1];Helper.viewHeight=m[2];zoom=m[3]
+  Helper.createTopLevelConfig()
   click("200×");click("500×");click("1000×");assert(ui.draft.lev==1000)
   click("4/上限 1000×");assert(ui.page==4 and ui.banking==5 and lastBar and lastBar.current==lastBar.max)
   assert(not edits["个人杠杆上限"] and not clicks["恢复默认 100×"] and not clicks["使用等级上限"])
@@ -377,10 +486,12 @@ click("持仓委托");click("交易台")
 assert(not ui.simple and not ui.drawFailure)
 assert(graphs>10 and panes>100 and descriptors>800)
 assert(guideHeight>0)
+assert(navCount==frames)
+print("Native top bar on every frame · switch to map, dock/flight, player, research, help, another mod, controller L/R, close, reopen.")
 print(string.format("%s · guide at 1080p (100–125%%) max %d / 873 px",publicBuild and "Public" or "Optional web",guideHeight))
 print(string.format("X4 9.00 offline Helper passed: top tabs with SETA and lock, actual axis labels, %d frames, %d panes, %d widget descriptors, %d graphs. No game runtime.",frames,panes,descriptors,graphs))
 `;
-const helper=[prelude,widgets,top,dockTop,makeAxis].join('\n');
+const helper=[prelude,widgets,top,tabBindings,dockTop,makeAxis].join('\n');
 const player=[helper,tests.split('receive("empty-account")')[0]].join('\n');
 if(process.argv.includes('--player-only')){
   runPlayer(player,resolve(process.argv[3]));

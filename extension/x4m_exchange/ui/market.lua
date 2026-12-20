@@ -354,7 +354,7 @@ local function board(d,region,seat)
 end
 local function header(t,d)
   local r=row(t,true,shade.low)
-  text(r,1,2,L("星海交易所  1.19"),shade.aqua,"center",nil,true)
+  text(r,1,2,L("星海交易所  1.20"),shade.aqua,"center",nil,true)
   for i,label in ipairs(tabs) do
     local index=i
     local x=3+(i-1)*2
@@ -2694,24 +2694,72 @@ local function boardPanel(t,d,h)
   line(t,cue,shade.gold)
   line(t,methods[v.role] or "",shade.soft)
 end
+-- All X4 top-level menus share this list. Check it again on redraw in case
+-- another extension rebuilt it. Never drop or reorder another extension's tab.
+local function attachTab()
+  local list=Helper.topLevelMenus
+  if type(list)~="table" then return end
+  local slot=#list+1
+  for i,entry in ipairs(list) do
+    if entry.id=="x4m_exchange" or entry.menu==menu.name then return entry.id end
+    if entry.id=="map" then slot=i+1 end
+  end
+  table.insert(list,slot,{id="x4m_exchange",name=L("星海交易所"),icon="pi_statistics",shortcut="",
+    menu=menu.name,param={0,0},helpOverlayID="x4m_exchange_top",helpOverlayText=L("查看行情、交易和持仓")})
+  return "x4m_exchange"
+end
+
+local function deskFrame()
+  -- The native bar centres itself in screen coordinates. Keep its frame at
+  -- (0,0) and apply the desk margins only to our own tables.
+  local function create()
+    return Helper.createFrameHandle(menu,{layer=5,width=Helper.viewWidth,height=Helper.viewHeight,
+      x=0,y=0,startAnimation=false,standardButtons={close=false,back=false,minimize=false}})
+  end
+  local frame=create()
+  menu.topLevelID=nil
+  if not menu.barFailed and type(Helper.createTopLevelTab)=="function" then
+    local id=attachTab()
+    if id then
+      -- As in PlayerInfoMenu, switching tabs replaces the current screen.
+      -- X4 handles the permitted destinations and calls cleanup on leaving.
+      local ok,bottom=pcall(Helper.createTopLevelTab,menu,id,frame,"",nil,true)
+      if ok and type(bottom)=="number" then
+        if bottom>0 then menu.topLevelID=id end
+        return frame,bottom
+      end
+      -- A failed UI hook may have added half a table. Discard that frame
+      -- and keep trading accessible until the next time the desk is opened.
+      menu.barFailed=true
+      DebugError("X4M|TOP| "..tostring(bottom))
+      frame=create()
+    end
+  end
+  return frame,0
+end
+
 local function render()
   menu.probe=nil
   Helper.clearDataForRefresh(menu)
+  local frame,navBottom=deskFrame()
+  menu.frame=frame
   local w=floor(Helper.viewWidth*0.968)
   local h=floor(Helper.viewHeight*0.946)
   local pad=max(3,Helper.frameBorder or 3)
   local gap=max(5,2*pad)
+  local rowGap=navBottom>0 and min(gap,max(5,Helper.scaleY(8))) or gap
+  local leftEdge=floor((Helper.viewWidth-w)/2)
+  local margin=floor((Helper.viewHeight-h)/2)
+  local topEdge=max(margin,navBottom+rowGap-pad)
+  h=h-(topEdge-margin)
   local logical=Helper.scaleY(100)/100
   menu.narrow=w/logical<1460
   menu.fs=Helper.standardFontSize or 9
   menu.bh=clamp(floor(h/logical/34),18,Helper.standardButtonHeight or 25)
   menu.th=max(Helper.standardTextHeight or 16,menu.bh-3)
   menu.step=Helper.scaleY(menu.bh)+(Helper.borderSize or 2)
-  local frame=Helper.createFrameHandle(menu,{layer=5,width=w,height=h,x=floor((Helper.viewWidth-w)/2),
-    y=floor((Helper.viewHeight-h)/2),startAnimation=false,standardButtons={close=false,back=false,minimize=false}})
-  menu.frame=frame
   local function pane(index,x,y,width,height,bg,scroll)
-    return frame:addTable(12,{tabOrder=index,width=width,x=x,y=y,maxVisibleHeight=height,backgroundID="solid",
+    return frame:addTable(12,{tabOrder=index,width=width,x=x+leftEdge,y=y+topEdge,maxVisibleHeight=height,backgroundID="solid",
       backgroundColor=bg or shade.paper,reserveScrollBar=scroll~=false})
   end
   local d=menu.data
@@ -2729,7 +2777,7 @@ local function render()
       send("open")
     end)
   else
-    local y=pad+head:getFullHeight()+gap
+    local y=pad+head:getFullHeight()+rowGap
     local space=h-y-pad
     menu.locked=pending(d) and true or false
     local s=d.items[d.selected]
@@ -2745,7 +2793,7 @@ local function render()
       leftPanel(a,d,space)
       chartPanel(b,s,d,chartH)
       ticketPanel(c,s,d)
-      local underY=y+min(b:getFullHeight(),chartH)+gap
+      local underY=y+min(b:getFullHeight(),chartH)+rowGap
       local underH=h-pad-underY
       local lower=pane(5,midX,underY,middle,underH)
       lowerPanel(lower,s,d,underH,true)
@@ -2799,8 +2847,19 @@ local function update()
     menu.frame:update()
   end
 end
+function menu.onTabScroll(direction)
+  if not menu.active or not menu.topLevelID or menu.editing then return end
+  if direction=="left" or direction=="right" then
+    Helper.scrollTopLevel(menu,menu.topLevelID,direction=="left" and -1 or 1)
+  end
+end
 function menu.onShowMenu()
   menu.active=true;menu.data=nil;menu.dirty=true;menu.page=1;menu.simple=false
+  menu.barFailed=nil
+  -- One binding per opening. Helper.clearMenu removes it on close or transfer.
+  if Helper.setTabScrollCallback and Helper.scrollTopLevel then
+    Helper.setTabScrollCallback(menu,menu.onTabScroll)
+  end
   menu.drawFailure=nil;menu.waitMessage=nil;menu.retryAt=gameTime()+3;menu.retries=0
   menu.locked=false;menu.editing=nil;menu.wanted=nil;menu.feedback=nil
   menu.reviewSent=false;menu.draft=nil;menu.locate=true
@@ -2819,10 +2878,14 @@ function menu.onShowMenu()
   send("open")
 end
 function menu.onUpdate() update() end
-function menu.viewCreated(_,...) menu.tables={...} end
+function menu.viewCreated(_,...)
+  menu.tables={...}
+  menu.topLevelTable=menu.topLevelID and table.remove(menu.tables,1) or nil
+end
 function menu.cleanup()
   if menu.active then send("leave") end
   if menu.live and menu.live.active then menu.live.refresh=true end
+  menu.topLevelID=nil;menu.topLevelTable=nil
   menu.probe=nil;menu.playerEntity=nil
   menu.active=false;menu.editing=nil;menu.frame=nil;menu.data=nil;menu.draft=nil;menu.wanted=nil;menu.tables=nil
 end
@@ -2955,19 +3018,6 @@ end
     end
   end
   rerender()
-end
--- The cockpit, dock, map and expandable top bar share the same native tab list.
--- Keep the host's lock rules and menu hand-off, including controller navigation.
-local function attachTab()
-  local list=Helper.topLevelMenus
-  if type(list)~="table" then return end
-  local slot=#list+1
-  for i,entry in ipairs(list) do
-    if entry.id=="x4m_exchange" or entry.menu==menu.name then return end
-    if entry.id=="map" then slot=i+1 end
-  end
-  table.insert(list,slot,{id="x4m_exchange",name=L("星海交易所"),icon="pi_statistics",shortcut="",
-    menu=menu.name,param={0,0},helpOverlayID="x4m_exchange_top",helpOverlayText=L("查看行情、交易和持仓")})
 end
 -- Re-check at build time. Some menus finish initialising after the extension,
 -- or replace the tab list on a UI reload. Keep the native tab table and its

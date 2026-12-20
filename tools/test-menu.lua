@@ -28,6 +28,15 @@ function Helper.clearDataForRefresh(m)
 end
 function Helper.scaleY(n,enabled) return enabled==false and n or math.floor(n*scale+0.5) end
 Helper.scaleX=Helper.scaleY
+-- The native helper test constructs the real controls. Reserve the same
+-- screen space here so chart probes and localized layouts exercise the offset.
+function Helper.createTopLevelTab(m,id,f,override,locked,noreturn)
+  assert(m==ui and id=="x4m_exchange" and override=="" and not locked and noreturn)
+  assert(f.properties.x==0 and f.properties.y==0)
+  f.navLabel=Helper.topLevelMenus[3].name
+  f.navBottom=Helper.scaleY(86)+Helper.borderSize
+  return f.navBottom,Helper.scaleX(568)
+end
 function Helper.scaleFont(_,n) return Helper.scaleY(n) end
 function Helper.closeMenu(m,reason) assert(m==ui and reason=="close") end
 function RegisterEvent(name,fn) assert(name=="X4M_Snapshot");signal=fn end
@@ -180,6 +189,7 @@ function Helper.createFrameHandle(m,opts)
   function f:display()
     for i,t in ipairs(self.panels) do
       local a=t.opts
+      assert(a.y>(self.navBottom or 0),"pane overlaps native navigation")
       for j=1,i-1 do
         local other=self.panels[j];local b=other.opts
         assert(a.x+a.width<=b.x or b.x+b.width<=a.x or a.y+visible(t)<=b.y or b.y+visible(other)<=a.y,"overlap "..i.." "..j)
@@ -679,4 +689,27 @@ do
   click("2/相关消息 "..#ui.data.related);click("返回资料");click("返回交易台")
 end
 click("关闭","leave")
+-- A failed hook can already have modified its frame. Discard it and only
+-- attempt to draw the bar again on the next open, not on every quote.
+do
+  local original,failures=Helper.createTopLevelTab,0
+  Helper.createTopLevelTab=function(_,_,f) f.navBottom=100000;error("partial bar") end
+  DebugError=function(s)
+    assert(s:find("X4M|TOP|",1,true) and s:find("partial bar",1,true))
+    failures=failures+1
+  end
+  entry.script();loadPacket("full")
+  assert(failures==1 and not ui.topLevelID and not current.navBottom and #current.panels==5)
+  click("使用说明");click("交易台");assert(failures==1)
+  click("关闭","leave")
+  DebugError=saved
+  Helper.createTopLevelTab=nil
+  entry.script();loadPacket("full")
+  assert(not ui.topLevelID and #current.panels==5)
+  click("关闭","leave")
+  Helper.createTopLevelTab=original
+  entry.script();loadPacket("full")
+  assert(ui.topLevelID=="x4m_exchange" and current.navLabel=="星海交易所")
+  click("关闭","leave")
+end
 print("Mock UI passed: top tab, SETA, axes, crosshairs, 5 panes, 7 viewports, 4 asset groups, line/MA/MACD and candles, filters, 100x, multi-position actions, review, fallback, "..frames.." renders.")

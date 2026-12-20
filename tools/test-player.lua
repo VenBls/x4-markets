@@ -44,9 +44,14 @@ local function closePosition()
   click("4/平仓");order("预览平仓  #"..id,"close")
   assert(ui.data.holding==0,ui.data.message)
 end
-local function reopenDesk()
+local function reopenDesk(icon,destination)
   local old=ui.data
-  transactStep("关闭","leave")
+  if icon then
+    switchAway(icon,destination)
+    present(deliver(request))
+  else
+    transactStep("关闭","leave")
+  end
   assert(not ui.active and not ui.data)
   request=nil;ui.onShowMenu()
   assert(request and request.cmd=="open")
@@ -54,6 +59,7 @@ local function reopenDesk()
   assert(ui.active and ui.data and ui.data.selected==old.selected and ui.data.pending=="")
   assert(ui.data.cash==old.cash and ui.data.wallet.balance==old.wallet.balance)
   assert(ui.data.holding==old.holding and ui.data.orders==old.orders and ui.data.debt==old.debt)
+  assert(ui.data.locked==old.locked and ui.data.frozen==old.frozen)
 end
 
 assert(request and request.cmd=="open")
@@ -62,6 +68,10 @@ assert(ui.data.cash==0 and ui.data.bank.available==0)
 click("前往入金");click("星海信贷")
 assert(not clicks["预览借款"] and not clicks["全部额度"])
 click("资金划转");editInput("转账金额","1128232")
+transactStep("预览入金","deposit");assert(ui.data.pending=="deposit")
+reopenDesk("tlt_map","MapMenu")
+assert(ui.data.cash==0 and not clicks["确认执行"])
+click("前往入金");editInput("转账金额","1128232")
 order("预览入金","deposit");tick(3)
 local wallet=ui.data.wallet.balance
 click("星海信贷")
@@ -121,7 +131,7 @@ for _,code in ipairs({"XEN-K","XEN-IX","XEN-CR","XCF-11"}) do
   local p=ui.data.positions[1]
   assert(p.side==-1 and p.lev==5 and p.qty==10 and p.symbol==ui.data.selected)
   if code=="XCF-11" then
-    reopenDesk()
+    reopenDesk("tlt_playerinfo","PlayerInfoMenu")
     assert(ui.data.positions[1].ticket==p.ticket and clicks["4/上限 5×"])
   end
   click("4/追加保证金");editInput("追加金额","5.50")
@@ -149,6 +159,8 @@ click("20,000");click("2 小时 · 2.00%");order("预览借款","loan")
 click("交易台");pick("ARG-11");click("现货");click("限价");editInput("限价","10.00");click("全部")
 order("限价买入 · 开新仓","bid")
 assert(ui.data.orders==1 and ui.data.cash<ui.data.debt)
+reopenDesk("left","MapMenu")
+assert(ui.data.orders==1 and ui.data.locked>0)
 tick(120,"delay");assert(ui.data.debt>0 and ui.data.bank.misses==1 and ui.data.bank.fees>0)
 assert(ui.data.wallet.available==0 and ui.data.wallet.balance==wallet and ui.data.orders==1)
 local fees=ui.data.bank.fees

@@ -1,6 +1,6 @@
 # X4 Markets - Exchange
 
-[简体中文](README.md) · **English** · 1.19 · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=english)
+[简体中文](README.md) · **English** · 1.20 · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=english)
 
 <!-- workshop:start -->
 A shipyard has twenty hulls on order and no Hull Parts. Do you back the supplier, short the shipyard or deliver the missing cargo yourself?
@@ -39,13 +39,15 @@ In Docked Interaction, choose the wide blue button below the icons. The small ba
 
 ![Opening the exchange while docked](docs/gallery/entry.jpg)
 
-The instruments are on the left, chart and research in the middle, and the order ticket on the right. This screenshot shows 1.17. In the standalone 1.19 build, Rankings and Factions replace the web button.
+The list is on the left, the chart and research are in the middle, and the order ticket is on the right. The screenshot shows 1.17. Rankings and Factions now sit where the web button appears in this image.
+
+As of 1.20, X4’s top menu stays visible on every exchange page. Click Map to check a battle, then use the bar chart beside it to return. Switching menus discards unconfirmed previews. Open positions and orders remain subject to the usual trading rules.
 
 ![Three-column trading desk in X4 1.17](docs/gallery/trading-117.jpg)
 
 ## Installing from source
 
-With X4 closed, run `./tools/package-exchange.ps1` in PowerShell 7.2 or later. Unzip `dist/x4m_exchange-research.zip` into the game's `extensions` directory. The file `extensions/x4m_exchange/content.xml` should sit one level below `extensions`. Enable **X4 Markets - Exchange** in Extensions, restart X4 and check for **1.19** on the trading desk. Use only one copy of the exchange per installation.
+With X4 closed, run `./tools/package-exchange.ps1` in PowerShell 7.2 or later. Unzip `dist/x4m_exchange-research.zip` into the game's `extensions` directory. The file `extensions/x4m_exchange/content.xml` should sit one level below `extensions`. Enable **X4 Markets - Exchange** in Extensions, restart X4 and check for **1.20** on the trading desk. Use only one copy of the exchange per installation.
 
 The [player guide](extension/README.md) and [model notes](docs/market-118.md) cover trading hours, settlement, credit and the simulation in Chinese. [Release preparation](docs/release-workshop.md) explains how the Workshop text is generated from these two READMEs.
 

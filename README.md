@@ -1,6 +1,6 @@
 # 星海交易所 · X4 Markets
 
-**简体中文** · [English](README.en.md) · 1.19 · [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=schinese)
+**简体中文** · [English](README.en.md) · 1.20 · [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=schinese)
 
 <!-- workshop:start -->
 船厂排了二十艘船，却买不到船体部件。你会押注上游工厂，做空造船股，还是自己拉一船货过去？
@@ -39,13 +39,15 @@
 
 ![泊位交互中的星海交易所入口和顶部柱状图](docs/gallery/entry.jpg)
 
-左侧挑标的，中间看行情和公司资料，右侧下单。下图为 1.17 实机画面，1.19 游戏版把顶部的网页入口换成了「资金排行」和「势力档案」。
+左侧挑标的，中间看行情和公司资料，右侧下单。图中是 1.17 的交易台。当前公开版的「资金排行」和「势力档案」在原网页按钮的位置。
+
+从 1.20 起，交易所各页上方都保留 X4 的菜单图标。点地图可以直接去看战况，点地图旁的柱状图就能回到交易所。切走时会取消尚未确认的预览，已挂出的委托和持仓继续按交易规则处理。
 
 ![1.17 实机三栏交易台](docs/gallery/trading-117.jpg)
 
 ## 安装与试玩
 
-退出 X4，使用 PowerShell 7.2 或更高版本运行 `./tools/package-exchange.ps1`。将 `dist/x4m_exchange-research.zip` 解压到游戏的 `extensions` 目录。确认文件位于 `extensions/x4m_exchange/content.xml`，在扩展列表启用「星海交易所」，重启游戏后看交易台左上角是否为 **1.19**。同一套游戏只装一个版本。
+退出 X4，使用 PowerShell 7.2 或更高版本运行 `./tools/package-exchange.ps1`。将 `dist/x4m_exchange-research.zip` 解压到游戏的 `extensions` 目录。确认文件位于 `extensions/x4m_exchange/content.xml`，在扩展列表启用「星海交易所」，重启游戏后看交易台左上角是否为 **1.20**。同一套游戏只装一个版本。
 
 - [完整玩家手册](extension/README.md) · 查交易时段、订单、贷款与转账。用 [1.18 市场说明](docs/market-118.md) 查真实采样、模拟资金和新闻来源。
 - [战局推演室](lab/index.html) · 下载后用浏览器打开，先试「边境摩擦」和「主星突袭」，观察同一产业对两场仗的反应。[三分钟教程](lab/README.md) 使用练习账户，不连接存档。
