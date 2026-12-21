@@ -1,6 +1,6 @@
 # 星海交易所 · X4 Markets
 
-**简体中文** · [English](README.en.md) · 1.21 · [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=schinese)
+**简体中文** · [English](README.en.md) · [Steam 创意工坊 1.21](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=schinese) · [源码 1.22 开发版](docs/finance-validation.md#m1)
 
 <!-- workshop:start -->
 船厂排了二十艘船，却买不到船体部件。你会押注上游工厂，做空造船股，还是自己拉一船货过去？
@@ -48,16 +48,20 @@
 
 ![1.17 实机三栏交易台](docs/gallery/trading-117.jpg)
 
-## 安装与试玩
+## 从源码试用 1.22 开发版
 
-退出 X4，使用 PowerShell 7.2 或更高版本运行 `./tools/package-exchange.ps1`。将 `dist/x4m_exchange-research.zip` 解压到游戏的 `extensions` 目录。确认文件位于 `extensions/x4m_exchange/content.xml`，在扩展列表启用「星海交易所」，重启游戏后看交易台左上角是否为 **1.21**。同一套游戏只装一个版本。
+在阿贡船体部件或能量电池公司的 **公司详情 → 展开资料** 中翻到「实物观测」，可对照已发现试点站的开工、库存、缺报价原因和交付。能量电池只抽一站。观测结果不参与定价或结算，收付款尚未核验。详见 [M1 离线结果与限制](docs/finance-validation.md#m1)。
+
+**请用独立测试存档。** 退出 X4，使用 PowerShell 7.2 或更高版本运行 `./tools/package-exchange.ps1`。将 `dist/x4m_exchange-research.zip` 解压到游戏的 `extensions` 目录。确认文件位于 `extensions/x4m_exchange/content.xml`，只启用一个副本，重启游戏后核对交易台左上角的 **1.22**。若需回退，请同时恢复原扩展和试用前的存档。独立诊断探针不随交易所安装。
 
 - [完整玩家手册](extension/README.md) · 查交易时段、订单、贷款与转账。用 [1.18 市场说明](docs/market-118.md) 查真实采样、模拟资金和新闻来源。
 - [战局推演室](lab/index.html) · 下载后用浏览器打开，先试「边境摩擦」和「主星突袭」，观察同一产业对两场仗的反应。[三分钟教程](lab/README.md) 使用练习账户，不连接存档。
 
-## 可选开发功能
+## 既有可选工具
 
-**网页交易**使用单独的 `-WithWeb` 扩展包和[本机助手](live/README.md)，由玩家在游戏内开启本局共享。网页能管理行情、委托和持仓，转账、贷款和上市只在游戏内办理。MCP 和 HTTP 分析接口均为只读。[查看网页交易台](docs/exchange-112/web-desk.png) · [查看新闻和 K 线](docs/exchange-112/web-news.png)
+[财务路线图](docs/finance-handoff.md#m1)的 M1～M9 先完成游戏内功能和验收，之后再迁移网页表现。当前开发和测试使用默认游戏包。
+
+已有的**网页交易**使用单独的 `-WithWeb` 扩展包和[本机助手](live/README.md)，由玩家在游戏内开启本局共享。网页能管理行情、委托和持仓，转账、贷款和上市只在游戏内办理。MCP 和 HTTP 分析接口均为只读。[查看网页交易台](docs/exchange-112/web-desk.png) · [查看新闻和 K 线](docs/exchange-112/web-news.png)
 
 ## 文件与边界
 
@@ -67,7 +71,7 @@
 | [本机交易助手](live/README.md) | Windows 本机服务、联机网页、7 个只读 MCP 工具及 HTTP 查询 |
 | [工坊发布准备](docs/release-workshop.md) | GitHub 源码与配套助手、Steam 创意工坊订阅和老存档升级检查 |
 | [设计和数据口径](docs/market-111.md) | 对照可读的 X4 数据、事件时序、金融模型及模拟假设 |
-| [企业财务与产业链估值交接计划书](docs/finance-handoff.md) | 待开发的金融模型、样本依据、里程碑、存档迁移与验收用例 |
+| [企业财务与产业链估值交接计划书](docs/finance-handoff.md) | [M1 五步完成清单](docs/finance-handoff.md#m1)、实机待验项、后续模型和存档迁移计划 |
 | [工程验证](docs/exchange-engineering.md) | 构建、版本兼容、复核命令与限制 |
 | [三栏交易终端](desk/index.html) · [补仓练习](desk/add-position.html) | 早期独立操作原型，支持三份历史行情回放，保留原有成交口径 |
 | [企业研究室](universe/index.html) · [早期试盘](lite/index.html) · [统计预览](preview/index.html) | 早期产业、价格与回放实验，规则与新版存在差异 |
@@ -75,16 +79,11 @@
 
 ## 本地复核
 
-在项目根目录使用 PowerShell 7.2 以上、.NET 8 SDK 和现代 Node.js。游戏内交易和独立 HTML 演示均不需要这些开发工具。已打包的本机助手需要 ASP.NET Core Runtime 8。
+在项目根目录使用 PowerShell 7.2 以上、.NET 8 SDK 和现代 Node.js。按[游戏侧复核方法](docs/exchange-engineering.md#verify)准备 Lua 测试依赖。游戏本身无需这些工具。
 
 ```powershell
-node .\tools\build-lab.mjs
-.\tools\verify.ps1 -GamePath 'D:\Steam\steamapps\common\X4 Foundations'
+.\tools\verify.ps1 -GameOnly -GamePath 'D:\Steam\steamapps\common\X4 Foundations' -LuaPrefix .\local\lua -NativeUi
 .\tools\package-exchange.ps1
-.\tools\prepare-workshop.ps1 -ToolsPath 'D:\Steam\steamapps\common\X Tools'
-# 如需本机网页与只读分析，再生成这两个配套包
-.\tools\package-exchange.ps1 -WithWeb
-.\tools\package-live.ps1
 ```
 
-游戏公开版、可选网页版和本机助手分别生成到 `dist/x4m_exchange-research.zip`、`dist/x4m_exchange-with-web.zip` 和 `dist/x4m-live-windows.zip`。`local/workshop` 包含待发布副本、双语文案和配图。准备工具只在本机操作，不会上传、安装或启动游戏。原始存档、原版资源、依赖包和本地测试输出都留在仓库外。
+默认包生成到 `dist/x4m_exchange-research.zip`。上述命令只在本机操作，不会上传、安装或启动游戏。原始存档、原版资源、依赖包和本地测试输出都留在仓库外。实机核验另见[独立探针说明](docs/development.md#probe)。

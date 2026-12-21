@@ -1,8 +1,48 @@
 # 游戏内交易所 · 实现、证据和验收
 
-> 后续研发见[企业财务与产业链估值交接计划书](finance-handoff.md)，包含[金融模型](finance-model.md)和[样本与验收用例](finance-validation.md)。计划以 1.21 为基线，新机制待开发。
+> [企业财务与产业链估值交接计划书](finance-handoff.md)以 1.21 为基线。1.22 开发版实现了 M1 经济观测。见[五步进度和接手位置](finance-handoff.md#m1)、[金融模型](finance-model.md)及[离线结果和实机待测项](finance-validation.md#m1)。M1～M9 使用默认游戏包验收，网页表现迁移排在 M9 之后。
 
 [玩法设计](player-exchange.md) · [扩展说明](../extension/README.md) · [打包脚本](../tools/package-exchange.ps1) · [本机基础证据](evidence.md) · [v1.11 数据、定价与信用口径](market-111.md)
+
+<a id="m1"></a>
+## v1.22 开发版 · M1 经济观测
+
+**范围。** [交易所脚本](../extension/x4m_exchange/md/x4m_exchange.xml)跟踪阿贡船体部件联合体及分支，另取一座能量电池厂作对照。数据保存在 `Exchange.$Finance`，`$schema=1`、`$parameterVersion=1`。原版 MD 动作和对象属性的位置见 [9.00 接口清单](../evidence/catalog-9.json)。
+
+| 入口 | 行为和限制 |
+|---|---|
+| `ProcessTick → FinanceOpen` | 在站点名册重建前冻结上个窗口的收发和归属。新档及 1.21 升级档首次采样只建立端点。`Exchange.$FinanceOff=true` 或不识别的数据版本会停止采集和展示 |
+| `ReadEconomy → FinanceSite → FinanceClose` | 按站点、模块的对象引用分配局内编号。运营站、报价、可售、库存、目标、健康、生产与交付各自比较参与者集合。没有卖价仍读模块。易主和分支成员调整截断窗口，失联保留身份，确认损毁后才移入历史 |
+| `FinanceModules / FinanceProduction` | 每个主产品模块只计一次，保留原始标记。按暂停、等料、等仓位、运行、其他的顺序估算模块秒。生产完成只计可配对的周期。漏过行情分钟或间隔超过 65 秒标缺测 |
+| `Delivery / FinanceCancel → FinanceNotice` | 试点只取空间监听，暂以订单对象的 `transferredamount` 为累计量。重复回调不增量，取消仅计已交部分。报价、冲突、读数倒退和跨易主的旧单保留原因。旧物流继续使用 `ObserveDelivery / RotateDeliveries` |
+| `Snapshot → FinanceSummary / Survey` | 只向游戏内选中的公司和请求的逐站账本发送可见摘要。再次检查发现状态、伪装和归属。用有正单价的外部候选件数说明单价覆盖，收付款未核验。网页接口、正式价格与清算路径不读取试点数据 |
+
+最多登记 64 座站，超限次数见 `$omitted`。每站保留最近 24 个约五分钟的时间桶和最多 64 个有效订单游标，满额时新单待核。全局保留最近 64 条事件和 24 条确认损毁记录。跨界或跳时单开一桶；已有通知保留，缺失时段不补数据。恢复观测后，已有订单以当时可读的累计值重新确定起点。
+
+### 复核 M1
+
+先按[复核方法](#verify)运行 `verify.ps1 -GameOnly`。以下是可以独立运行的三项 M1 检查：
+
+```powershell
+node tools/test-finance.mjs
+node tools/test-md.mjs
+node tools/test-observation.mjs --check
+```
+
+缺少 Git 历史时，集成检查仍比较当前版本关闭和开启观测的结果；完整的跨版本对照需要 `5212a0f`，也可把相应的 XML 路径传给 [test-finance](../tools/test-finance.mjs)。检查输出须注明是否跳过历史版本。长时市场矩阵可单独运行 `node tools/test-market-matrix.mjs`。
+
+**2026-12-21 游戏侧离线复核。** 使用本机 X4 9.00 定义、原版 Helper 和仓库样本，未传原始存档。1.17、1.18、1.20 的升级检查和 1.21 对照均已执行。
+
+| 检查 | 结果 |
+|---|---|
+| 本机 X4 9.00 定义 | 交易所 MD 与 UI 的 XSD 通过，117 个库、20 个 cue。探针 16 个 cue。默认包解压校验通过，5 个文件，不含探针。`runtimeVerified=false` |
+| 定价和资金 | 三份行情的 31,520 次跨版本标的对照一致。经济回放 12 游戏小时、1,736 笔交易。另跑市场矩阵 4 组背景与种子、32 次运行、478,720 次价格检查 |
+| Lua 和 MD | 往返 56 个界面事件。中英文各 138 帧，模拟控件 407 次渲染。原版 Helper 离线回放默认包 426 帧 |
+| [默认包玩家流程](../tools/test-player.lua) | 83 个菜单事件、86 个快照、483 游戏分钟，仅两次手动确认的模拟钱包划转。公司详情按需请求首站、切到下一站、返回后清除逐站数据。时钟、市价、现金、债务和钱包未因查询改变，切到非试点股票后不再显示观测 |
+
+**证据边界。** 1.21 的 R1～R4 反例可以复现，R1～R3 涉及的资金机制沿用旧规则。O01～O06 已通过[合成用例](../tools/observation-fixtures.mjs)。[独立探针 101](development.md#probe)最多选三座已发现的站，分别记录站点和空间监听，见[合成覆盖报告](../evidence/observation-m1.json)。该报告不能说明真实 NPC 的漏报率。引擎回调、原生存读档、SETA、生产件数和资金仍需在隔离测试局核验。
+
+**此前的全仓检查记录。** 两个 Release 构建均为 0 警告、0 错误。可选包原版 Helper 回放 427 帧，Windows 消息管道、SirNukes Lua 接口、198 个标的、7 个只读 MCP 工具、暂停和断线保护通过。Chrome 检查交易终端 9 种宽度和推演室 7 种宽度。这些历史结果与游戏侧验收分开保留。
 
 ## v1.21 · 国力对比、机构持仓与富豪榜
 
@@ -98,46 +138,63 @@
 - 试盘只允许虚拟系统对手。每个情景仅对状态的增量生效。第 16 分钟星环船材原本为 107.68 Cr。独行飞行员、贸易船队、工业帝国的假设采购分别占当地 0.2%、5%、30%，对应 107.70、108.11、110.27 Cr。三档为对照输入。正式角色发展用实体数据替代。第 24 分钟微芯片新股首报 98.99 Cr，来自 3 站样本。期货用三地商品挂卖均价加权，先将各地区均价取到分，可能与逐站直接平均相差一分。
 - 桌面试盘为短回放，开 9 分休 3 分，各地区同步。贷款与期货期限为 24 分钟。玩家 IPO 用账户净值和时间替代物理产线门槛。这些是早期网页参数。当前游戏版和战局推演室的适用范围见[数据与定价说明](market-111.md)。
 
+<a id="verify"></a>
 ## 复核方法
 
 `factions <游戏目录>` 枚举基础与四个已安装 DLC 的管理器初值，合计 22 条。`footprint <存档>` 读站主、造舰任务、控制区、在途交易、货物日志和显式性格。统计只覆盖有生产候选站的派系。`products <游戏目录>` 读可用经济配方和 7 个样例驱逐舰船体的原料与派系列表，不做全部补丁合成。三个命令都在 `tools/X4Research` 内。
 
-以下在项目根目录使用 PowerShell 7、.NET 8 和现代 Node.js。游戏不依赖这些工具。已有的 HTML 演示可直接打开。修改网页源文件后运行各自构建脚本。
+### M1～M9 · 默认游戏包
+
+在项目根目录使用 PowerShell 7.2+、.NET 8 SDK 和现代 Node.js。下列命令适用于 Windows 和本机 X4 9.00 安装。首次运行先准备 Lua 测试依赖，游戏本身无需安装这些开发工具。
+
+```powershell
+$game = 'D:\Steam\steamapps\common\X4 Foundations'
+npm install --prefix .\local\lua --no-save --ignore-scripts --no-audit --no-fund fengari-node-cli@0.1.0 luaparse@0.3.1
+.\tools\verify.ps1 -GameOnly -GamePath $game -LuaPrefix .\local\lua -NativeUi
+```
+
+- `-GameOnly` 构建研究工具，检查 MD、经济、派系、升级、财务对照及探针。保留扩展内现有的权限隔离断言，跳过网页、助手和浏览器测试。无需构建 HTML，也不传 `-DomPrefix` 或 `-DeskBrowserPrefix`。
+- `-GamePath` 增加游戏定义和 XSD 对照；`-LuaPrefix` 增加默认菜单的语法、双语、模拟控件和 Lua/MD 往返；`-NativeUi` 需要前两者，增加原版 Helper 与玩家操作离线回放。只传 `-GameOnly` 可在缺少游戏目录或 Lua 依赖时复核核心逻辑。
+- 需要安装包时另运行 `.\tools\package-exchange.ps1`。验证和打包都不会安装扩展、启动游戏或修改存档。实机步骤见[探针实验](development.md#probe)。
+
+### 既有全仓工具（独立复现）
+
+以下保留旧版网页和研究工具的复现方式。M1～M9 无需执行这些步骤。省略 `-GameOnly` 会检查 HTML 内嵌版本；完整复现时先按对应的源码构建。
 
 ```powershell
 node .\tools\build-lab.mjs
 node .\tools\build-desk.mjs
 node .\tools\build-lite.mjs
 node .\tools\build-universe.mjs
-.\tools\verify.ps1 -GamePath 'D:\Steam\steamapps\common\X4 Foundations'
 ```
 
-如需运行 DOM、Lua 和浏览器测试，先在独立目录安装本地依赖。浏览器测试使用本机 Chrome。
+以下命令沿用上面的 Lua 依赖。浏览器测试使用本机 Chrome。
 
 ```powershell
 npm install --prefix .\local\dom --no-save --ignore-scripts --no-audit --no-fund jsdom@26.1.0
-npm install --prefix .\local\lua --no-save --ignore-scripts --no-audit --no-fund fengari-node-cli@0.1.0 luaparse@0.3.1
 npm install --prefix .\local\desk-browser --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
 .\tools\verify.ps1 -GamePath 'D:\Steam\steamapps\common\X4 Foundations' -DomPrefix .\local\dom -LuaPrefix .\local\lua -DeskBrowserPrefix .\local\desk-browser -NativeUi
-.\tools\package-exchange.ps1
-.\tools\package-live.ps1
 ```
 
 打包后可在 X4 和助手均关闭时运行 `node tools/test-live-package.mjs`，或在命令后传入完整解压的助手目录。它会短暂使用本机正式端口，核对离线状态、内嵌页面、查询拒绝和 MCP 工具后，通过助手的 `q` 命令正常退出。
+
+### 检查范围与限制
 
 复查原始存档还可传入 `-Sample9`、`-Independent9`、`-Earlier8` 和 `-Later8`。这些参数只用于对应的原研究样本。验证命令按文件内容比对，不应把其他开局当成同一基线。项目没有保存玩家账户、种子、会话标识或原始存档。
 
 | 检查 | 已验证 | 仍未验证 |
 |---|---|---|
 | `tools/X4Research` | 读取本机游戏包与存档，核对配方、主产品和活动统计。按 MD 与 UI 的 XSD 验证脚本结构、依赖名称、库引用、账户和钱包写入范围 | XSD 不验证全部表达式和实际引擎调用 |
-| `tools/test-md.mjs` | 78 组测试在虚拟对象上执行实际 XML 动作树，含三份企业名册和逐分钟供需回放。核对首批挂牌、报价修复、新船与排队差异、扩建、商站风险、换厂、消息复核、时钟、交易、强平、到期、增发、复牌、转板、历史授信、到价单和追保 | 这是专用的近似执行器，不会复现 X4 调度、全部类型转换、所有权失效、存读档或性能 |
+| `tools/test-md.mjs` | 123 个场景、3,913 种表达式。含三份企业名册、逐分钟供需回放、报价和交易、强平、到期、增发、转板、授信和条件单。M1 的 15 组用例各跑两种零值规则 | 这是专用的近似执行器，不会复现 X4 调度、全部类型转换、所有权失效、存读档或性能 |
+| `tools/test-finance.mjs` | 1.21 反例与升级前后 32 轮行情对照，含两个入口、两次重载、旧物流、委托、持仓、贷款、股本、钱包及随机序列 | 同一种子下的合成输入，原生降级仍须配套存档 |
+| `tools/test-observation.mjs` | 执行探针 XML，复算 4,805 游戏秒内的双路交付、库存差异、生产周期、船厂共用原料和重载。检查匿名输出和日志缺口 | 实机需另备独立收发参照，无法核实的金额留空 |
 | `tools/test-menu.lua` | 用上一步生成的快照调用真实 Lua 菜单脚本。模拟控件检查五页、四组标的、七档视口、计时、筛选、K 线、调整、确认及回退列表 | 无法证明真实 UI 环境会加载、接收事件或正确显示中文 |
 | `tools/test-flow.mjs` | 菜单实际发出 56 条请求，经离线动作解释器更新账本，再将结果送回菜单。检查同标的多笔管理、分批扣费、撤单、条件交易、追保、钱包划转和过期预览 | 不包含引擎内消息序列化与渲染调度 |
 | `tools/test-native-ui.mjs` | 可选 `-NativeUi` 从本机 9.00 游戏包读入原版控件实现，在内存中验证窗口、布局和描述符。固定了对应文件的校验值 | 原生绘制调用以测试函数代替。实际画面、按键与鼠标仍需实测 |
 | `tools/test-live-md.mjs` | 网页交易 18 个动作、19 个禁止的指令、过期价格、序号重放、读档和原生确认保护 | 无真实游戏进程 |
 | `tools/test-live.mjs` 与 `tools/LiveTests` | 独立 Windows 测试管道、原 Mod Lua、MD 测试对象、.NET 本机 HTTP、7 个只读 MCP 工具。可选 Chrome 交互及断线、暂停、切档。`-NativeUi` 在本机有 SirNukes 时还可运行哈希已核对的 1.95 Lua 接口 | 游戏时钟和原生管道 DLL 由测试边界代替。测试不连接实际游戏或使用实际凭据 |
 | `tools/test-lite.mjs`、`tools/test-screens.mjs` | 19 组引擎情景含 40 组组合对账，两个网页的 DOM 交互与对照数据 | 不替代游戏实机测试。离线期货和股价均为提案中的模拟值 |
-| `tools/test-lab.mjs`、`tools/test-lab-screen.mjs` | 8 种情景、218 帧、4,620 次市值加权收益复算。Chrome 复核 7 种宽度、条件交易、追保、战报和逐站信息 | 兵力、战区、战损、工人和部分逐站输入为对照实验参数 |
+| `tools/test-lab.mjs`、`tools/test-lab-screen.mjs` | 8 种情景、218 帧、4,830 次市值加权收益复算。Chrome 复核 7 种宽度、条件交易、追保、战报和逐站信息 | 兵力、战区、战损、工人和部分逐站输入为对照实验参数 |
 
 ## v1.15 零号节点交易所与标的快讯
 

@@ -1,10 +1,10 @@
-# 附录 · 早期单站研究工具的复核
+# 附录 · 存档研究与 M1 独立观测探针
 
-> 以下步骤面向第一轮单站研究。当前开发以[交易所实现与验收](exchange-engineering.md)为准。
+> 第 1 节复核早期单站研究，第 2 节说明[探针 101](#probe)与匿名报告。第 3、4 节保留早期设计。现行实现见[交易所工程说明](exchange-engineering.md)，财务开发顺序见[交接计划书](finance-handoff.md)。
 
 [总览](../README.md) · [机制证据](evidence.md) · [产品设计](market-design.md)
 
-当前有两个互相独立的研究工具。`tools/X4Research` 是只读离线分析器。`probe/x4m_observe` 是供 9.00 测试用的最小 MD 扩展草稿。正式模组建议独立建目录，游戏运行时不调用离线工具、不扫描存档、不注入游戏进程。
+`tools/X4Research` 是只读离线分析器。`probe/x4m_observe` 是供 X4 9.00 隔离测试局使用的 MD 扩展。交易所、诊断探针和日志分析器可以各自独立运行，交易所打包不含探针。
 
 ## 1. 先复核现有结果
 
@@ -14,10 +14,10 @@
 
 ```powershell
 $game = 'D:\Steam\steamapps\common\X4 Foundations'
-.\tools\verify.ps1 -GamePath $game
+.\tools\verify.ps1 -GameOnly -GamePath $game
 ```
 
-该命令重新构建、复跑解析器自测、验证 JS 语法、依据研究 JSON 独立重算回放并比对当前游戏目录的定义与探针结构。省略 `-GamePath` 可以只核对项目本身。目录比对针对**这台机器的 9.00 及四个 DLC**。升级后若行号、结构或定义有变化，先复核差异。它不会自动替换基线。
+该命令构建研究工具，复跑解析器、交易所 MD、财务对照、经济、升级与探针测试，并比对当前游戏目录的定义和扩展结构。省略 `-GamePath` 可以只核对项目本身。加 `-LuaPrefix .\local\lua -NativeUi` 可离线回放默认包的双语菜单和玩家操作，见[游戏侧复核方法](exchange-engineering.md#verify)。目录比对针对**这台机器的 9.00 及四个 DLC**。升级后若行号、结构或定义有变化，先复核差异。它不会自动替换基线。
 
 ### 重新分析任意存档
 
@@ -52,40 +52,75 @@ dotnet $dll compare $earlier $later FBD-848 BKX-794 HIV-999
 
 - [verify.ps1](../tools/verify.ps1) 的可选参数 `-Sample9`、`-Independent9`、`-Earlier8`、`-Later8` 接受这次研究所用的原始档。样本依次为 9.00 / 701.584 秒、9.00 / 752.825 秒、8.00 / 701.869 秒、8.00 / 3128.771 秒。必须按版本、开局和研究内容确认，不能只依赖存档槽名或文件修改日期。脚本只比对提供的样本，估值还需 `-GamePath`。
 - `node tools/preview-data.mjs --check` 不写文件。脚本独立复算 7 个站体和经营估值、2 个部分交货用例、63 站库存恒等式、26 组等长产销、66 组报价、两个商品篮子和交叉比值。省略 `--check` 才会重建 `preview/data.js`。生成器针对这组研究数据和说明文字，新存档需更新样本选择与案例说明。
-- [test-preview.mjs](../tools/test-preview.mjs) 是可选的 DOM 回归测试。测试依赖与运行页面分离。已有 jsdom 26 的目录可直接传给 `-DomPrefix`。需要新建隔离测试依赖时可使用下列命令。
+- [test-preview.mjs](../tools/test-preview.mjs) 是早期网页原型的 DOM 回归测试，M1～M9 无需运行。以下是该研究的复现命令。
 
 ```powershell
 npm install --prefix .\local\test --no-save --ignore-scripts --no-audit --no-fund jsdom@26.1.0
 .\tools\verify.ps1 -GamePath $game -DomPrefix .\local\test
 ```
 
-**已验证范围。** Release 构建 0 警告、0 错误。[40 项自测](../evidence/checks.json)用极小人工 XML 覆盖边界，只用于测试解析器，未进入研究行情。分别从 4 份真实存档和游戏目录复算 8 份基线文件，结果一致。另用真实存档验证不同开局、版本不符及 8.00 档套 9.00 目录这三类输入会被拒绝。DOM 检查完成 145 次点击，覆盖 6 个视图、缺数、零基数、换向和图表在 270 / 410 / 710 像素绘图宽度下的点位。该检查不验证真实浏览器字体、布局和游戏菜单。浏览器环境限制了本地页面预览，未进行像素级验收。
+**早期单站研究的验证记录。** Release 构建 0 警告、0 错误。[40 项自测](../evidence/checks.json)用极小人工 XML 覆盖边界，只用于测试解析器，未进入研究行情。分别从 4 份真实存档和游戏目录复算 8 份基线文件，结果一致。另用真实存档验证不同开局、版本不符及 8.00 档套 9.00 目录这三类输入会被拒绝。DOM 检查完成 145 次点击，覆盖 6 个视图、缺数、零基数、换向和图表在 270 / 410 / 710 像素绘图宽度下的点位。该检查不验证真实浏览器字体、布局和游戏菜单。浏览器环境限制了本地页面预览，未进行像素级验收。
 
-## 2. 第一个游戏内实验
+<a id="probe"></a>
+## 2. M1 诊断实验 · 探针 101
 
-[诊断脚本](../probe/x4m_observe/md/x4m_observe.xml)只观察一个符合条件的站。没有造站、转账、发股、创建委托或写玩家账户的动作。不会接入其他模组的私有账本。
+[探针脚本](../probe/x4m_observe/md/x4m_observe.xml)只读取站点和事件，记录 `X4M|M1|` 调试行。没有 Lua、交易指令、转账、发股或玩家账户写入。已通过本机 9.00 的 [XSD 和指令清单检查](../evidence/catalog-9.json)，并在[合成回放](../tools/test-observation.mjs)中执行了脚本与日志解析。**尚未验证引擎原生回调、对象寿命或游戏实际保存行为。**
 
-**目前只做了静态校验。** 使用本机 `md/md.xsd → libraries/md.xsd → libraries/common.xsd` 编译并验证 XML，辅以指令清单、库引用、cue 名称和 manifest 三项检查。`content.xml` 仅核对扩展 ID、`save="false"`、游戏版本依赖。XSD 不能证明表达式求值、参数生命周期、作用域、触发次数或游戏能成功加载。`save="false"` 不保证测试档无 modified 标记。
+### 2.1 隔离测试局
 
-### 将来在隔离测试局执行
+1. 先在未加载探针的独立测试局发现目标站，确认地图可见并另存起点。记录游戏构建、DLC、其他扩展、正常速度或 SETA、同区或远区。退出游戏并保留起点副本。`save="false"` 仍可能留下 modified 标记，请勿覆盖主档。
+2. 仅在测试环境将 [x4m_observe](../probe/x4m_observe) 放进 `extensions`，核对 `extensions/x4m_observe/content.xml` 和 `md/x4m_observe.xml`。第一次只启用该探针和必要内容。启动参数示例：`-debug all -logfile x4m-observe.log`。无需更改受保护的用户界面模式。可参考 [Egosoft 扩展测试示例](https://wiki.egosoft.com/X4%20Foundations%20Wiki/Modding%20Support/Multi-version%20extensions/)。
+3. 探针在 `md.Setup.GameStart` 完成后按 5 秒间隔检查启动条件，条件满足时只选一次。每种角色取第一个满足条件的已发现、运营中、无伪装且实际归属阿贡的站。做可控运输时，建议在**本地测试副本**把相应的 `$HullCode`、`$EnergyCode` 或 `$YardCode` 从 `exact="''"` 改成已知站号，如 `exact="'ABC-123'"`。指定站不符合条件就 `SKIP`，不会自动改选。不得提交本局站号或改过的副本。
 
-1. 先记录启用的扩展和游戏版本，使用新建测试局或另存分支。第一次只启用必要 DLC 和这个探针。不要覆盖主档。调研阶段尚未在游戏目录部署它。
-2. 测试扩展根目录为 `extensions/x4m_observe/`，其中直接包含 `content.xml` 与 `md/x4m_observe.xml`。启用调试日志的启动参数示例为 `-debug all -logfile x4m-observe.log`。可参考 [Egosoft 扩展测试示例](https://wiki.egosoft.com/X4%20Foundations%20Wiki/Modding%20Support/Multi-version%20extensions/)。不要求修改 Protected UI Mode，此探针不包含 Lua。
-3. `md.Setup.GameStart` 完成后，探针按 5 秒间隔检查启动条件，搜索首个运行中的 Argon 船体部件主产品站。匹配后立即取一次快照，之后每 60 游戏秒重取，计划在 1,205 游戏秒后停止。站点失效、易主或产品变化会提前结束。未找到符合条件的工厂时写入 `SKIP`。没有成交事件时不能判定接口失败，须先确认观察期间存在实际运输。
-4. 记录正常速度、暂停、SETA、近区和远区样本，再测试读档。故意安排一笔玩家购买、一次订单取消、一次可控部分交付，另观察 NPC 对 NPC 和同派系调拨。核对库存、报价、实际船舱收货与游戏可见的流水。测试需要独立运行，不能从历史存档推断这些事件已触发。
-5. 只筛选 `X4M|` 行和相关错误。保留测试局与主档分离，测试完移除诊断扩展和附加启动参数。未来正式交易模组必须有清算及卸载流程，不能套用这个诊断脚本的移除方式。
+   | 匿名键 | 选取条件 | 跟踪物资 |
+   |---|---|---|
+   | `hull` | 主产品船体部件，同一生产模块产出该货且主要投入含精炼金属和石墨烯。实际工艺仍需核实 | 船体部件 |
+   | `energy` | 主产品能量电池 | 能量电池 |
+   | `yard` | 造船厂或小型船坞，有船体部件目标库存或正买价 | 船体部件 |
 
-| 日志前缀 | 要检查的项目 |
+4. 各站入选时立即采样，此后每 60 游戏秒一次，约 4,805 游戏秒时补末点、写 `END` 并停止该站监听。失联、停运、伪装、易主或主产品变化时记 `GAP`，不换站。以实际时间戳为准，缺少 4 个完整生产周期的样本另列。无合适目标时先在未启用探针的分支准备好站点再重试。
+5. 首次在同区用可控货船做部分交付后撤单，另从同一起点测试交易中途保存、读档后完成。记下站点与货船两端实存、预留、报价、实际转移和可见收付款。再测免费、交换、任务、同派系调拨与 NPC 运输，重复远区、暂停和 SETA。最后另开分支与默认交易所并用，反复打开「公司详情 → 展开资料 → 实物观测」和「逐站账本」，换站后返回并核对数字。详细判据见[实机检查表](finance-validation.md#observe)。
+6. 每份输入只保留一次试验的同一条时间线。跨进程读档前保留日志，按实际存档切点拼接前缀和继续运行的部分，排除回档丢弃的分支。不要把两个 `BEGIN`、两段重放或不同开局混合。测试后退出游戏、移除测试探针和额外启动参数，恢复起点与原扩展组合。此流程仅用于诊断探针，不能清算交易所持仓。
+
+### 2.2 日志核对
+
+| `X4M\|M1\|` 后的记录 | 核对内容 |
 |---|---|
-| `BEGIN / END / SKIP` | 仅一次启动，站号、星区、游戏时间、终止原因。若无 BEGIN，先查脚本加载与条件 |
-| `STATION` | 模块总量、生产中、等原料、等仓位、站体参考、站点与阵营是否独立持户 |
-| `STOCK / ASK` | 实物量、目标量、当前卖价、目录均价、短缺、溢出、可见性、交易订阅。卖单单价、余量与含预留数量分开 |
-| `INPUT` | 各主要投入的库存、目标量、当前买价和目录价。对照逻辑概览核实是否包括其他模块的投入 |
-| `PRODUCE` | 生产模块、商品和回调时库存。单次回调无法直接确认实际产量 |
-| `TRADE / LEG / FLAGS` | `station-start` 是启动，`station` 和 `sector` 是两条完成监听路径。检查 param 与 param2 哪个仍存在、是否为订单、交货与损毁量、单价、真实归属、免费、交换和任务标记 |
-| `CANCEL` | 仅作取消旁证。若事件只保留报价或对象已消失，不能据此把整张订单冲回，须另核已经交货的部分 |
+| `BEGIN / SKIP / LOAD / END` | 日志格式、探针版本、游戏版本与构建、起止游戏秒、跳过角色和重载时的交易事件序号 |
+| `STOCK / GAP` | 同区或远区、模拟精度、实存、目标、正买卖价、双向预留、主产品模块状态、限贸、订阅与独立账户标记。缺值与实测零分开 |
+| `OFFER / INPUT` | 可交易件数、含预留件数、动态定价、主要投入的实存与买价。不能重复扣预留 |
+| `LINE / CYCLE` | 匿名模块编号、生产原始标记及开始、完成、取消。配对周期不能直接换算产量 |
+| `LEG / TRADE` | 同一站同一 `seq` 的两行 `LEG` 对应两个参数槽；`TRADE` 记录来源、阶段、匿名订单号、方向、对手类别、原始已转移件数 `raw`、货损和单价。`station` 监听开始、完成和取消，`galaxy` 监听完成和取消 |
+| `LIFETIME` | 跟踪订单引用在下一采样点是否还可读取。只有报价、订单号为 0、对象冲突或旧单跨不可见区间时，不能将累计量当成本次交付 |
+| `BUILD` | 船厂匿名任务、排队/在建、开工/完工/取消、剩余用料、缺料和同一份库存。禁止逐单重复扣库存 |
 
-诊断脚本故意双路监听来发现重复，不能按日志行数算销量。原始引用打印为文本，未证明可当持久唯一键。调试输出中的金额表现要同 UI 进行一次单位核对。探针不直接证明原始存档中的 `moneyvirtual` 在 MD 有对应可读标志。若不能核实资金，即使交货量可靠也停留在实物口径。
+诊断编号仅在当次试验的本站有效。每站最多同时跟踪 128 个有效订单，模块和任务各保留最多 128 个编号。`in` 是观测站收货，`out` 是发货。`local/remote` 仅表示玩家和站点是否同星区，模拟精度另看 `attention`。`unitCt` 暂按分读取，仍需对照游戏界面；有单价或 `ownAccount=true` 都不足以确认付款。
+
+### 2.3 生成匿名报告
+
+在项目根目录运行。[日志分析器](../tools/observation-report.mjs)只接受 M1 格式，跳过其余调试行。原始日志含其他游戏信息，请只存放在本机 `local/`。复核后仅分享必要的匿名统计，避免上传存档、完整日志或账户信息。
+
+```powershell
+# 无游戏输入：复算仓库合成试验
+node tools/test-observation.mjs --check
+node tools/test-observation.mjs --report
+# 单次真实试验：日志与独立参照由测试者提供
+node tools/observation-report.mjs .\local\x4m-observe.log
+node tools/observation-report.mjs .\local\x4m-observe.log .\local\reference.json > .\local\m1-report.json
+```
+
+日志路径可用 `-` 替换，从标准输入读。独立参照是 JSON 数组，每项记录同一试验中由其他证据确认的数量。下面为**格式示例**：
+
+```json
+[
+  {"site":"hull","order":1,"side":"out","quantity":100},
+  {"site":"hull","order":null,"side":"in","quantity":7}
+]
+```
+
+按本站的匿名订单号、方向及最终累计件数精确匹配。部分交付先按独立凭证合计，每站每个订单号只填一次。无法可靠关联的已知交付填 `order:null`，只进分母。切勿按数量或秒数猜单号，也不要把另一监听器当成独立参照。没有参照时 `physicalCoverage=null`。没有资金证据时 `cashCt=null`。
+
+先检查 `status`、`lostRecords`、`missingLegs`、`orphanLegs`，再看两路各自的 `priceCoverage`、`byRangeActorSide`、`inventory.differences` 和同单对照 `agreement`。按累计量解释 `raw` 仍是假设，站点与空间的件数不能相加。对照[带计算过程的合成覆盖表](finance-validation.md#m1)检查口径，再记录实际偏差。
 
 ## 3. 建议的正式模组结构
 

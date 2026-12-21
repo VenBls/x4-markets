@@ -64,6 +64,7 @@ end
 
 assert(request and request.cmd=="open")
 present(deliver(request))
+assert(not ui.live and not clicks["网页交易"] and not clicks["网页交易 · 受限"])
 assert(ui.data.cash==0 and ui.data.bank.available==0)
 click("前往入金");click("星海信贷")
 assert(not clicks["预览借款"] and not clicks["全部额度"])
@@ -102,7 +103,27 @@ click("申购与上市");click("50 股");order("申购新股","subscribe")
 assert(ui.data.frozen==500000);order("撤回申购","unsubscribe")
 assert(ui.data.frozen==0)
 click("交易台")
+-- Fetch the station ledger from MD on demand, including a second site.
+do
+  local before=ui.data
+  assert(before.items[before.selected].code=="ARG-11" and not before.survey)
+  assert(before.observation.sites==3 and before.observation.covered==180)
+  click("3/公司详情");click("6/展开资料")
+  transactStep("2/逐站账本","scope")
+  local first=ui.data.survey
+  assert(ui.page==6 and first.number==1 and first.count==3)
+  assert(first.observation.covered==60 and first.observation.residual==0)
+  transactStep("下一站","place")
+  local second=ui.data.survey
+  assert(second.number==2 and second.code~=first.code and second.observation.covered==60)
+  transactStep("返回资料","scope")
+  assert(ui.page==7 and not ui.data.survey and ui.data.observation.asOf==before.observation.asOf)
+  assert(ui.data.minute==before.minute and ui.data.items[ui.data.selected].price==before.items[before.selected].price)
+  assert(ui.data.cash==before.cash and ui.data.debt==before.debt and ui.data.wallet.balance==before.wallet.balance)
+  click("返回交易台")
+end
 pick("XEN-07");click("合约");assert(not clicks["10×"] and clicks["5×"])
+assert(not ui.data.observation and not ui.data.survey)
 click("4/上限 5×");assert(ui.page==4 and ui.banking==5)
 click("返回交易台");assert(ui.page==1 and ui.draft.side==1 and clicks["4/上限 5×"])
 click("现货");assert(not clicks["4/上限 5×"])

@@ -250,7 +250,7 @@ function widgetPrototypes.frame:display()
     if j==2 and (ui.page==10 or ui.page==11) then
       assert(not t:hasScrollBar(),"faction or rankings table clipped")
     end
-    if (j==6 and ui.research==3) or (j==2 and (ui.page==7 or ui.page==8)) then
+    if (j==6 and ui.research==3) or (j==2 and (ui.page==6 or ui.page==7 or ui.page==8)) then
       assert(not t:hasScrollBar(),string.format("profile or connection page clipped at %dx%d: %d > %d",
         Helper.viewWidth,Helper.viewHeight,t:getFullHeight(),t:getMaxVisibleHeight()))
     end
@@ -414,6 +414,32 @@ click("6/资料下页");assert(ui.profilePage==2)
 click("3/公司详情");assert(ui.page==1 and ui.research==3);click("6/展开资料");assert(ui.page==7 and clicks["2/逐站账本"])
 click("返回交易台");assert(ui.profilePage==2 and ui.probe)
 click("5/持仓 0");click("分时")
+do
+  receive("observation")
+  local function includes(part)
+    for _,r in ipairs(ui.tables[2].rows) do
+      for _,cell in ipairs(r) do
+        local s=cell.type=="text" and cell.properties.text
+        if type(s)=="string" and s:find(part,1,true) then return true end
+      end
+    end
+    return false
+  end
+  for _,size in ipairs({{1280,720,1},{1920,1080,1.25},{3840,2160,2}}) do
+    Helper.viewWidth=size[1];Helper.viewHeight=size[2];zoom=size[3]
+    Helper.createTopLevelConfig()
+    click("3/公司详情");click("6/展开资料")
+    while not includes("外部交付有价件数 30/50") and clicks["2/资料下页"] do
+      assert(ui.detailPage<20);click("2/资料下页")
+    end
+    assert(includes("金额 — 收付款未核验"))
+    click("2/逐站账本")
+    assert(ui.page==6 and request.cmd=="scope" and request.value==1)
+    assert(includes("发 50    重复通知 1") and includes("库存变动扣除收发后 0 件"))
+    click("返回资料");assert(request.cmd=="scope" and request.value==0)
+    click("返回交易台")
+  end
+end
 receive("first-quote")
 -- Same incomplete price and history that left the 1.12 loading frame visible.
 local damaged=quote["$items"][1]
@@ -494,12 +520,14 @@ print(string.format("%s · guide at 1080p (100–125%%) max %d / 873 px",publicB
 print(string.format("X4 9.00 offline Helper passed: top tabs with SETA and lock, actual axis labels, %d frames, %d panes, %d widget descriptors, %d graphs. No game runtime.",frames,panes,descriptors,graphs))
 `;
 const helper=[prelude,widgets,top,tabBindings,dockTop,makeAxis].join('\n');
-const player=[helper,tests.split('receive("empty-account")')[0]].join('\n');
+const session=publicBuild=>[helper,'local publicBuild='+publicBuild,tests].join('\n');
+// Run player actions with the same two Lua files as the default game package.
+const player=session(true).split('receive("empty-account")')[0];
 if(process.argv.includes('--player-only')){
   runPlayer(player,resolve(process.argv[3]));
 } else {
-for(const mode of ['true','false']){
-const result=spawnSync(process.execPath,[lua,'-'],{input:[helper,'local publicBuild='+mode,tests].join('\n'),encoding:'utf8',maxBuffer:256*1024});
+for(const mode of process.argv.includes('--game-only')?[true]:[true,false]){
+const result=spawnSync(process.execPath,[lua,'-'],{input:session(mode),encoding:'utf8',maxBuffer:256*1024});
 if(result.error)throw result.error;
 if(result.stderr)process.stderr.write(result.stderr);
 if(result.status!==0||!result.stdout.includes('X4 9.00 offline Helper passed:'))process.exitCode=1;

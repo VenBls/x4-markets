@@ -396,6 +396,57 @@ do
   click("6/展开资料");assert(has("等待有效的生产与供需样本") and not has("库存 0"))
   click("返回交易台");loadPacket("packet")
 end
+do
+  -- Read the same MD packet as the bilingual and native Helper checks.
+  loadPacket("observation")
+  local function profile()
+    click("6/展开资料")
+    local pages={}
+    repeat
+      assert(ui.page==7 and not ui.drawFailure and #pages<20)
+      pages[#pages+1]=table.concat(labels,"\n")
+      if not buttons["2/资料下页"] or not buttons["2/资料下页"].active then break end
+      click("2/资料下页")
+    until false
+    local text=table.concat(pages,"\n")
+    return function(part) return text:find(part,1,true) end
+  end
+  local seen=profile()
+  assert(seen("实物观测") and seen("截至 1,060 秒") and seen("窗口 60 秒"))
+  assert(seen("运营 3/3 站") and seen("有卖价 2") and seen("实存 1,450 件"))
+  assert(seen("无正卖价 1 站") and seen("运行模块 2/3") and seen("等原料 1"))
+  assert(seen("收 —    发 50") and seen("外部交付有价件数 30/50") and seen("金额 — 收付款未核验"))
+  assert(seen("站点采样 180/180 秒") and seen("仅供对照，不参与定价"))
+  click("2/逐站账本","scope")
+  assert(request.value==1 and ui.page==6 and has("主营实物对照 · 采样 60/60 秒"))
+  assert(has("收 —    发 50    重复通知 1") and has("库存变动扣除收发后 0 件"))
+  local survey=packet["$survey"]
+  survey["$observation"]["$residual"]=nil
+  survey["$rows"][1]["$count"]=nil;survey["$rows"][1]["$target"]=200
+  show();assert(has("库存变动扣除收发后 — 件") and has("— / 200"))
+  survey["$observation"]["$schema"]=2
+  survey["$rows"][1]["$count"]=0
+  show();assert(not has("主营实物对照") and has("0 / 200"))
+  click("返回资料","scope");assert(request.value==0)
+  click("返回交易台")
+  local o=packet["$observation"]
+  o["$stock"]=0;o["$production"]=0;o["$unreadable"]=1;o["$eligible"]=0;o["$gap"]=true
+  show();seen=profile()
+  assert(seen("实存 0 件") and seen("读数缺失 1 站") and seen("没有可用的生产读数"))
+  assert(seen("时钟跳跃") and seen("— 无合格样本"))
+  click("返回交易台")
+  o["$stored"]=0;o["$seconds"]=0
+  show();seen=profile()
+  assert(seen("实存 — 件") and seen("首次采样") and not seen("外部交付有价件数"))
+  click("返回交易台")
+  o["$sites"]=0
+  show();seen=profile()
+  assert(seen("暂无可见的试点样本") and not seen("实存 0 件"))
+  click("返回交易台")
+  packet["$observation"]=nil
+  show();seen=profile();assert(seen("主营物资 · 上个 1") and not seen("实物观测"))
+  click("返回交易台");loadPacket("packet")
+end
 click("5/成交");assert(buttons["5/00:00"])
 click("5/委托 1");assert(buttons["5/撤单"])
 click("6/新闻")

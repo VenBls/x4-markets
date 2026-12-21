@@ -1,77 +1,237 @@
 <?xml version="1.0" encoding="utf-8"?>
 <mdscript name="X4M_Observe" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../md/md.xsd">
   <cues>
-    <!-- Diagnostics only. Never infer money or count both listeners as separate transactions. -->
-    <library name="ReadStation" purpose="include_actions">
-      <actions>
-        <do_if value="$Site.isoperational">
-          <set_value name="$Running" exact="0"/>
-          <set_value name="$Waiting" exact="0"/>
-          <set_value name="$Blocked" exact="0"/>
-          <do_for_each in="$Site.productions" name="$Module">
-            <do_if value="$Module.isproducing"><set_value name="$Running" operation="add"/></do_if>
-            <do_if value="$Module.iswaitingforresources"><set_value name="$Waiting" operation="add"/></do_if>
-            <do_if value="$Module.iswaitingforstorage"><set_value name="$Blocked" operation="add"/></do_if>
-          </do_for_each>
-          <generate_shortage_reports object="$Site" type="class.production" shortage="$Short" overflow="$Full"/>
-          <debug_text filter="general" chance="100" context="false"
-            text="'X4M|STATION|t=%s|code=%s|owner=%s|ware=%s|modules=%s|run=%s|wait=%s|blocked=%s|asset=%s|ownAccount=%s|factionAccount=%s'.[player.age, $Site.idcode, $Site.trueowner.id, $Product.id, $Site.productions.count, $Running, $Waiting, $Blocked, $Site.buildresourcevalue, $Site.hasownaccount, $Site.trueowner.hasownaccount]"/>
-          <debug_text filter="general" chance="100" context="false"
-            text="'X4M|STOCK|t=%s|code=%s|ware=%s|stored=%s|target=%s|currentSell=%s|standard=%s|shortage=%s|overflow=%s|known=%s|subscription=%s'.[player.age, $Site.idcode, $Product.id, $Site.cargo.{$Product}.count, $Site.cargo.{$Product}.target, $Site.sellprice.{$Product}, $Product.averageprice, $Short, $Full, $Site.isknown, $Site.hastradesubscription]"/>
-          <do_for_each in="$Site.resources.primary" name="$Input">
-            <debug_text filter="general" chance="100" context="false"
-              text="'X4M|INPUT|t=%s|code=%s|ware=%s|stored=%s|target=%s|bid=%s|standard=%s'.[player.age, $Site.idcode, $Input.id, $Site.cargo.{$Input}.count, $Site.cargo.{$Input}.target, $Site.buyprice.{$Input}, $Input.averageprice]"/>
-          </do_for_each>
-          <find_sell_offer result="$Asks" seller="$Site" wares="$Product" multiple="true"/>
-          <do_for_each in="$Asks" name="$Ask">
-            <debug_text filter="general" chance="100" context="false"
-              text="'X4M|ASK|t=%s|code=%s|ware=%s|price=%s|amount=%s|withReservations=%s'.[player.age, $Site.idcode, $Ask.ware.id, $Ask.unitprice, $Ask.amount, $Ask.offeramount]"/>
-          </do_for_each>
-        </do_if>
-      </actions>
-    </library>
-
-    <!-- Inspect both event parameters. An offer can be gone by the time the order completes. -->
-    <library name="ReadTrade" purpose="include_actions">
-      <actions>
-        <debug_text filter="general" chance="100" context="false"
-          text="'X4M|TRADE|t=%s|source=%s|site=%s|p1=%s|p2=%s'.[player.age, $Source, parent.$Site.idcode, event.param, event.param2]"/>
-        <do_all exact="2" counter="$Slot">
-          <set_value name="$Trade" exact="if $Slot == 1 then event.param else event.param2"/>
-          <do_if value="@$Trade.exists">
-            <debug_text filter="general" chance="100" context="false"
-              text="'X4M|LEG|t=%s|source=%s|slot=%s|ref=%s|order=%s|offer=%s|seller=%s|buyer=%s|ware=%s|unit=%s|left=%s|transferred=%s|destroyed=%s'.[player.age, $Source, $Slot, $Trade, $Trade.isorder, $Trade.isoffer, @$Trade.seller.idcode, @$Trade.buyer.idcode, @$Trade.ware.id, $Trade.unitprice, $Trade.amount, $Trade.transferredamount, $Trade.destroyedamount]"/>
-            <debug_text filter="general" chance="100" context="false"
-              text="'X4M|FLAGS|t=%s|source=%s|slot=%s|ref=%s|sellerOwner=%s|buyerOwner=%s|sellFree=%s|buyFree=%s|exchange=%s|crew=%s|mission=%s'.[player.age, $Source, $Slot, $Trade, @$Trade.seller.trueowner.id, @$Trade.buyer.trueowner.id, $Trade.sellfree, $Trade.buyfree, $Trade.iswareexchange, $Trade.iscrewexchange, $Trade.ismission]"/>
-          </do_if>
-        </do_all>
-      </actions>
-    </library>
-
-    <!-- Single non-instantiated run per test branch. Polling avoids missing first-load events. -->
+    <!-- Standalone diagnostic. A trial has at most one known station of each
+         kind. Never print a component, station code, faction, route or account. -->
     <cue name="ObserveOnce" namespace="this" checktime="5s" checkinterval="5s">
       <conditions>
         <cue_is_complete cue="md.Setup.GameStart"/>
         <check_value value="player.galaxy.exists"/>
       </conditions>
       <actions>
+        <debug_text filter="general" chance="100" context="false" text="'X4M|M1|BEGIN|schema=1|probe=101|version=%s|build=%s|t=%s'.[player.gameversion,player.gamebuild,(player.age / 1s)f]"/>
+        <!-- Optional filters for a controlled delivery. Set these only in a
+             local test copy. A nonmatching filter must never fall back to
+             another station. The public log contains only the role keys. -->
+        <set_value name="$HullCode" exact="''"/>
+        <set_value name="$EnergyCode" exact="''"/>
+        <set_value name="$YardCode" exact="''"/>
         <find_station_by_true_owner name="$Sites" faction="faction.argon" space="player.galaxy" checkoperational="true" multiple="true"/>
         <do_for_each name="$Candidate" in="$Sites">
-          <do_if value="not $Site? and $Candidate.originalproduct == ware.hullparts">
-            <set_value name="$Site" exact="$Candidate"/>
+          <do_if value="$Candidate.isknown and not @$Candidate.coverowner">
+            <do_if value="$Candidate.isshipyard or $Candidate.iswharf">
+              <do_if value="not $Yard? and ($YardCode == '' or $Candidate.idcode == $YardCode) and (@$Candidate.cargo.{ware.hullparts}.target gt 0 or @$Candidate.buyprice.{ware.hullparts} gt 0Cr)">
+                <set_value name="$Yard" exact="true"/>
+                <signal_cue_instantly cue="ProbeSite" param="table[$site=$Candidate,$key='yard',$ware=ware.hullparts]"/>
+              </do_if>
+            </do_if>
+            <do_elseif value="not $Hull? and ($HullCode == '' or $Candidate.idcode == $HullCode) and $Candidate.originalproduct == ware.hullparts">
+              <!-- Look for a candidate for the standard recipe. Do not infer
+                   the method or the output count from the owner's faction. -->
+              <do_for_each in="if @$Candidate.productions != null then $Candidate.productions else []" name="$Line">
+                <do_if value="not $Hull? and @$Line.products.{ware.hullparts}.exists and @$Line.resources.{ware.refinedmetals}.primary and @$Line.resources.{ware.graphene}.primary">
+                  <set_value name="$Hull" exact="true"/>
+                  <signal_cue_instantly cue="ProbeSite" param="table[$site=$Candidate,$key='hull',$ware=ware.hullparts]"/>
+                </do_if>
+              </do_for_each>
+            </do_elseif>
+            <do_elseif value="not $Energy? and ($EnergyCode == '' or $Candidate.idcode == $EnergyCode) and $Candidate.originalproduct == ware.energycells">
+              <set_value name="$Energy" exact="true"/>
+              <signal_cue_instantly cue="ProbeSite" param="table[$site=$Candidate,$key='energy',$ware=ware.energycells]"/>
+            </do_elseif>
           </do_if>
         </do_for_each>
         <remove_value name="$Sites"/>
-        <do_if value="not $Site?">
-          <debug_text filter="general" chance="100" context="false" text="'X4M|SKIP|no operational Argon hull parts producer'"/>
-          <cancel_cue cue="this"/>
+        <remove_value name="$Candidate"/>
+        <remove_value name="$Line"/>
+        <do_if value="not $Hull?"><debug_text filter="general" chance="100" context="false" text="'X4M|M1|SKIP|site=hull'"/></do_if>
+        <do_if value="not $Energy?"><debug_text filter="general" chance="100" context="false" text="'X4M|M1|SKIP|site=energy'"/></do_if>
+        <do_if value="not $Yard?"><debug_text filter="general" chance="100" context="false" text="'X4M|M1|SKIP|site=yard'"/></do_if>
+      </actions>
+    </cue>
+
+    <library name="CheckSite" purpose="include_actions">
+      <actions>
+        <set_value name="$Site" exact="$Watch.$site"/>
+        <set_value name="$Key" exact="$Watch.$key"/>
+        <set_value name="$Product" exact="$Watch.$ware"/>
+        <set_value name="$T" exact="(player.age / 1s)f"/>
+        <set_value name="$Visible" exact="@$Site.exists and @$Site.isknown and not @$Site.coverowner and $Site.trueowner == faction.argon and (if $Key == 'yard' then $Site.isshipyard or $Site.iswharf else $Site.originalproduct == $Product)"/>
+        <set_value name="$Range" exact="if not $Visible or not @player.sector then 'unknown' else if player.sector == $Site.sector then 'local' else 'remote'"/>
+        <!-- A cumulative counter may have advanced out of sight. -->
+        <do_if value="not $Visible">
+          <do_for_each in="$Watch.$orders" name="$Entry"><set_value name="$Entry.$interrupted" exact="true"/></do_for_each>
+        </do_if>
+      </actions>
+    </library>
+
+    <!-- Task requirements share the same stock. Log raw readings alongside
+         each other; they must not be summed into a purchase commitment. -->
+    <library name="ReadBuild" purpose="include_actions">
+      <actions>
+        <do_if value="$Visible and $Key == 'yard' and (@$Task.isshipbuild or $Watch.$jobs.indexof.{$Task})">
+          <do_if value="@$Task.exists and not $Watch.$jobs.indexof.{$Task} and $Watch.$jobs.count lt 128"><append_to_list name="$Watch.$jobs" exact="$Task"/></do_if>
+          <debug_text filter="general" chance="100" context="false"
+            text="'X4M|M1|BUILD|site=yard|t=%s|job=%s|phase=%s|cancelled=%s|remaining=%s|missing=%s|stock=%s'.[$T,$Watch.$jobs.indexof.{$Task},$Phase,@$Task.iscancelled,@$Site.buildresources.{$Task}.{$Product}.count,@$Site.neededbuildresources.{$Task}.{$Product}.count,@$Site.cargo.{$Product}.count]"/>
+        </do_if>
+      </actions>
+    </library>
+
+    <library name="ReadStation" purpose="include_actions">
+      <actions>
+        <include_actions ref="CheckSite"/>
+        <do_if value="not $Visible or not @$Site.isoperational">
+          <debug_text filter="general" chance="100" context="false" text="'X4M|M1|GAP|site=%s|t=%s|status=%s'.[$Key,$T,(if $Visible then 'offline' else 'unavailable')]"/>
         </do_if>
         <do_else>
-          <set_value name="$Product" exact="$Site.originalproduct"/>
-          <set_value name="$Area" exact="$Site.sector"/>
-          <debug_text filter="general" chance="100" context="false" text="'X4M|BEGIN|t=%s|code=%s|sector=%s'.[player.age, $Site.idcode, $Area.macro.id]"/>
-          <include_actions ref="ReadStation"/>
+          <set_value name="$Lines" exact="@$Site.productions"/>
+          <set_value name="$Modules" exact="if $Lines != null then 0 else '-'"/>
+          <set_value name="$Running" exact="$Modules"/>
+          <set_value name="$Waiting" exact="$Modules"/>
+          <set_value name="$Full" exact="$Modules"/>
+          <set_value name="$Paused" exact="$Modules"/>
+          <set_value name="$Seen" exact="[]"/>
+          <do_for_each in="if $Lines != null then $Lines else []" name="$Module">
+            <do_if value="@$Module.products.{$Product}.exists and not $Seen.indexof.{$Module} and (not $Module.exists? or $Module.exists)">
+              <append_to_list name="$Seen" exact="$Module"/>
+              <do_if value="not $Watch.$lines.indexof.{$Module} and $Watch.$lines.count lt 128"><append_to_list name="$Watch.$lines" exact="$Module"/></do_if>
+              <set_value name="$Modules" operation="add"/>
+              <do_if value="@$Module.ispaused or @$Module.ispausedmanually"><set_value name="$Paused" operation="add"/></do_if>
+              <do_elseif value="@$Module.iswaitingforresources"><set_value name="$Waiting" operation="add"/></do_elseif>
+              <do_elseif value="@$Module.iswaitingforstorage"><set_value name="$Full" operation="add"/></do_elseif>
+              <do_elseif value="@$Module.isproducing"><set_value name="$Running" operation="add"/></do_elseif>
+              <debug_text filter="general" chance="100" context="false"
+                text="'X4M|M1|LINE|site=%s|t=%s|module=%s|run=%s|wait=%s|full=%s|paused=%s|manual=%s'.[$Key,$T,$Watch.$lines.indexof.{$Module},@$Module.isproducing,@$Module.iswaitingforresources,@$Module.iswaitingforstorage,@$Module.ispaused,@$Module.ispausedmanually]"/>
+            </do_if>
+          </do_for_each>
+          <get_ware_reservation object="$Site" ware="$Product" type="buy" result="$ReservedIn"/>
+          <get_ware_reservation object="$Site" ware="$Product" type="sell" result="$ReservedOut"/>
+          <set_value name="$Ask" exact="@$Site.sellprice.{$Product}"/>
+          <set_value name="$Bid" exact="@$Site.buyprice.{$Product}"/>
+          <debug_text filter="general" chance="100" context="false"
+            text="'X4M|M1|STOCK|site=%s|t=%s|range=%s|attention=%s|stock=%s|target=%s|askCt=%s|bidCt=%s|reservedIn=%s|reservedOut=%s|modules=%s|run=%s|wait=%s|full=%s|paused=%s|sub=%s|ownAccount=%s|restricted=%s'.[$Key,$T,$Range,$Site.attention,@$Site.cargo.{$Product}.count,@$Site.cargo.{$Product}.target,(if (typeof $Ask).isnumeric then ($Ask)L else '-'),(if (typeof $Bid).isnumeric then ($Bid)L else '-'),$ReservedIn,$ReservedOut,$Modules,$Running,$Waiting,$Full,$Paused,$Site.hastradesubscription,$Site.hasownaccount,@$Site.istraderestricted.{$Product}]"/>
+          <find_sell_offer result="$Asks" seller="$Site" wares="[$Product]" multiple="true"/>
+          <find_buy_offer result="$Bids" buyer="$Site" wares="[$Product]" multiple="true"/>
+          <do_for_each in="[$Asks,$Bids]" name="$Offers" counter="$Side">
+            <do_for_each in="$Offers" name="$Offer">
+              <debug_text filter="general" chance="100" context="false"
+                text="'X4M|M1|OFFER|site=%s|t=%s|side=%s|ct=%s|available=%s|total=%s|dynamic=%s'.[$Key,$T,(if $Side == 1 then 'out' else 'in'),($Offer.unitprice)L,$Offer.amount,$Offer.offeramount,$Offer.hasdynamicprice]"/>
+            </do_for_each>
+          </do_for_each>
+          <do_if value="$Key == 'yard'">
+            <do_for_each in="[$Site.builds.queued,$Site.builds.inprogress]" name="$Tasks" counter="$State">
+              <set_value name="$Phase" exact="if $State == 1 then 'queued' else 'building'"/>
+              <do_for_each in="$Tasks" name="$Task">
+                <include_actions ref="ReadBuild"/>
+              </do_for_each>
+            </do_for_each>
+          </do_if>
+          <do_else>
+            <set_value name="$Inputs" exact="@$Site.resources.primary.list"/>
+            <do_for_each in="if $Inputs != null then $Inputs else []" name="$Input">
+              <set_value name="$Bid" exact="@$Site.buyprice.{$Input}"/>
+              <debug_text filter="general" chance="100" context="false"
+                text="'X4M|M1|INPUT|site=%s|t=%s|ware=%s|stock=%s|target=%s|bidCt=%s'.[$Key,$T,$Input.id,@$Site.cargo.{$Input}.count,@$Site.cargo.{$Input}.target,(if (typeof $Bid).isnumeric then ($Bid)L else '-')]"/>
+            </do_for_each>
+          </do_else>
         </do_else>
+        <!-- Recheck the lifetime of each order. Keep only live references.
+             Numeric keys are local to a single station and never recycled. -->
+        <set_value name="$Live" exact="[]"/>
+        <do_for_each in="$Watch.$orders" name="$Entry">
+          <do_if value="$Visible">
+            <debug_text filter="general" chance="100" context="false"
+              text="'X4M|M1|LIFETIME|site=%s|t=%s|order=%s|valid=%s|raw=%s'.[$Key,$T,$Entry.$key,@$Entry.$ref.exists,@$Entry.$ref.transferredamount]"/>
+          </do_if>
+          <do_if value="@$Entry.$ref.exists"><append_to_list name="$Live" exact="$Entry"/></do_if>
+        </do_for_each>
+        <set_value name="$Watch.$orders" exact="$Live"/>
+      </actions>
+    </library>
+
+    <!-- Retain both slots for diagnosing expired offers and swapped parameters.
+         A start or a bare offer is never a quantity to credit. -->
+    <library name="ReadTrade" purpose="include_actions">
+      <actions>
+        <set_value name="$Watch" exact="parent.$Watch"/>
+        <include_actions ref="CheckSite"/>
+        <do_if value="$Visible and (@event.param.ware == $Product or @event.param2.ware == $Product or (not @event.param.ware and not @event.param2.ware))">
+          <set_value name="$Watch.$seq" operation="add"/>
+          <set_value name="$Deal" exact="null"/>
+          <set_value name="$Conflict" exact="false"/>
+          <set_value name="$FreeBuy" exact="false"/>
+          <set_value name="$FreeSell" exact="false"/>
+          <set_value name="$Exchange" exact="false"/>
+          <set_value name="$Mission" exact="false"/>
+          <do_all exact="2" counter="$Slot">
+            <set_value name="$Leg" exact="if $Slot == 1 then @event.param else @event.param2"/>
+            <set_value name="$Type" exact="if not @$Leg.exists then 'gone' else if @$Leg.isorder and not @$Leg.isoffer then 'order' else if @$Leg.isoffer then 'offer' else 'unknown'"/>
+            <do_if value="@$Leg.exists">
+              <do_if value="$Type == 'order'">
+                <do_if value="$Deal != null and $Deal != $Leg"><set_value name="$Conflict" exact="true"/></do_if>
+                <set_value name="$Deal" exact="$Leg"/>
+              </do_if>
+              <set_value name="$FreeBuy" exact="$FreeBuy or @$Leg.buyfree"/>
+              <set_value name="$FreeSell" exact="$FreeSell or @$Leg.sellfree"/>
+              <set_value name="$Exchange" exact="$Exchange or @$Leg.iswareexchange or @$Leg.iscrewexchange"/>
+              <set_value name="$Mission" exact="$Mission or @$Leg.ismission"/>
+            </do_if>
+            <debug_text filter="general" chance="100" context="false"
+              text="'X4M|M1|LEG|site=%s|seq=%s|slot=%s|type=%s|raw=%s|left=%s|unitCt=%s|buyFree=%s|sellFree=%s|exchange=%s|crew=%s|mission=%s'.[$Key,$Watch.$seq,$Slot,$Type,@$Leg.transferredamount,@$Leg.amount,(if @$Leg.unitprice gt 0Cr then ($Leg.unitprice)L else '-'),@$Leg.buyfree,@$Leg.sellfree,@$Leg.iswareexchange,@$Leg.iscrewexchange,@$Leg.ismission]"/>
+          </do_all>
+          <set_value name="$Other" exact="if $Deal == @event.param then @event.param2 else @event.param"/>
+          <set_value name="$Order" exact="0"/>
+          <set_value name="$Buyer" exact="@$Deal.buyer"/>
+          <set_value name="$Seller" exact="@$Deal.seller"/>
+          <set_value name="$Side" exact="if $Buyer == $Site then 'in' else if $Seller == $Site then 'out' else 'unknown'"/>
+          <set_value name="$Peer" exact="if $Side == 'in' then $Seller else $Buyer"/>
+          <set_value name="$Actor" exact="if $Side == 'unknown' or not $Peer or @$Peer.coverowner then 'unknown' else if @$Peer.isplayerowned then 'player' else if @$Peer.isknown then 'npc' else 'unknown'"/>
+          <do_if value="@$Other.exists">
+            <set_value name="$Conflict" exact="$Conflict or (@$Other.ware and $Other.ware != $Product) or (@$Other.seller and $Other.seller != $Seller) or (@$Other.buyer and $Other.buyer != $Buyer)"/>
+          </do_if>
+          <do_if value="$Deal != null and not $Conflict and @$Deal.ware == $Product and $Side != 'unknown' and $Peer and $Peer != $Site">
+            <do_for_each in="$Watch.$orders" name="$Entry">
+              <do_if value="$Entry.$ref == $Deal">
+                <set_value name="$Order" exact="$Entry.$key"/>
+                <set_value name="$Conflict" exact="@$Entry.$interrupted or $Entry.$buyer != $Buyer or $Entry.$seller != $Seller"/>
+              </do_if>
+            </do_for_each>
+            <do_if value="$Order == 0 and $Watch.$orders.count lt 128">
+              <set_value name="$Watch.$serial" operation="add"/>
+              <set_value name="$Order" exact="$Watch.$serial"/>
+              <append_to_list name="$Watch.$orders" exact="table[$ref=$Deal,$key=$Order,$buyer=$Buyer,$seller=$Seller]"/>
+            </do_if>
+          </do_if>
+          <set_value name="$KnownFlags" exact="$Deal != null and $Deal.buyfree? and $Deal.sellfree? and $Deal.iswareexchange? and $Deal.iscrewexchange? and $Deal.ismission?"/>
+          <set_value name="$Class" exact="if $Exchange then 'exchange' else if $Mission then 'mission' else if $FreeBuy or $FreeSell then 'free' else if $Actor == 'unknown' or not $KnownFlags or not @$Peer.trueowner or $Peer.trueowner == faction.ownerless then 'unknown' else if $Peer.trueowner == $Site.trueowner then 'sameOwner' else 'external'"/>
+          <debug_text filter="general" chance="100" context="false"
+            text="'X4M|M1|TRADE|site=%s|t=%s|seq=%s|source=%s|kind=%s|order=%s|conflict=%s|side=%s|actor=%s|range=%s|class=%s|raw=%s|lost=%s|unitCt=%s|stock=%s|attention=%s'.[$Key,$T,$Watch.$seq,$Source,$Stage,$Order,$Conflict,$Side,$Actor,$Range,$Class,@$Deal.transferredamount,@$Deal.destroyedamount,(if @$Deal.unitprice gt 0Cr then ($Deal.unitprice)L else '-'),@$Site.cargo.{$Product}.count,$Site.attention]"/>
+        </do_if>
+      </actions>
+    </library>
+
+    <library name="ReadProduction" purpose="include_actions">
+      <actions>
+        <set_value name="$Watch" exact="parent.$Watch"/>
+        <include_actions ref="CheckSite"/>
+        <do_if value="$Visible and $Key != 'yard' and (if $Stage == 'cancel' then not @event.param2 and @event.param3.indexof.{$Product} else not @event.param3 and event.param2 == $Product)">
+          <set_value name="$ModuleKey" exact="$Watch.$lines.indexof.{event.param}"/>
+          <debug_text filter="general" chance="100" context="false"
+            text="'X4M|M1|CYCLE|site=%s|t=%s|module=%s|kind=%s|stock=%s'.[$Key,$T,$ModuleKey,$Stage,@$Site.cargo.{$Product}.count]"/>
+        </do_if>
+      </actions>
+    </library>
+
+    <cue name="ProbeSite" instantiate="true" namespace="this">
+      <conditions><event_cue_signalled/></conditions>
+      <actions>
+        <set_value name="$Watch" exact="event.param"/>
+        <set_value name="$Watch.$seq" exact="0"/>
+        <set_value name="$Watch.$serial" exact="0"/>
+        <set_value name="$Watch.$orders" exact="[]"/>
+        <set_value name="$Watch.$jobs" exact="[]"/>
+        <set_value name="$Watch.$lines" exact="[]"/>
+        <include_actions ref="ReadStation"/>
       </actions>
       <cues>
         <cue name="Started" instantiate="true" namespace="this">
@@ -82,20 +242,9 @@
             </check_any>
           </conditions>
           <actions>
-            <set_value name="$Source" exact="'station-start'"/>
+            <set_value name="$Source" exact="'station'"/>
+            <set_value name="$Stage" exact="'start'"/>
             <include_actions ref="ReadTrade"/>
-          </actions>
-        </cue>
-        <cue name="Cancelled" instantiate="true" namespace="this">
-          <conditions>
-            <check_any>
-              <event_trade_cancelled seller="parent.$Site"/>
-              <event_trade_cancelled buyer="parent.$Site"/>
-            </check_any>
-          </conditions>
-          <actions>
-            <debug_text filter="general" chance="100" context="false"
-              text="'X4M|CANCEL|t=%s|site=%s|p1=%s|ware=%s|transferred=%s'.[player.age, parent.$Site.idcode, event.param, @event.param.ware.id, @event.param.transferredamount]"/>
           </actions>
         </cue>
         <cue name="ByStation" instantiate="true" namespace="this">
@@ -107,47 +256,116 @@
           </conditions>
           <actions>
             <set_value name="$Source" exact="'station'"/>
+            <set_value name="$Stage" exact="'complete'"/>
             <include_actions ref="ReadTrade"/>
           </actions>
         </cue>
-        <cue name="BySector" instantiate="true" namespace="this">
+        <cue name="ByGalaxy" instantiate="true" namespace="this">
           <conditions>
-            <event_trade_completed space="parent.$Area"/>
+            <event_trade_completed space="player.galaxy"/>
             <check_value value="@event.param.seller == parent.$Site or @event.param.buyer == parent.$Site or @event.param2.seller == parent.$Site or @event.param2.buyer == parent.$Site"/>
           </conditions>
           <actions>
-            <set_value name="$Source" exact="'sector'"/>
+            <set_value name="$Source" exact="'galaxy'"/>
+            <set_value name="$Stage" exact="'complete'"/>
             <include_actions ref="ReadTrade"/>
           </actions>
         </cue>
-        <cue name="Production" instantiate="true" namespace="this">
+        <cue name="Cancelled" instantiate="true" namespace="this">
           <conditions>
-            <event_object_production_finished object="parent.$Site" research="false"/>
+            <check_any>
+              <event_trade_cancelled seller="parent.$Site"/>
+              <event_trade_cancelled buyer="parent.$Site"/>
+            </check_any>
           </conditions>
           <actions>
-            <debug_text filter="general" chance="100" context="false"
-              text="'X4M|PRODUCE|t=%s|site=%s|module=%s|product=%s|stored=%s'.[player.age, parent.$Site.idcode, event.param, event.param2.id, parent.$Site.cargo.{event.param2}.count]"/>
+            <set_value name="$Source" exact="'station'"/>
+            <set_value name="$Stage" exact="'cancel'"/>
+            <include_actions ref="ReadTrade"/>
+          </actions>
+        </cue>
+        <cue name="CancelledGalaxy" instantiate="true" namespace="this">
+          <conditions>
+            <event_trade_cancelled space="player.galaxy"/>
+            <check_value value="@event.param.seller == parent.$Site or @event.param.buyer == parent.$Site or @event.param2.seller == parent.$Site or @event.param2.buyer == parent.$Site"/>
+          </conditions>
+          <actions>
+            <set_value name="$Source" exact="'galaxy'"/>
+            <set_value name="$Stage" exact="'cancel'"/>
+            <include_actions ref="ReadTrade"/>
+          </actions>
+        </cue>
+        <cue name="ProductionStart" instantiate="true" namespace="this">
+          <conditions><event_object_production_started object="parent.$Site" research="false"/></conditions>
+          <actions>
+            <set_value name="$Stage" exact="'start'"/>
+            <include_actions ref="ReadProduction"/>
+          </actions>
+        </cue>
+        <cue name="Production" instantiate="true" namespace="this">
+          <conditions><event_object_production_finished object="parent.$Site" research="false"/></conditions>
+          <actions>
+            <set_value name="$Stage" exact="'finish'"/>
+            <include_actions ref="ReadProduction"/>
+          </actions>
+        </cue>
+        <cue name="ProductionCancel" instantiate="true" namespace="this">
+          <conditions><event_object_production_cancelled object="parent.$Site" research="false"/></conditions>
+          <actions>
+            <set_value name="$Stage" exact="'cancel'"/>
+            <include_actions ref="ReadProduction"/>
+          </actions>
+        </cue>
+        <cue name="BuildStart" instantiate="true" namespace="this">
+          <conditions><event_build_started object="parent.$Site"/></conditions>
+          <actions>
+            <set_value name="$Watch" exact="parent.$Watch"/>
+            <include_actions ref="CheckSite"/>
+            <set_value name="$Task" exact="@event.param3"/>
+            <set_value name="$Phase" exact="'start'"/>
+            <include_actions ref="ReadBuild"/>
+          </actions>
+        </cue>
+        <cue name="BuildFinish" instantiate="true" namespace="this">
+          <conditions><event_build_finished object="parent.$Site"/></conditions>
+          <actions>
+            <set_value name="$Watch" exact="parent.$Watch"/>
+            <include_actions ref="CheckSite"/>
+            <set_value name="$Task" exact="@event.param3"/>
+            <set_value name="$Phase" exact="'finish'"/>
+            <include_actions ref="ReadBuild"/>
+          </actions>
+        </cue>
+        <cue name="BuildCancel" instantiate="true" namespace="this">
+          <conditions><event_build_cancelled object="parent.$Site"/></conditions>
+          <actions>
+            <set_value name="$Watch" exact="parent.$Watch"/>
+            <include_actions ref="CheckSite"/>
+            <set_value name="$Task" exact="@event.param"/>
+            <set_value name="$Phase" exact="'cancel'"/>
+            <include_actions ref="ReadBuild"/>
           </actions>
         </cue>
         <cue name="Recheck" namespace="this">
           <delay exact="60s"/>
           <actions>
-            <do_if value="parent.$Site.isoperational and parent.$Site.trueowner == faction.argon and parent.$Site.originalproduct == parent.$Product">
-              <set_value name="$Site" exact="parent.$Site"/>
-              <set_value name="$Product" exact="parent.$Product"/>
-              <include_actions ref="ReadStation"/>
-              <reset_cue cue="this"/>
-            </do_if>
-            <do_else>
-              <debug_text filter="general" chance="100" context="false" text="'X4M|END|site changed or offline'"/>
-              <cancel_cue cue="parent"/>
-            </do_else>
+            <set_value name="$Watch" exact="parent.$Watch"/>
+            <include_actions ref="ReadStation"/>
+            <reset_cue cue="this"/>
           </actions>
         </cue>
-        <cue name="Finish">
-          <delay exact="1205s"/>
+        <cue name="Reloaded" namespace="this" instantiate="true">
+          <conditions><event_game_loaded/></conditions>
           <actions>
-            <debug_text filter="general" chance="100" context="false" text="'X4M|END|t=%s|window elapsed'.[player.age]"/>
+            <debug_text filter="general" chance="100" context="false" text="'X4M|M1|LOAD|site=%s|t=%s|seq=%s'.[parent.$Watch.$key,(player.age / 1s)f,parent.$Watch.$seq]"/>
+          </actions>
+        </cue>
+        <cue name="Finish" namespace="this">
+          <delay exact="4805s"/>
+          <actions>
+            <set_value name="$Watch" exact="parent.$Watch"/>
+            <include_actions ref="ReadStation"/>
+            <debug_text filter="general" chance="100" context="false" text="'X4M|M1|END|site=%s|t=%s|seq=%s'.[$Key,$T,$Watch.$seq]"/>
             <cancel_cue cue="parent"/>
           </actions>
         </cue>

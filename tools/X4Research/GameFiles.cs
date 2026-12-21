@@ -189,7 +189,8 @@ internal static class GameFiles
             throw new InvalidDataException("重复或缺失的脚本库。");
         string[] allowed=["mdscript","cues","cue","library","conditions","actions","delay","cue_is_complete",
             "check_value","do_if","do_elseif","do_else","do_all","do_for_each","include_actions","debug_text","event_game_loaded",
-            "event_ui_triggered","find_sector","find_station_by_true_owner","set_value","remove_value","append_to_list","raise_lua_event","reset_cue","transfer_money","find_ship","event_trade_completed","find_buy_offer","find_sell_offer","event_object_destroyed","event_object_attacked","event_object_launched_distressdrone","event_object_abandoned","event_object_changed_true_owner","event_build_finished","create_group","add_to_group","clear_group"];
+            "event_ui_triggered","find_sector","find_station_by_true_owner","set_value","remove_value","append_to_list","raise_lua_event","reset_cue","transfer_money","find_ship","event_trade_completed","find_buy_offer","find_sell_offer","event_object_destroyed","event_object_attacked","event_object_launched_distressdrone","event_object_abandoned","event_object_changed_true_owner","event_build_finished","create_group","add_to_group","clear_group",
+            "event_trade_cancelled","event_object_production_started","event_object_production_finished","event_object_production_cancelled","get_ware_reservation"];
         var extra=md.Root!.DescendantsAndSelf().Select(x=>x.Name.LocalName).Except(allowed).ToArray();
         if(extra.Length!=0)throw new InvalidDataException("未审查的脚本指令 "+string.Join(", ",extra));
         // Allow the two bank transfers only in the confirmed UI path. Clock,
@@ -218,6 +219,24 @@ internal static class GameFiles
         Visit("WebInput");
         if(!webNodes.Contains("MarketOrder") || !webNodes.Contains("LiveSnapshot"))
             throw new InvalidDataException("网页交易未使用统一行情与账本。");
+        // The comparison may update its own tables and the display packet.
+        // Never enter settlement, publish news, or draw from the pricing RNG.
+        foreach(var block in md.Descendants().Where(e=>e.Name.LocalName is "library" or "cue"
+            && e.Attribute("name")?.Value.StartsWith("Finance",StringComparison.Ordinal)==true)){
+            foreach(var e in block.Element("actions")?.Descendants()??[]){
+                if(e.Name.LocalName is "transfer_money" or "debug_text" or "raise_lua_event" ||
+                    (e.Name=="include_actions" && !e.Attribute("ref")!.Value.StartsWith("Finance",StringComparison.Ordinal)) ||
+                    (e.Name=="set_value" && (e.Attribute("min")!=null || e.Attribute("max")!=null)))
+                    throw new InvalidDataException("观测不允许调用结算、发布消息或抽取随机数。");
+                if(e.Name.LocalName is "set_value" or "remove_value" or "append_to_list"){
+                    var dest=e.Attribute("name")!.Value;
+                    if(!dest.StartsWith('$') && dest!="Exchange.$Finance")
+                        throw new InvalidDataException("观测写入了其他账户或市场状态。");
+                }
+                if(e.Attribute("result") is {} result && !result.Value.StartsWith('$'))
+                    throw new InvalidDataException("观测结果必须写入本地变量。");
+            }
+        }
         var transfers=md.Descendants("transfer_money").ToArray();
         if((string?)walletCall.Parent?.Attribute("value")!="$Op == 'deposit' or $Op == 'withdraw'" ||
             transfers.Length!=2 || transfers.Any(e=>Owner(e)!="WalletTransfer" ||
@@ -234,7 +253,7 @@ internal static class GameFiles
             throw new InvalidDataException("每笔游戏钱包转账都需要在同一动作内读取前后余额。");
         foreach(var op in md.Descendants().Where(e=>e.Name.LocalName is "create_group" or "add_to_group" or "clear_group")) {
             var watch=(string?)op.Attribute("groupname")??(string?)op.Attribute("group");
-            if(watch is not ("Exchange.$HullWatch" or "Exchange.$YardWatch"))throw new InvalidDataException("非观察组 "+watch);
+            if(watch is not ("Exchange.$HullWatch" or "Exchange.$YardWatch" or "Exchange.$FinanceWatch"))throw new InvalidDataException("非观察组 "+watch);
         }
         foreach(var el in md.Descendants().Where(e=>e.Name.LocalName is "set_value" or "remove_value" or "append_to_list")){
             var name=(string?)el.Attribute("name")??"";
@@ -264,11 +283,34 @@ internal static class GameFiles
 
         // Limited lint for this read-only probe, not a checker for arbitrary extensions.
         string[] allowed=["mdscript","cues","cue","library","actions","conditions","delay","cue_is_complete",
-            "check_value","check_any","do_if","do_else","do_all","do_for_each","include_actions","debug_text",
-            "generate_shortage_reports","find_sell_offer","find_station_by_true_owner","set_value","remove_value",
-            "cancel_cue","reset_cue","event_trade_started","event_trade_cancelled","event_trade_completed","event_object_production_finished"];
+            "check_value","check_any","do_if","do_elseif","do_else","do_all","do_for_each","include_actions","debug_text",
+            "get_ware_reservation","find_buy_offer","find_sell_offer","find_station_by_true_owner","set_value","remove_value","append_to_list",
+            "event_cue_signalled","signal_cue_instantly","event_game_loaded","cancel_cue","reset_cue",
+            "event_trade_started","event_trade_cancelled","event_trade_completed",
+            "event_object_production_started","event_object_production_finished","event_object_production_cancelled",
+            "event_build_started","event_build_finished","event_build_cancelled"];
         var tags = script.Root!.DescendantsAndSelf().Select(x=>x.Name.LocalName).Distinct().Order(StringComparer.Ordinal).ToArray();
         if (tags.Except(allowed).Any()) throw new InvalidDataException("探针含未审查的指令 " + string.Join(", ",tags.Except(allowed)));
+        foreach (var action in script.Descendants()) {
+            var dest=action.Name.LocalName switch {
+                "set_value" or "remove_value" or "append_to_list" or "find_station_by_true_owner" => "name",
+                "find_sell_offer" or "find_buy_offer" or "get_ware_reservation" => "result",
+                _ => null
+            };
+            if (dest!=null && !(action.Attribute(dest)?.Value.StartsWith('$')??false))
+                throw new InvalidDataException("探针只能写入本地变量。");
+            if (action.Name=="signal_cue_instantly" && (string?)action.Attribute("cue")!="ProbeSite")
+                throw new InvalidDataException("探针只能启动本站采样。");
+            if ((action.Name=="cancel_cue" && (string?)action.Attribute("cue")!="parent") ||
+                (action.Name=="reset_cue" && (string?)action.Attribute("cue")!="this"))
+                throw new InvalidDataException("探针只能重置或结束自身观察。");
+            if (action.Name=="debug_text"){
+                var text=action.Attribute("text")?.Value??"";
+                if (!text.StartsWith("'X4M|M1|",StringComparison.Ordinal) ||
+                    new[]{".idcode",".name",".macro",".owner",".trueowner",".sector","player.money","event.param","event.object"}.Any(text.Contains))
+                    throw new InvalidDataException("探针包含未经审核的日志字段。");
+            }
+        }
         var libraries=script.Descendants("library").Select(x=>(string?)x.Attribute("name")).ToHashSet();
         if (script.Descendants("include_actions").Any(x=>!libraries.Contains((string?)x.Attribute("ref"))))
             throw new InvalidDataException("探针中的库引用无效。");
@@ -313,22 +355,28 @@ internal static class GameFiles
         var propertyElements=Doc(files[properties]).Descendants("property")
             .ToLookup(p=>(string?)p.Parent?.Attribute("name")+"."+(string?)p.Attribute("name"));
         string[] requiredProperties=[
-            "component.trueowner","component.isoperational","component.isknown","object.idcode",
+            "component.trueowner","component.coverowner","component.exists","component.iswreck","component.isoperational","component.isknown","object.idcode",
+            "component.attention","component.macro","component.sector","component.isplayerowned",
             "object.buildresourcevalue","defensible.productions","container.originalproduct","container.products",
+            "container.builds.queued","container.builds.inprogress","container.buildresources.{$build}","container.neededbuildresources.{$build}",
+            "build.exists","build.iscancelled","build.isshipbuild",
             "container.resources","container.resources.primary","container.cargo.{$ware}.target","container.sellprice.{$ware}",
             "container.buyprice.{$ware}","container.buildprice.{$ware}","container.referenceprice.{$ware}",
             "container.referenceprofit.{$ware}.{$price}.{$amount}","container.productionmoney",
-            "container.hastradesubscription","container.hasownaccount","faction.hasownaccount",
+            "container.hastradesubscription","container.istraderestricted.{$ware}","container.hasownaccount","faction.hasownaccount",
             "station.isshipyard","station.iswharf","production.isproducing","production.iswaitingforresources",
-            "production.iswaitingforstorage","trade.isorder","trade.unitprice","trade.transferredamount",
+            "production.iswaitingforstorage","production.ispaused","production.ispausedmanually","production.resources.{$ware}.primary",
+            "trade.exists","trade.buyer","trade.seller","trade.ware","trade.amount","trade.isoffer","trade.isorder",
+            "trade.unitprice","trade.transferredamount","trade.hasdynamicprice",
             "trade.destroyedamount","trade.offeramount","trade.buyfree","trade.sellfree",
-            "trade.iswareexchange","trade.iscrewexchange","trade.ismission","ware.averageprice","player.age","player.money"
+            "trade.iswareexchange","trade.iscrewexchange","trade.ismission","ware.averageprice","player.age","player.money",
+            "player.gameversion","player.gamebuild"
         ];
         var propertyLines=requiredProperties.ToDictionary(key=>key,key=>
             propertyElements[key].FirstOrDefault() is IXmlLineInfo line ? line.LineNumber : 0);
         string[] actions=["event_trade_started","event_trade_completed","event_trade_cancelled","event_player_trade_completed",
-            "event_object_production_finished","event_object_changed_owner","event_contained_sector_changed_owner",
-            "event_object_destroyed","event_faction_relation_changed","event_build_finished","find_station_by_true_owner",
+            "event_object_production_started","event_object_production_finished","event_object_production_cancelled","event_object_changed_owner","event_object_changed_true_owner","event_contained_sector_changed_owner",
+            "event_object_destroyed","event_faction_relation_changed","event_build_started","event_build_finished","event_build_cancelled","find_station_by_true_owner",
             "generate_shortage_reports","find_sell_offer","find_buy_offer","get_ware_reservation","transfer_money",
             "raise_lua_event","event_ui_triggered","event_player_money_updated","add_stock"];
         var actionLines=actions.ToDictionary(key=>key,key=>Locate(files[xsd],"<xs:element name=\""+key+"\""));

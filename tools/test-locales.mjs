@@ -20,7 +20,7 @@ const dictionary=part=>{
 const [data,labels]=ui.split('local labels={').map(dictionary);
 const han=/[\u3400-\u9fff]/;
 for(const [q,z] of md.matchAll(/'([^'\n]*)'/g))if(han.test(z)) assert.ok(data.has(z),'missing MD text '+q);
-for(const name of ['market','live']){
+for(const name of process.argv.includes('--game-only')?['market']:['market','live']){
   const body=read(mod+'ui/'+name+'.lua');
   for(const a of body.matchAll(/"((?:[^"\\\n]|\\.)*)"/g)){
     if(!han.test(a[1])||['X族','X组'].includes(a[1]))continue;

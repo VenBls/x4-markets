@@ -559,7 +559,7 @@
         <do_if value="$SplitNeeded gt 0 and $Pool.$valid ge 3 and @$Issuer.$branches == null">
           <set_value name="$Issuer.$branches" exact="[]"/>
           <do_for_each in="$Pool.$sites" name="$Factory">
-            <do_if value="$SplitNeeded gt 0 and $Factory != $Issuer.$hq and $Factory.sellprice.{$Ware} gt 0Cr">
+            <do_if value="$SplitNeeded gt 0 and $Factory != $Issuer.$hq and @$Factory.sellprice.{$Ware} gt 0Cr">
               <set_value name="$ListKind" exact="1"/>
               <set_value name="$ListRegion" exact="$RI"/>
               <set_value name="$ListCode" exact="$Issuer.$code + (if $Issuer.$branches.count == 0 then 'B' else 'C')"/>
@@ -611,8 +611,10 @@
         <do_if value="$S.$hq and $S.$hq.isoperational and $S.$hq.originalproduct == $S.$ware">
           <set_value name="$Area" exact="$S.$hq.sector"/>
           <set_value name="$S.$contested" exact="$Area.iscontested"/>
-          <set_value name="$S.$hostName" exact="if $Area.owner then $Area.owner.name else '无主星区'"/>
-          <set_value name="$S.$ownerName" exact="$S.$hq.trueowner.name"/>
+          <do_if value="$S.$hq.isknown and not @$S.$hq.coverowner">
+            <set_value name="$S.$hostName" exact="if $Area.owner then $Area.owner.name else '无主星区'"/>
+            <set_value name="$S.$ownerName" exact="$S.$hq.trueowner.name"/>
+          </do_if>
           <set_value name="$Host" exact="if $Area.owner then Exchange.$Factions.indexof.{$Area.owner} else 0"/>
           <set_value name="$OwnerKey" exact="Exchange.$Factions.indexof.{$S.$hq.trueowner}"/>
           <do_if value="@$S.$watched != $S.$hq">
@@ -1218,9 +1220,9 @@
       <actions>
         <set_value name="$SeenInputs" exact="table[]"/>
         <set_value name="$Workforce" operation="add" exact="$Site.workforce.bonus"/>
-        <do_if value="$Site.istraderestricted.{$Product}"><set_value name="$Restricted" operation="add"/></do_if>
+        <do_if value="@$Site.istraderestricted.{$Product}"><set_value name="$Restricted" operation="add"/></do_if>
         <do_if value="$Site != $S.$hq">
-          <set_value name="$Damage" operation="add" exact="1.0 - $Site.hullpercentage / 100.0"/>
+          <set_value name="$Damage" operation="add" exact="1.0 - $HullHere / 100.0"/>
           <do_if value="$Site.lastattacktime ge 0s and player.age - $Site.lastattacktime le 180s"><set_value name="$Attacks" operation="add"/></do_if>
         </do_if>
         <do_if value="@$R.$guards.{$Site.sector} == null">
@@ -1582,7 +1584,7 @@
                   <append_to_list name="$Seen" exact="$Ware"/>
                 </do_if>
                 <append_to_list name="$Pools.{$Ware}.$sites" exact="$Station"/>
-                <do_if value="$Station.sellprice.{$Ware} gt 0Cr"><set_value name="$Pools.{$Ware}.$valid" operation="add"/></do_if>
+                <do_if value="@$Station.sellprice.{$Ware} gt 0Cr"><set_value name="$Pools.{$Ware}.$valid" operation="add"/></do_if>
               </do_if>
             </do_if>
           </do_for_each>
@@ -1698,7 +1700,7 @@
           <set_value name="$Hit" exact="$S.$hq.lastattacktime ge 0s and player.age - $S.$hq.lastattacktime le 180s"/>
           <set_value name="$State" exact="if $Hull lt 40 then 2 else if $Hull lt 75 or $Hit then 1 else 0"/>
           <include_actions ref="ReportHQ"/>
-          <set_value name="$S.$hqline" exact="if $S.$hq.isknown then '总部 %s · %s　结构 %s/100'.[$S.$hq.idcode,$S.$hq.sector.name,$Hull] else '总部待发现　使用公开汇总数据'"/>
+          <set_value name="$S.$hqline" exact="if $S.$hq.isknown and not @$S.$hq.coverowner then '总部 %s · %s　结构 %s/100'.[$S.$hq.idcode,$S.$hq.sector.name,$Hull] else '总部待发现　使用公开汇总数据'"/>
         </do_elseif>
         <do_if value="$State != $S.$stress and $S.$stress ge 0">
           <set_value name="$Category" exact="if $State gt $S.$stress then 3 else 1"/>
@@ -2091,26 +2093,47 @@
           <set_value name="$Comparable" exact="true"/>
           <set_value name="$SameInputs" exact="true"/>
           <set_value name="$Profile" exact="Exchange.$Profiles.{$Sector}"/>
+          <!-- M1 follows the original ARG hull-parts group (including split
+               listings) and one energy control. Venue changes do not move it. -->
+          <set_value name="$Pilot" exact="@$Sampling and $S.$country == 1 and ($Product == ware.hullparts or ($I == 2 and $Product == ware.energycells))"/>
+          <do_if value="$Pilot">
+            <append_to_list name="$ObsIDs" exact="$I"/>
+            <set_value name="$Obs.$firms.{$I}" exact="table[$members=[],$active=[],$quoted=[],$bids=[],$offered=[],$stored=[],$targets=[],$health=[],$production=[],$modules=[],$running=[],$trading=[],$same=table[]]"/>
+          </do_if>
           <do_for_each in="if $S.$network? then [] else $S.$sites" name="$Site">
             <do_if value="$Site.isoperational and ($Site.trueowner == $OriginalOwner or $Site == $S.$hq) and $Site.originalproduct == $Product">
               <set_value name="$Plants" operation="add"/>
               <include_actions ref="StaffAndSales"/>
-              <set_value name="$Offer" exact="$Site.sellprice.{$Product}"/>
+              <set_value name="$Offer" exact="@$Site.sellprice.{$Product}"/>
+              <set_value name="$ObserveHere" exact="$Pilot and @$Site.exists and not @$Site.iswreck and ($I != 2 or not $Obs.$control? or $Obs.$control == $Site)"/>
+              <do_if value="$ObserveHere or $Offer gt 0Cr">
+                <set_value name="$OnHand" exact="@$Site.cargo.{$Product}.count"/>
+                <set_value name="$GoalHere" exact="@$Site.cargo.{$Product}.target"/>
+                <set_value name="$HullHere" exact="@$Site.hullpercentage"/>
+                <set_value name="$LinesHere" exact="@$Site.productions"/>
+                <do_if value="$ObserveHere and ($Obs.$bySite.{$Site}? or $Obs.$sites.count lt 64)">
+                  <include_actions ref="FinanceSite"/>
+                </do_if>
+                <do_elseif value="$ObserveHere">
+                  <set_value name="$Obs.$omitted" operation="add"/>
+                </do_elseif>
+              </do_if>
+              <!-- Preserve the 1.21 pricing sample, including its quote filter. -->
               <do_if value="$Offer gt 0Cr">
                 <append_to_list name="$Quoters" exact="$Site"/>
                 <do_if value="not $S.$quoters.indexof.{$Site}"><set_value name="$Comparable" exact="false"/></do_if>
                 <set_value name="$N" operation="add"/>
                 <set_value name="$Ask" operation="add" exact="($Offer)f"/>
-                <set_value name="$Stock" operation="add" exact="$Site.cargo.{$Product}.count"/>
-                <do_if value="@$Site.cargo.{$Product}.target gt 0">
-                  <set_value name="$Fill" operation="add" exact="[1.5,($Site.cargo.{$Product}.count)f / $Site.cargo.{$Product}.target].min"/>
+                <set_value name="$Stock" operation="add" exact="$OnHand"/>
+                <do_if value="$GoalHere gt 0">
+                  <set_value name="$Fill" operation="add" exact="[1.5,($OnHand)f / $GoalHere].min"/>
                   <set_value name="$Measured" operation="add"/>
                 </do_if>
-                <set_value name="$Bunkers" operation="add" exact="$Site.hullpercentage / 100.0"/>
+                <set_value name="$Bunkers" operation="add" exact="$HullHere / 100.0"/>
                 <do_if value="$Site.sector.iscontested or ($Site.sector.owner == faction.xenon and $OriginalOwner != faction.xenon)">
                   <set_value name="$Exposed" operation="add"/>
                 </do_if>
-                <do_if value=" $Product != ware.energycells and $Site.buyprice.{ware.energycells} gt 0Cr">
+                <do_if value="$Product != ware.energycells and @$Site.buyprice.{ware.energycells} gt 0Cr">
                   <append_to_list name="$Buyers" exact="$Site"/>
                   <do_if value="not $S.$buyers.indexof.{$Site}"><set_value name="$SameInputs" exact="false"/></do_if>
                   <set_value name="$InputPrice" operation="add" exact="($Site.buyprice.{ware.energycells})f"/>
@@ -2118,8 +2141,8 @@
                 </do_if>
                 <do_if value="$Site.hastradesubscription"><set_value name="$Known" operation="add"/></do_if>
                 <include_actions ref="ObserveSite"/>
-                <do_for_each in="$Site.productions" name="$M">
-                  <do_if value="$M.products.{$Product}.exists">
+                <do_for_each in="if $LinesHere != null then $LinesHere else []" name="$M">
+                  <do_if value="@$M.products.{$Product}.exists">
                     <include_actions ref="ObserveInputs"/>
                     <set_value name="$Modules" operation="add"/>
                     <do_if value="$M.isproducing"><set_value name="$Running" operation="add"/></do_if>
@@ -2217,6 +2240,7 @@
           <set_value name="$S.$modules" exact="$Modules"/>
           <do_if value="not $S.$network?"><include_actions ref="ObserveScarcity"/></do_if>
         </do_for_each>
+        <do_if value="@$Sampling"><include_actions ref="FinanceClose"/></do_if>
         <include_actions ref="OpeningDiscovery"/>
         <include_actions ref="SupplyLinks"/>
         <include_actions ref="Sovereigns"/>
@@ -3738,8 +3762,10 @@
           </do_else>
         </do_elseif>
         <do_if value="@$Operator.exists and @$HostObject.isoperational and $HostObject.isknown and $HostObject.trueowner == $Polity.$f and $Operator.name != '' and $Operator.name != 'Engineering Computer' and $Operator.name != 'Defence Computer' and $Operator.name != 'Defense Computer' and $Operator.name != 'Default Company' and $Operator.name != 'Trade Computer'">
-          <set_value name="$Seat.$operator" exact="$Operator.name"/>
-          <set_value name="$Seat.$post" exact="$HostObject.idcode"/>
+          <do_if value="not @$HostObject.coverowner">
+            <set_value name="$Seat.$operator" exact="$Operator.name"/>
+            <set_value name="$Seat.$post" exact="$HostObject.idcode"/>
+          </do_if>
           <set_value name="$Seat.$skill" exact="(0.30 * $Seat.$talent + 0.70 * $Operator.combinedskill)i"/>
           <set_value name="$Seat.$expert" exact="true"/>
         </do_if>
@@ -4247,8 +4273,8 @@
               </do_if>
               <do_if value="$Level gt $Case.$severity">
                 <set_value name="$Case.$severity" exact="$Level"/>
-                <set_value name="$Case.$area" exact="if @event.object.sector.isknown then event.object.sector.name else ''"/>
-                <set_value name="$Case.$ship" exact="if event.object.isknown then event.object.idcode else ''"/>
+                <set_value name="$Case.$area" exact="if @event.object.sector.isknown and not @event.object.coverowner then event.object.sector.name else ''"/>
+                <set_value name="$Case.$ship" exact="if event.object.isknown and not @event.object.coverowner then event.object.idcode else ''"/>
               </do_if>
             </do_if>
           </do_if>
@@ -4274,7 +4300,7 @@
             <set_value name="$Area.$civil" exact="(if $Area.$civil? then $Area.$civil else 0) + 1"/>
           </do_elseif>
           <do_if value="not $Window.$yards.{event.object}?">
-            <set_value name="$Window.$yards.{event.object}" exact="table[$s=0,$m=0,$l=0,$xl=0,$work=0.0,$name=(if @event.object.isknown and @event.object.idcode then event.object.idcode else '')]"/>
+            <set_value name="$Window.$yards.{event.object}" exact="table[$s=0,$m=0,$l=0,$xl=0,$work=0.0,$name=(if @event.object.isknown and not @event.object.coverowner and @event.object.idcode then event.object.idcode else '')]"/>
             <append_to_list name="$Window.$keys" exact="$Window.$yards.{event.object}"/>
           </do_if>
           <set_value name="$Log" exact="$Window.$yards.{event.object}"/>
@@ -4366,6 +4392,7 @@
     <library name="ProcessTick" purpose="include_actions">
       <actions>
         <set_value name="Exchange.$Open" exact="(Exchange.$Minute % 60) lt 45"/>
+        <include_actions ref="FinanceOpen"/>
         <do_if value="Exchange.$Minute ge Exchange.$Reindex or not Exchange.$Regions.{1}.$storesCt?">
           <include_actions ref="Targets"/>
         </do_if>
@@ -4599,7 +4626,7 @@
         <set_value name="$Places" exact="if $Scope == 1 then $Asset.$sites else if $Scope == 2 then $Nation.$yards else $Nation.$locations"/>
         <set_value name="$KnownList" exact="[]"/>
         <do_for_each in="$Places" name="$Facility">
-          <do_if value="$Facility.isoperational and $Facility.isknown"><append_to_list name="$KnownList" exact="$Facility"/></do_if>
+          <do_if value="@$Facility.exists and $Facility.isoperational and $Facility.isknown and not @$Facility.coverowner"><append_to_list name="$KnownList" exact="$Facility"/></do_if>
         </do_for_each>
         <set_value name="$Slot" exact="[[Exchange.$Place,1].max,$KnownList.count].min"/>
         <do_if value="Exchange.$Place == 0 and $Scope == 1 and $KnownList.indexof.{$Asset.$hq}"><set_value name="$Slot" exact="$KnownList.indexof.{$Asset.$hq}"/></do_if>
@@ -4616,9 +4643,14 @@
           <set_value name="$Survey.$beds" exact="$At.workforce.capacity"/>
           <set_value name="$Survey.$ideal" exact="$At.workforce.optimal"/>
           <set_value name="$Survey.$bonus" exact="$At.workforce.bonus"/>
-          <set_value name="$Survey.$health" exact="($At.hullpercentage)i"/>
+          <do_if value="(typeof @$At.hullpercentage).isnumeric"><set_value name="$Survey.$health" exact="($At.hullpercentage)i"/></do_if>
           <set_value name="$Survey.$yard" exact="$At.isshipyard or $At.iswharf"/>
           <set_value name="$Survey.$head" exact="$At == $Asset.$hq"/>
+          <set_value name="$LastSite" exact="@$Obs.$bySite.{$At}.$last"/>
+          <do_if value="$Scope == 1 and @$LastSite.$visible and $LastSite.$active and not $LastSite.$boundary and not $Obs.$bySite.{$At}.$ownerChangedAt? and not @$LastSite.$flow.$hidden and $LastSite.$issuer == $Asset.$id and $LastSite.$owner == $At.trueowner and $LastSite.$ware == $At.originalproduct">
+            <set_value name="$Survey.$observation" exact="table[$schema=$Obs.$schema,$seconds=(($LastSite.$end - $LastSite.$start) / 1s)f,$covered=(if $LastSite.$previousVisible then $LastSite.$coveredSec else 0.0),$received=$LastSite.$flow.$received,$sent=$LastSite.$flow.$sent,$duplicates=$LastSite.$flow.$duplicates,$unlinked=$LastSite.$flow.$unlinked]"/>
+            <do_if value="$LastSite.$residual? and $LastSite.$previousVisible"><set_value name="$Survey.$observation.$residual" exact="$LastSite.$residual"/></do_if>
+          </do_if>
           <set_value name="$Survey.$crew" exact="[]"/>
           <do_for_each in="$At.workforce.races" name="$Race">
             <append_to_list name="$Survey.$crew" exact="table[$name=$Race.name,$n=$At.workforce.{$Race}.amount,$cap=$At.workforce.{$Race}.capacity]"/>
@@ -4650,7 +4682,7 @@
             </do_for_each>
           </do_for_each>
           <do_for_each in="$GoodsHere" name="$Key">
-            <set_value name="$Line" exact="table[$id=$Key.id,$name=$Key.name,$count=$At.cargo.{$Key}.count,$target=$At.cargo.{$Key}.target,$quote=@$OrderBook.{$Key},$trade=@$Receipt.$entries.{$Key}]"/>
+            <set_value name="$Line" exact="table[$id=$Key.id,$name=$Key.name,$count=@$At.cargo.{$Key}.count,$target=@$At.cargo.{$Key}.target,$quote=@$OrderBook.{$Key},$trade=@$Receipt.$entries.{$Key}]"/>
             <append_to_list name="$Survey.$rows" exact="$Line"/>
           </do_for_each>
           <remove_value name="$OrderBook"/>
@@ -4708,14 +4740,16 @@
              undiscovered station, or pretend a network is a physical HQ. -->
         <remove_value name="player.entity.$X4M_HQ"/>
         <set_value name="$MapLeg" exact="Exchange.$Book.{Exchange.$Pick}"/>
+        <include_actions ref="FinanceAccess"/>
         <do_if value="$MapLeg.$kind == 1">
+          <do_if value="@$Obs.$firms.{Exchange.$Pick} != null"><include_actions ref="FinanceSummary"/></do_if>
           <set_value name="$Packet.$mapstate" exact="'pending'"/>
           <do_if value="$MapLeg.$network?">
             <set_value name="$Packet.$mapstate" exact="'network'"/>
           </do_if>
           <do_elseif value="not $MapLeg.$retired and $MapLeg.$hq and $MapLeg.$hq.isoperational and $MapLeg.$hq.originalproduct == $MapLeg.$ware">
             <set_value name="$Packet.$mapstate" exact="'unknown'"/>
-            <do_if value="$MapLeg.$hq.isknown">
+            <do_if value="@$MapLeg.$hq.exists and $MapLeg.$hq.isknown and not @$MapLeg.$hq.coverowner">
               <set_value name="$Packet.$mapstate" exact="'known'"/>
               <set_value name="$Packet.$mapcode" exact="$MapLeg.$hq.idcode"/>
               <set_value name="player.entity.$X4M_HQ" exact="$MapLeg.$hq"/>
@@ -4762,6 +4796,14 @@
             <set_value name="$Mark.$good" exact="$Leg.$meta.$name"/>
             <set_value name="$Mark.$ready" exact="@$Leg.$ok"/>
             <set_value name="$Mark.$hq" exact="if @$Leg.$hqline == null then '等待总部数据' else $Leg.$hqline"/>
+            <do_if value="not $Leg.$network? and $Leg.$hq and (not @$Leg.$hq.exists or not @$Leg.$hq.isknown or @$Leg.$hq.coverowner)">
+              <set_value name="$Mark.$hq" exact="'总部待发现　使用公开汇总数据'"/>
+              <set_value name="$Mark.$hostName" exact="'总部待定'"/>
+              <set_value name="$Mark.$ownerName" exact="'待核实'"/>
+              <set_value name="$Mark.$proposed" exact="0"/>
+              <set_value name="$Mark.$stable" exact="0"/>
+              <set_value name="$Mark.$contested" exact="false"/>
+            </do_if>
             <set_value name="$Mark.$samples" exact="$Leg.$lastN"/>
           </do_if>
           <do_if value="@$Leg.$ref != null">
@@ -4919,7 +4961,7 @@
         <include_actions ref="Targets"/>
         <include_actions ref="ProcessTick"/>
         <set_value name="Exchange.$Quotes113" exact="true"/>
-        <debug_text filter="general" chance="100" context="false" text="'X4M|READY|game=%s|assets=%s|version=121'.[player.age,Exchange.$Book.count]"/>
+        <debug_text filter="general" chance="100" context="false" text="'X4M|READY|game=%s|assets=%s|version=122'.[player.age,Exchange.$Book.count]"/>
       </actions>
       <cues>
         <cue name="Observers" namespace="this" checktime="1s" checkinterval="5s">
@@ -5023,10 +5065,12 @@
         <cue name="Delivery" namespace="this" instantiate="true">
           <conditions>
             <event_trade_completed space="player.galaxy"/>
-            <check_value value="@Exchange.$Monitor.{@event.param.buyer} != null or @Exchange.$Monitor.{@event.param.seller} != null"/>
+            <check_value value="@Exchange.$Monitor.{@event.param.buyer} != null or @Exchange.$Monitor.{@event.param.seller} != null or
+              (not @Exchange.$FinanceOff and @Exchange.$Finance.$schema == 1 and @Exchange.$Finance.$parameterVersion == 1 and
+                (@Exchange.$Finance.$bySite.{@event.param.buyer} != null or @Exchange.$Finance.$bySite.{@event.param.seller} != null or @Exchange.$Finance.$bySite.{@event.param2.buyer} != null or @Exchange.$Finance.$bySite.{@event.param2.seller} != null))"/>
           </conditions>
           <actions>
-            <set_value name="$Trade" exact="if @event.param2.transferredamount gt 0 then event.param2 else event.param"/>
+            <set_value name="$Trade" exact="if @event.param2.transferredamount gt 0 then event.param2 else @event.param"/>
             <set_value name="$Pieces" exact="@$Trade.transferredamount"/>
             <set_value name="$Delivered" exact="@event.param.ware"/>
             <do_if value="$Delivered != null and $Pieces gt 0">
@@ -5040,7 +5084,74 @@
               <set_value name="$Inbound" exact="false"/>
               <include_actions ref="ObserveDelivery"/>
             </do_if>
+            <!-- One galaxy listener. 1.21 keeps its original journal above. -->
+            <include_actions ref="FinanceAccess"/>
+            <do_if value="$Obs != null and (@$Obs.$bySite.{@event.param.buyer} != null or @$Obs.$bySite.{@event.param.seller} != null or @$Obs.$bySite.{@event.param2.buyer} != null or @$Obs.$bySite.{@event.param2.seller} != null)">
+              <set_value name="$Cancelled" exact="false"/>
+              <include_actions ref="FinanceNotice"/>
+            </do_if>
           </actions>
+        </cue>
+        <cue name="FinanceCancel" namespace="this" instantiate="true">
+          <conditions>
+            <event_trade_cancelled space="player.galaxy"/>
+            <check_value value="not @Exchange.$FinanceOff and @Exchange.$Finance.$schema == 1 and @Exchange.$Finance.$parameterVersion == 1"/>
+            <check_value value="@Exchange.$Finance.$bySite.{@event.param.buyer} != null or @Exchange.$Finance.$bySite.{@event.param.seller} != null or @Exchange.$Finance.$bySite.{@event.param2.buyer} != null or @Exchange.$Finance.$bySite.{@event.param2.seller} != null"/>
+          </conditions>
+          <actions>
+            <include_actions ref="FinanceAccess"/>
+            <set_value name="$Cancelled" exact="true"/>
+            <include_actions ref="FinanceNotice"/>
+          </actions>
+        </cue>
+        <cue name="FinanceWatchReady" namespace="this" checktime="1s" checkinterval="5s">
+          <conditions><check_value value="@Exchange.$FinanceWatch != null"/></conditions>
+          <actions><set_value name="$Ready" exact="true"/></actions>
+          <cues>
+            <cue name="FinanceDestroyed" namespace="this" instantiate="true">
+              <conditions><event_object_destroyed group="Exchange.$FinanceWatch"/></conditions>
+              <actions>
+                <include_actions ref="FinanceAccess"/>
+                <set_value name="$Node" exact="@$Obs.$bySite.{event.object}"/>
+                <do_if value="$Node != null and not $Node.$destroyedAt? and @event.param2 != null and event.param2 != killmethod.removed">
+                  <set_value name="$Node.$destroyedAt" exact="player.age"/>
+                </do_if>
+              </actions>
+            </cue>
+            <cue name="FinanceOwner" namespace="this" instantiate="true">
+              <conditions><event_object_changed_true_owner group="Exchange.$FinanceWatch"/></conditions>
+              <actions>
+                <include_actions ref="FinanceAccess"/>
+                <set_value name="$Node" exact="@$Obs.$bySite.{event.object}"/>
+                <!-- Keep the first cut even if the original owner returns
+                     before ReadEconomy can see the intermediate ownership. -->
+                <do_if value="$Node != null and not $Node.$leftAt? and not $Node.$destroyedAt? and not $Node.$ownerChangedAt? and @event.param != @event.param2">
+                  <set_value name="$Node.$ownerChangedAt" exact="player.age"/>
+                </do_if>
+              </actions>
+            </cue>
+            <cue name="FinanceStarted" namespace="this" instantiate="true">
+              <conditions><event_object_production_started group="Exchange.$FinanceWatch" research="false"/></conditions>
+              <actions>
+                <set_value name="$Stage" exact="'start'"/>
+                <include_actions ref="FinanceProduction"/>
+              </actions>
+            </cue>
+            <cue name="FinanceFinished" namespace="this" instantiate="true">
+              <conditions><event_object_production_finished group="Exchange.$FinanceWatch" research="false"/></conditions>
+              <actions>
+                <set_value name="$Stage" exact="'finish'"/>
+                <include_actions ref="FinanceProduction"/>
+              </actions>
+            </cue>
+            <cue name="FinanceInterrupted" namespace="this" instantiate="true">
+              <conditions><event_object_production_cancelled group="Exchange.$FinanceWatch" research="false"/></conditions>
+              <actions>
+                <set_value name="$Stage" exact="'cancel'"/>
+                <include_actions ref="FinanceProduction"/>
+              </actions>
+            </cue>
+          </cues>
         </cue>
         <cue name="Clock" namespace="this">
           <delay exact="60s"/>
@@ -5128,6 +5239,7 @@
               <set_value name="Exchange.$Pending" exact="''"/>
               <set_value name="Exchange.$Visible" exact="true"/>
               <set_value name="Exchange.$Scope" exact="0"/>
+              <remove_value name="player.entity.$X4M_Area"/>
             </do_if>
             <do_elseif value="$Command == 'leave'">
               <set_value name="Exchange.$Pending" exact="''"/>
@@ -5221,5 +5333,493 @@
         </cue>
       </cues>
     </cue>
+    <!-- M1 is a read-only comparison. Only the clock opens a window. In a
+         pre-M1 save the first tick establishes a new endpoint, with no history. -->
+    <library name="FinanceAccess" purpose="include_actions">
+      <actions>
+        <!-- After re-enabling, let the clock establish an endpoint before
+             accepting callbacks or publishing a previous interval. -->
+        <set_value name="$FinanceReady" exact="not @Exchange.$FinanceOff and @Exchange.$Finance.$schema == 1 and @Exchange.$Finance.$parameterVersion == 1 and Exchange.$Finance.$minute? and Exchange.$Finance.$through?"/>
+        <set_value name="$Obs" exact="if $FinanceReady and Exchange.$Finance.$minute == Exchange.$Minute then Exchange.$Finance else null"/>
+      </actions>
+    </library>
+    <library name="FinanceOpen" purpose="include_actions">
+      <actions>
+        <include_actions ref="FinanceAccess"/>
+        <set_value name="$Sampling" exact="if not Exchange.$Finance? then not @Exchange.$FinanceOff else $FinanceReady and player.age gt Exchange.$Finance.$through"/>
+        <do_if value="$Sampling">
+          <do_if value="not Exchange.$Finance?">
+            <set_value name="Exchange.$Finance" exact="table[$schema=1,$parameterVersion=1,$serial=0L,$through=player.age,$minute=Exchange.$Minute,$sites=[],$bySite=table[],$firms=table[],$closed=[],$events=[]]"/>
+          </do_if>
+          <set_value name="$Obs" exact="Exchange.$Finance"/>
+          <set_value name="$Obs.$omitted" exact="0"/>
+          <set_value name="$RefreshWatch" exact="not Exchange.$FinanceWatch? or Exchange.$Minute ge Exchange.$Reindex"/>
+          <do_if value="not Exchange.$FinanceWatch?"><create_group groupname="Exchange.$FinanceWatch"/></do_if>
+          <set_value name="$Obs.$from" exact="$Obs.$through"/>
+          <set_value name="$Obs.$through" exact="player.age"/>
+          <set_value name="$Obs.$seconds" exact="((player.age - $Obs.$from) / 1s)f"/>
+          <set_value name="$Obs.$gap" exact="$Obs.$seconds gt 0 and (Exchange.$Minute != $Obs.$minute + 1 or $Obs.$seconds gt 65)"/>
+          <set_value name="$Obs.$minute" exact="Exchange.$Minute"/>
+          <set_value name="$PriorFirms" exact="$Obs.$firms"/>
+          <set_value name="$Obs.$firms" exact="table[]"/>
+          <set_value name="$ObsIDs" exact="[]"/>
+          <!-- Freeze deliveries under their original membership before Targets. -->
+          <do_for_each in="$Obs.$sites" name="$Node">
+            <include_actions ref="FinanceWindow"/>
+          </do_for_each>
+        </do_if>
+      </actions>
+    </library>
+
+    <library name="FinanceEmptyFlow" purpose="include_actions">
+      <actions>
+        <set_value name="$Node.$pending" exact="table[$received=0L,$sent=0L,$eligible=0L,$priced=0L,$free=0L,$exchange=0L,$mission=0L,$internal=0L,$unknown=0L,$duplicates=0,$unlinked=0,$cancelled=0,$starts=0,$finishes=0,$unpaired=0]"/>
+      </actions>
+    </library>
+
+    <library name="FinanceWindow" purpose="include_actions">
+      <actions>
+        <do_if value="not $Node.$pending?"><include_actions ref="FinanceEmptyFlow"/></do_if>
+        <set_value name="$Node.$window" exact="table[$start=(if $Node.$last? then $Obs.$from else player.age),$end=player.age,$issuer=$Node.$issuer,$owner=$Node.$owner,$ware=$Node.$ware,$previousVisible=@$Node.$last.$visible,$active=false,$coveredSec=0.0,$flow=$Node.$pending,$modules=0,$states=table[$running=0,$paused=0,$waiting=0,$full=0,$other=0],$seconds=table[$running=0.0,$paused=0.0,$waiting=0.0,$full=0.0,$other=0.0]]"/>
+        <include_actions ref="FinanceEmptyFlow"/>
+      </actions>
+    </library>
+
+    <library name="FinanceSite" purpose="include_actions">
+      <actions>
+        <set_value name="$Node" exact="@$Obs.$bySite.{$Site}"/>
+        <do_if value="$Node == null">
+          <set_value name="$Obs.$serial" operation="add"/>
+          <set_value name="$Node" exact="table[$key=$Obs.$serial,$ref=$Site,$macro=@$Site.macro,$ware=$Product,$issuer=$I,$owner=$Site.trueowner,$sector=$Site.sector,$joinedAt=player.age,$refs=[],$lines=[],$orders=[],$buckets=[]]"/>
+          <set_value name="$Obs.$bySite.{$Site}" exact="$Node"/>
+          <append_to_list name="$Obs.$sites" exact="$Node"/>
+          <set_value name="$RefreshWatch" exact="true"/>
+          <include_actions ref="FinanceWindow"/>
+        </do_if>
+        <set_value name="$Sample" exact="$Node.$window"/>
+        <do_if value="not $Node.$destroyedAt? and not $Sample.$active">
+          <do_if value="$I == 2"><set_value name="$Obs.$control" exact="$Site"/></do_if>
+          <set_value name="$Sample.$boundary" exact="$Node.$leftAt? or $Node.$ownerChangedAt? or $Node.$issuer != $I or $Node.$owner != $Site.trueowner or $Node.$ware != $Product"/>
+          <do_if value="$Sample.$boundary">
+            <set_value name="$Obs.$firms.{$I}.$changed" exact="true"/>
+            <remove_value name="$Node.$leftAt"/>
+            <set_value name="$Node.$issuer" exact="$I"/>
+            <set_value name="$Node.$owner" exact="$Site.trueowner"/>
+            <set_value name="$Node.$ware" exact="$Product"/>
+            <set_value name="$Node.$joinedAt" exact="player.age"/>
+          </do_if>
+          <set_value name="$Node.$sector" exact="$Site.sector"/>
+          <set_value name="$Sample.$active" exact="true"/>
+          <set_value name="$Sample.$reason" exact="if $Sample.$boundary then 'boundary' else if not $Node.$last? then 'initial' else if $Obs.$gap then 'gap' else if not $Node.$last.$active then 'recovered' else 'sampled'"/>
+          <do_if value="$Sample.$reason == 'sampled'"><set_value name="$Sample.$coveredSec" exact="$Obs.$seconds"/></do_if>
+          <do_if value="(typeof $OnHand).isnumeric and $OnHand ge 0"><set_value name="$Sample.$stock" exact="$OnHand"/></do_if>
+          <do_else><set_value name="$Sample.$stockMissing" exact="'unavailable'"/></do_else>
+          <do_if value="$GoalHere gt 0"><set_value name="$Sample.$target" exact="$GoalHere"/></do_if>
+          <do_else><set_value name="$Sample.$targetMissing" exact="if (typeof $GoalHere).isnumeric then 'noTarget' else 'unavailable'"/></do_else>
+          <do_if value="(typeof $HullHere).isnumeric and $HullHere ge 0"><set_value name="$Sample.$hull" exact="$HullHere"/></do_if>
+          <do_else><set_value name="$Sample.$healthMissing" exact="'unavailable'"/></do_else>
+          <include_actions ref="FinanceOffers"/>
+          <do_if value="$Sample.$coveredSec gt 0 and $Sample.$stock? and $Node.$last.$stock?">
+            <!-- Production, consumption and other changes are still unknown. -->
+            <set_value name="$Sample.$residual" exact="($Sample.$stock)L - $Node.$last.$stock - $Sample.$flow.$received + $Sample.$flow.$sent"/>
+          </do_if>
+          <do_if value="$LinesHere != null"><include_actions ref="FinanceModules"/></do_if>
+          <do_else><set_value name="$Sample.$productionMissing" exact="'unavailable'"/></do_else>
+        </do_if>
+      </actions>
+    </library>
+
+    <!-- A quoted price, an executable offer, a reservation and cargo are
+         different readings. Never subtract a reservation from trade.amount. -->
+    <library name="FinanceOffers" purpose="include_actions">
+      <actions>
+        <set_value name="$BidHere" exact="@$Site.buyprice.{$Product}"/>
+        <do_if value="$BidHere gt 0Cr"><set_value name="$Sample.$bidCt" exact="($BidHere)L"/></do_if>
+        <do_else><set_value name="$Sample.$bidMissing" exact="if (typeof $BidHere).isnumeric then 'noPositiveBid' else 'unavailable'"/></do_else>
+        <do_if value="$Offer gt 0Cr"><set_value name="$Sample.$askCt" exact="($Offer)L"/></do_if>
+        <do_else><set_value name="$Sample.$quoteMissing" exact="if not (typeof $Offer).isnumeric then 'unavailable' else if @$Site.istraderestricted.{$Product} then 'restricted' else 'noPositiveAsk'"/></do_else>
+        <set_value name="$Sample.$subscription" exact="@$Site.hastradesubscription"/>
+        <get_ware_reservation object="$Site" ware="$Product" type="buy" result="$Sample.$inReserved"/>
+        <get_ware_reservation object="$Site" ware="$Product" type="sell" result="$Sample.$outReserved"/>
+        <find_sell_offer result="$OffersHere" seller="$Site" wares="[$Product]" multiple="true"/>
+        <find_buy_offer result="$BidsHere" buyer="$Site" wares="[$Product]" multiple="true"/>
+        <do_for_each in="[$OffersHere,$BidsHere]" name="$QuotesHere" counter="$OfferSide">
+          <set_value name="$KindHere" exact="if $OfferSide == 1 then '$askFree' else '$bidOpen'"/>
+          <do_for_each in="$QuotesHere" name="$LotHere">
+            <do_if value="@$LotHere.amount gt 0 and @$LotHere.ware == $Product">
+              <do_if value="not $Sample.{$KindHere}?"><set_value name="$Sample.{$KindHere}" exact="0L"/></do_if>
+              <set_value name="$Sample.{$KindHere}" operation="add" exact="$LotHere.amount"/>
+            </do_if>
+          </do_for_each>
+        </do_for_each>
+        <do_if value="not $Sample.$askFree?"><set_value name="$Sample.$askFreeMissing" exact="'noPositiveOffer'"/></do_if>
+        <do_if value="not $Sample.$bidOpen?"><set_value name="$Sample.$bidOpenMissing" exact="'noPositiveOffer'"/></do_if>
+        <remove_value name="$OffersHere"/>
+        <remove_value name="$BidsHere"/>
+      </actions>
+    </library>
+
+    <!-- Use component identity, not position in the list or a module macro.
+         A multi-product line contributes once. State durations are sampled
+         estimates, only between consecutive endpoints of the same line. -->
+    <library name="FinanceModules" purpose="include_actions">
+      <actions>
+        <set_value name="$RefsNow" exact="[]"/>
+        <set_value name="$LinesNow" exact="[]"/>
+        <set_value name="$Sample.$production" exact="true"/>
+        <do_for_each in="$LinesHere" name="$Unit">
+          <do_if value="@$Unit.products.{$Product}.exists and not $RefsNow.indexof.{$Unit} and (not $Unit.exists? or $Unit.exists)">
+            <set_value name="$PrevLine" exact="$Node.$refs.indexof.{$Unit}"/>
+            <do_if value="$PrevLine">
+              <set_value name="$LineObs" exact="$Node.$lines.{$PrevLine}"/>
+            </do_if>
+            <do_else>
+              <set_value name="$Obs.$serial" operation="add"/>
+              <set_value name="$LineObs" exact="table[$key=$Obs.$serial,$macro=@$Unit.macro]"/>
+            </do_else>
+            <append_to_list name="$RefsNow" exact="$Unit"/>
+            <append_to_list name="$LinesNow" exact="$LineObs"/>
+            <do_if value="$Sample.$coveredSec le 0"><set_value name="$LineObs.$open" exact="false"/></do_if>
+            <set_value name="$LineObs.$flags" exact="table[$paused=@$Unit.ispaused,$manual=@$Unit.ispausedmanually,$waiting=@$Unit.iswaitingforresources,$full=@$Unit.iswaitingforstorage,$running=@$Unit.isproducing]"/>
+            <set_value name="$Flags" exact="$LineObs.$flags"/>
+            <set_value name="$LineState" exact="if $Flags.$paused or $Flags.$manual then '$paused' else if $Flags.$waiting then '$waiting' else if $Flags.$full then '$full' else if $Flags.$running then '$running' else '$other'"/>
+            <set_value name="$LineObs.$state" exact="$LineState"/>
+            <set_value name="$Sample.$modules" operation="add"/>
+            <set_value name="$Sample.$states.{$LineState}" operation="add"/>
+            <do_if value="$PrevLine and @$Node.$last.$production">
+              <set_value name="$Sample.$seconds.{$LineState}" operation="add" exact="$Sample.$coveredSec"/>
+            </do_if>
+          </do_if>
+        </do_for_each>
+        <set_value name="$Node.$refs" exact="$RefsNow"/>
+        <set_value name="$Node.$lines" exact="$LinesNow"/>
+      </actions>
+    </library>
+
+    <!-- Keep up to 24 real intervals per site. A skipped tick is one coarse
+         interval of its actual length; do not fabricate intermediate samples. -->
+    <library name="FinanceBucket" purpose="include_actions">
+      <actions>
+        <set_value name="$Bucket" exact="@$Node.$buckets.{$Node.$buckets.count}"/>
+        <do_if value="$Bucket == null or $Obs.$gap or $Sample.$boundary or $Bucket.$coarse or $Sample.$end - $Bucket.$start gt 300s">
+          <set_value name="$Bucket" exact="table[$start=$Sample.$start,$coarse=($Obs.$gap or $Sample.$boundary),$issuer=$Sample.$issuer,$owner=$Sample.$owner,$ware=$Sample.$ware,$coveredSec=0.0,$missingSec=0.0,$moduleSec=0.0,$running=0.0,$paused=0.0,$waiting=0.0,$full=0.0,$other=0.0,$received=0L,$sent=0L,$eligible=0L,$priced=0L,$free=0L,$exchange=0L,$mission=0L,$internal=0L,$unknown=0L,$duplicates=0,$unlinked=0,$cancelled=0,$starts=0,$finishes=0,$unpaired=0]"/>
+          <append_to_list name="$Node.$buckets" exact="$Bucket"/>
+          <do_if value="$Node.$buckets.count gt 24"><remove_value name="$Node.$buckets.{1}"/></do_if>
+        </do_if>
+        <set_value name="$Bucket.$end" exact="$Sample.$end"/>
+        <set_value name="$Bucket.$lastStatus" exact="$Sample.$reason"/>
+        <do_if value="$Sample.$residual?">
+          <set_value name="$Bucket.$residual" exact="(if $Bucket.$residual? then $Bucket.$residual else 0L) + $Sample.$residual"/>
+          <set_value name="$Bucket.$reconciledSec" exact="(if $Bucket.$reconciledSec? then $Bucket.$reconciledSec else 0.0) + $Sample.$coveredSec"/>
+        </do_if>
+        <set_value name="$Bucket.$coveredSec" operation="add" exact="$Sample.$coveredSec"/>
+        <set_value name="$Bucket.$missingSec" operation="add" exact="(($Sample.$end - $Sample.$start) / 1s)f - $Sample.$coveredSec"/>
+        <do_for_each in="['$running','$paused','$waiting','$full','$other']" name="$Metric">
+          <set_value name="$Bucket.{$Metric}" operation="add" exact="$Sample.$seconds.{$Metric}"/>
+          <set_value name="$Bucket.$moduleSec" operation="add" exact="$Sample.$seconds.{$Metric}"/>
+        </do_for_each>
+        <do_for_each in="['$received','$sent','$eligible','$priced','$free','$exchange','$mission','$internal','$unknown','$duplicates','$unlinked','$cancelled','$starts','$finishes','$unpaired']" name="$Metric">
+          <set_value name="$Bucket.{$Metric}" operation="add" exact="$Sample.$flow.{$Metric}"/>
+        </do_for_each>
+      </actions>
+    </library>
+
+    <library name="FinanceClose" purpose="include_actions">
+      <actions>
+        <set_value name="$KeepSites" exact="[]"/>
+        <do_for_each in="$Obs.$sites" name="$Node">
+          <set_value name="$Sample" exact="$Node.$window"/>
+          <set_value name="$FacilityObs" exact="$Node.$ref"/>
+          <do_if value="not $Sample.$active">
+            <set_value name="$Sample.$reason" exact="if $Node.$destroyedAt? or @$FacilityObs.iswreck then 'destroyed' else if $Node.$leftAt? then 'departed' else if not @$FacilityObs.exists then 'missing' else if not $FacilityObs.isoperational then 'offline' else if $FacilityObs.trueowner != $Node.$owner or $FacilityObs.originalproduct != $Node.$ware then 'boundary' else 'absent'"/>
+            <set_value name="$Sample.$boundary" exact="$Sample.$reason == 'boundary'"/>
+            <do_if value="$Sample.$boundary"><set_value name="$Node.$leftAt" exact="player.age"/></do_if>
+          </do_if>
+          <do_if value="@$Obs.$control == $FacilityObs and ($Node.$leftAt? or $Node.$issuer != 2 or $Sample.$reason == 'destroyed')"><remove_value name="$Obs.$control"/></do_if>
+          <do_if value="$Node.$ownerChangedAt?">
+            <set_value name="$Sample.$ownerChangedAt" exact="$Node.$ownerChangedAt"/>
+            <set_value name="$Sample.$boundary" exact="true"/>
+            <remove_value name="$Node.$ownerChangedAt"/>
+          </do_if>
+          <set_value name="$Sample.$visible" exact="@$FacilityObs.exists and @$FacilityObs.isknown and not @$FacilityObs.coverowner"/>
+          <do_if value="$Sample.$reason != @$Node.$last.$reason"><set_value name="$Node.$since" exact="player.age"/></do_if>
+          <do_if value="$Sample.$reason != 'departed'"><include_actions ref="FinanceBucket"/></do_if>
+          <do_if value="not @$Sample.$production">
+            <do_for_each in="$Node.$lines" name="$LineObs"><set_value name="$LineObs.$open" exact="false"/></do_for_each>
+          </do_if>
+          <set_value name="$Node.$last" exact="$Sample"/>
+          <remove_value name="$Node.$window"/>
+          <do_if value="$Sample.$reason == 'destroyed'">
+            <append_to_list name="$Obs.$closed" exact="table[$key=$Node.$key,$joinedAt=$Node.$joinedAt,$leftAt=(if $Node.$destroyedAt? then $Node.$destroyedAt else player.age),$last=$Sample,$buckets=$Node.$buckets]"/>
+            <do_if value="$Obs.$closed.count gt 24"><remove_value name="$Obs.$closed.{1}"/></do_if>
+            <set_value name="$RefreshWatch" exact="true"/>
+          </do_if>
+          <do_else>
+            <append_to_list name="$KeepSites" exact="$Node"/>
+            <set_value name="$OpenRefs" exact="[]"/>
+            <do_for_each in="$Node.$orders" name="$Cursor">
+              <do_if value="@$Cursor.$ref.exists">
+                <!-- An amount accumulated while the site belonged to another
+                     owner cannot be assigned on its return. A split with the
+                     same owner and ware keeps continuous order cursors. -->
+                <do_if value="$Sample.$boundary and ($Sample.$ownerChangedAt? or not $Sample.$active or $Sample.$owner != $Node.$owner or $Sample.$ware != $Node.$ware)">
+                  <set_value name="$Cursor.$broken" exact="true"/>
+                </do_if>
+                <do_elseif value="$Obs.$gap and not $Cursor.$broken">
+                  <!-- A live order may have progressed without a callback
+                       while disabled. Only later increments are observable. -->
+                  <set_value name="$ResumeQty" exact="@$Cursor.$ref.transferredamount"/>
+                  <do_if value="not (typeof $ResumeQty).isnumeric or $ResumeQty lt $Cursor.$high or $ResumeQty != ($ResumeQty)L or ($Cursor.$cancelled and $ResumeQty gt $Cursor.$high)">
+                    <set_value name="$Cursor.$broken" exact="true"/>
+                  </do_if>
+                  <do_elseif value="$ResumeQty gt $Cursor.$high">
+                    <set_value name="$Cursor.$high" exact="($ResumeQty)L"/>
+                    <set_value name="$Cursor.$rebasedAt" exact="player.age"/>
+                  </do_elseif>
+                </do_elseif>
+                <append_to_list name="$OpenRefs" exact="$Cursor"/>
+              </do_if>
+            </do_for_each>
+            <set_value name="$Node.$orders" exact="$OpenRefs"/>
+            <do_if value="$Sample.$reason == 'recovered'"><set_value name="$RefreshWatch" exact="true"/></do_if>
+          </do_else>
+          <do_if value="$Sample.$reason != 'destroyed' and not $Node.$leftAt? and $Obs.$firms.{$Node.$issuer}?">
+            <set_value name="$Cohort" exact="$Obs.$firms.{$Node.$issuer}"/>
+            <append_to_list name="$Cohort.$members" exact="$Node.$key"/>
+            <do_if value="$Sample.$active"><append_to_list name="$Cohort.$active" exact="$Node.$key"/></do_if>
+            <do_if value="$Sample.$askCt?"><append_to_list name="$Cohort.$quoted" exact="$Node.$key"/></do_if>
+            <do_if value="$Sample.$bidCt?"><append_to_list name="$Cohort.$bids" exact="$Node.$key"/></do_if>
+            <do_if value="$Sample.$askFree?"><append_to_list name="$Cohort.$offered" exact="$Node.$key"/></do_if>
+            <do_if value="$Sample.$stock?"><append_to_list name="$Cohort.$stored" exact="$Node.$key"/></do_if>
+            <do_if value="$Sample.$target?"><append_to_list name="$Cohort.$targets" exact="$Node.$key"/></do_if>
+            <do_if value="$Sample.$hull?"><append_to_list name="$Cohort.$health" exact="$Node.$key"/></do_if>
+            <do_if value="not $Sample.$boundary and $Sample.$flow.$received + $Sample.$flow.$sent gt 0"><append_to_list name="$Cohort.$trading" exact="$Node.$key"/></do_if>
+            <do_if value="@$Sample.$production">
+              <append_to_list name="$Cohort.$production" exact="$Node.$key"/>
+              <do_for_each in="$Node.$lines" name="$LineObs">
+                <append_to_list name="$Cohort.$modules" exact="$LineObs.$key"/>
+                <do_if value="$LineObs.$state == '$running'"><append_to_list name="$Cohort.$running" exact="$LineObs.$key"/></do_if>
+              </do_for_each>
+            </do_if>
+          </do_if>
+        </do_for_each>
+        <set_value name="$Obs.$sites" exact="$KeepSites"/>
+        <do_if value="$RefreshWatch">
+          <clear_group group="Exchange.$FinanceWatch"/>
+          <set_value name="$Obs.$bySite" exact="table[]"/>
+          <do_for_each in="$KeepSites" name="$Node">
+            <do_if value="$Node.$ref != null"><set_value name="$Obs.$bySite.{$Node.$ref}" exact="$Node"/></do_if>
+            <do_if value="@$Node.$ref.exists"><add_to_group groupname="Exchange.$FinanceWatch" object="$Node.$ref"/></do_if>
+          </do_for_each>
+        </do_if>
+        <do_for_each in="$ObsIDs" name="$ObsID">
+          <set_value name="$Cohort" exact="$Obs.$firms.{$ObsID}"/>
+          <set_value name="$Prior" exact="@$PriorFirms.{$ObsID}"/>
+          <do_for_each in="['$members','$active','$quoted','$bids','$offered','$stored','$targets','$health','$production','$modules','$running','$trading']" name="$Channel">
+            <set_value name="$Cohort.$same.{$Channel}" exact="$Prior != null and $Cohort.{$Channel}.count == $Prior.{$Channel}.count"/>
+            <do_if value="$Cohort.$same.{$Channel}">
+              <do_for_each in="$Cohort.{$Channel}" name="$ObsKey">
+                <do_if value="not $Prior.{$Channel}.indexof.{$ObsKey}"><set_value name="$Cohort.$same.{$Channel}" exact="false"/></do_if>
+              </do_for_each>
+            </do_if>
+          </do_for_each>
+          <set_value name="$Cohort.$memberVersion" exact="if $Prior == null then 1 else $Prior.$memberVersion + (if $Cohort.$same.$members and not @$Cohort.$changed then 0 else 1)"/>
+        </do_for_each>
+        <remove_value name="$PriorFirms"/>
+      </actions>
+    </library>
+    <!-- The production event identifies a module and ware, never a quantity.
+         Count paired cycles only; distinguish a late/duplicate finish. -->
+    <library name="FinanceProduction" purpose="include_actions">
+      <actions>
+        <include_actions ref="FinanceAccess"/>
+        <set_value name="$Node" exact="@$Obs.$bySite.{event.object}"/>
+        <set_value name="$Index" exact="@$Node.$refs.indexof.{event.param}"/>
+        <do_if value="$Index gt 0 and @$Node.$last.$production and not $Node.$destroyedAt? and not $Node.$leftAt? and not $Node.$ownerChangedAt?">
+          <set_value name="$LineObs" exact="$Node.$lines.{$Index}"/>
+          <do_if value="not @event.object.isknown or @event.object.coverowner"><set_value name="$Node.$pending.$hidden" exact="true"/></do_if>
+          <do_if value="$Stage == 'cancel'">
+            <!-- Cancellation uses param2 for the research flag. -->
+            <do_if value="not @event.param2 and (not event.param3? or @event.param3.indexof.{$Node.$ware})"><set_value name="$LineObs.$open" exact="false"/></do_if>
+          </do_if>
+          <do_elseif value="not @event.param3 and event.param2 == $Node.$ware and event.object.trueowner == $Node.$owner">
+            <do_if value="$Stage == 'start'">
+              <do_if value="not @$LineObs.$open">
+                <set_value name="$Node.$pending.$starts" operation="add"/>
+                <set_value name="$LineObs.$startedAt" exact="player.age"/>
+                <set_value name="$LineObs.$open" exact="true"/>
+              </do_if>
+            </do_if>
+            <do_elseif value="@$LineObs.$open and player.age gt $LineObs.$startedAt">
+              <set_value name="$LineObs.$open" exact="false"/>
+              <set_value name="$Node.$pending.$finishes" operation="add"/>
+            </do_elseif>
+            <do_else><set_value name="$Node.$pending.$unpaired" operation="add"/></do_else>
+          </do_elseif>
+        </do_if>
+      </actions>
+    </library>
+
+    <!-- X4's completed notification can carry the deal in either slot.
+         Never credit an offer, even if it has a transferredamount of its own. -->
+    <library name="FinanceNotice" purpose="include_actions">
+      <actions>
+        <do_if value="$Obs != null">
+          <set_value name="$FirstOrder" exact="@event.param.exists and @event.param.isorder and not @event.param.isoffer"/>
+          <set_value name="$SecondOrder" exact="@event.param2.exists and @event.param2.isorder and not @event.param2.isoffer"/>
+          <set_value name="$DealRef" exact="if $FirstOrder then event.param else if $SecondOrder then event.param2 else null"/>
+          <set_value name="$OtherRef" exact="if $FirstOrder then @event.param2 else @event.param"/>
+          <set_value name="$Conflict" exact="$FirstOrder and $SecondOrder and event.param != event.param2"/>
+          <do_if value="$DealRef != null and @$OtherRef.exists and @$OtherRef.isoffer">
+            <set_value name="$Conflict" exact="(@$OtherRef.ware and $OtherRef.ware != @$DealRef.ware) or (@$OtherRef.buyer and $OtherRef.buyer != @$DealRef.buyer) or (@$OtherRef.seller and $OtherRef.seller != @$DealRef.seller)"/>
+          </do_if>
+          <set_value name="$Trace" exact="if $DealRef != null then $DealRef else if @event.param.exists or not @event.param2.exists then @event.param else @event.param2"/>
+          <set_value name="$Buyer" exact="@$Trace.buyer"/>
+          <set_value name="$Seller" exact="@$Trace.seller"/>
+          <set_value name="$Good" exact="@$Trace.ware"/>
+          <set_value name="$Obs.$serial" operation="add"/>
+          <do_all exact="2" counter="$Side">
+            <set_value name="$Endpoint" exact="if $Side == 1 then $Buyer else $Seller"/>
+            <set_value name="$Partner" exact="if $Side == 1 then $Seller else $Buyer"/>
+            <set_value name="$Node" exact="@$Obs.$bySite.{$Endpoint}"/>
+            <do_if value="$Node != null and not $Node.$leftAt? and ($Good == null or $Good == $Node.$ware) and ($Side == 1 or $Buyer != $Seller)">
+              <include_actions ref="FinanceTransfer"/>
+            </do_if>
+          </do_all>
+        </do_if>
+      </actions>
+    </library>
+
+    <library name="FinanceTransfer" purpose="include_actions">
+      <actions>
+        <set_value name="$Flow" exact="$Node.$pending"/>
+        <do_if value="not @$Endpoint.isknown or @$Endpoint.coverowner"><set_value name="$Flow.$hidden" exact="true"/></do_if>
+        <set_value name="$Raw" exact="@$DealRef.transferredamount"/>
+        <set_value name="$Evidence" exact="table[$event=$Obs.$serial,$source='galaxy',$slot=(if $FirstOrder then 1 else if $SecondOrder then 2 else 0),$site=$Node.$key,$issuer=$Node.$issuer,$ware=$Good,$at=player.age,$inbound=($Side == 1),$cancel=$Cancelled,$raw=$Raw,$destroyed=@$DealRef.destroyedamount,$delta=0L,$reason='unlinked']"/>
+        <do_if value="$Conflict or $DealRef == null or $Good == null or $Buyer == null or $Seller == null or $Buyer == $Seller">
+          <set_value name="$Evidence.$reason" exact="if $Conflict then 'conflict' else if $DealRef == null then 'noOrder' else 'incomplete'"/>
+        </do_if>
+        <do_elseif value="not (typeof $Raw).isnumeric or $Raw lt 0 or $Raw != ($Raw)L">
+          <set_value name="$Evidence.$reason" exact="'quantity'"/>
+        </do_elseif>
+        <do_else>
+          <!-- Keep live references across samples and loads. Never merge
+               independent orders by station, second, ware or amount. -->
+          <set_value name="$Cursor" exact="null"/>
+          <do_for_each in="$Node.$orders" name="$SavedOrder">
+            <do_if value="$SavedOrder.$ref == $DealRef"><set_value name="$Cursor" exact="$SavedOrder"/></do_if>
+          </do_for_each>
+          <do_if value="$Cursor == null and $Node.$orders.count lt 64">
+            <set_value name="$Cursor" exact="table[$ref=$DealRef,$number=$Obs.$serial,$buyer=$Buyer,$seller=$Seller,$ware=$Good,$high=0L,$cancelled=false,$broken=false]"/>
+            <append_to_list name="$Node.$orders" exact="$Cursor"/>
+          </do_if>
+          <do_if value="$Cursor == null">
+            <set_value name="$Evidence.$reason" exact="'cursorLimit'"/>
+          </do_if>
+          <do_else>
+            <set_value name="$Evidence.$order" exact="$Cursor.$number"/>
+            <set_value name="$Evidence.$previous" exact="$Cursor.$high"/>
+            <do_if value="$Cursor.$broken or $Cursor.$buyer != $Buyer or $Cursor.$seller != $Seller or $Cursor.$ware != $Good or $Raw lt $Cursor.$high or ($Cursor.$cancelled and $Raw gt $Cursor.$high)">
+              <!-- A reset needs a new deal reference. Quarantine this generation. -->
+              <set_value name="$Cursor.$broken" exact="true"/>
+              <set_value name="$Evidence.$reason" exact="'reset'"/>
+            </do_if>
+            <do_elseif value="$Node.$destroyedAt? or $Node.$ownerChangedAt? or @$Endpoint.trueowner != $Node.$owner or @$Endpoint.originalproduct != $Good">
+              <set_value name="$Cursor.$broken" exact="true"/>
+              <set_value name="$Evidence.$reason" exact="'boundary'"/>
+            </do_elseif>
+            <do_else>
+              <set_value name="$Evidence.$delta" exact="($Raw)L - $Cursor.$high"/>
+              <set_value name="$Cursor.$high" exact="$Raw"/>
+              <do_if value="$Evidence.$delta gt 0"><include_actions ref="FinanceClassify"/></do_if>
+              <do_elseif value="$Cancelled and not $Cursor.$cancelled">
+                <set_value name="$Evidence.$reason" exact="'cancel'"/>
+              </do_elseif>
+              <do_elseif value="$Evidence.$event == $Cursor.$number">
+                <set_value name="$Evidence.$reason" exact="'noTransfer'"/>
+              </do_elseif>
+              <do_else>
+                <set_value name="$Evidence.$reason" exact="'repeat'"/>
+                <set_value name="$Flow.$duplicates" operation="add"/>
+              </do_else>
+              <do_if value="$Cancelled and not $Cursor.$cancelled">
+                <set_value name="$Cursor.$cancelled" exact="true"/>
+                <set_value name="$Flow.$cancelled" operation="add"/>
+              </do_if>
+            </do_else>
+          </do_else>
+        </do_else>
+        <do_if value="$Evidence.$delta == 0 and $Evidence.$reason != 'repeat' and $Evidence.$reason != 'cancel' and $Evidence.$reason != 'noTransfer'">
+          <set_value name="$Flow.$unlinked" operation="add"/>
+        </do_if>
+        <append_to_list name="$Obs.$events" exact="$Evidence"/>
+        <do_if value="$Obs.$events.count gt 64"><remove_value name="$Obs.$events.{1}"/></do_if>
+      </actions>
+    </library>
+
+    <!-- These are primary-ware pieces and price coverage. No native payment
+         has been verified. Never multiply the raw quote into cash or P&L. -->
+    <library name="FinanceClassify" purpose="include_actions">
+      <actions>
+        <set_value name="$DeltaQty" exact="$Evidence.$delta"/>
+        <do_if value="$Side == 1"><set_value name="$Flow.$received" operation="add" exact="$DeltaQty"/></do_if>
+        <do_else><set_value name="$Flow.$sent" operation="add" exact="$DeltaQty"/></do_else>
+        <set_value name="$Evidence.$buyFree" exact="@$DealRef.buyfree or (@$OtherRef.exists and @$OtherRef.buyfree)"/>
+        <set_value name="$Evidence.$sellFree" exact="@$DealRef.sellfree or (@$OtherRef.exists and @$OtherRef.sellfree)"/>
+        <set_value name="$Evidence.$exchange" exact="@$DealRef.iswareexchange or @$DealRef.iscrewexchange or (@$OtherRef.exists and (@$OtherRef.iswareexchange or @$OtherRef.iscrewexchange))"/>
+        <set_value name="$Evidence.$mission" exact="@$DealRef.ismission or (@$OtherRef.exists and @$OtherRef.ismission)"/>
+        <do_if value="@$DealRef.unitprice gt 0Cr"><set_value name="$Evidence.$unitCt" exact="($DealRef.unitprice)L"/></do_if>
+        <set_value name="$OtherSite" exact="@$Obs.$bySite.{$Partner}"/>
+        <set_value name="$Uncertain" exact="not @$Partner.trueowner or $Partner.trueowner == faction.ownerless or @$Partner.coverowner or not (@$Partner.isknown or @$Partner.isplayerowned) or ($OtherSite != null and ($OtherSite.$leftAt? or $OtherSite.$destroyedAt? or $OtherSite.$ownerChangedAt? or $OtherSite.$owner != $Partner.trueowner))"/>
+        <set_value name="$CompleteFlags" exact="$DealRef.buyfree? and $DealRef.sellfree? and $DealRef.iswareexchange? and $DealRef.iscrewexchange? and $DealRef.ismission?"/>
+        <set_value name="$CategoryKey" exact="if $Evidence.$exchange then '$exchange' else if $Evidence.$mission then '$mission' else if $Evidence.$buyFree or $Evidence.$sellFree then '$free' else if $Uncertain then '$unknown' else if @$OtherSite.$issuer == $Node.$issuer then '$internal' else if not $CompleteFlags or ($OtherSite == null and $Partner.trueowner == $Node.$owner) then '$unknown' else '$eligible'"/>
+        <set_value name="$Evidence.$reason" exact="$CategoryKey"/>
+        <set_value name="$Flow.{$CategoryKey}" operation="add" exact="$DeltaQty"/>
+        <do_if value="$CategoryKey == '$eligible' and $Evidence.$unitCt?"><set_value name="$Flow.$priced" operation="add" exact="$DeltaQty"/></do_if>
+      </actions>
+    </library>
+    <!-- Only the selected in-game profile receives these scalar values.
+         Recheck visibility on read as well as at the observation endpoint. -->
+    <library name="FinanceSummary" purpose="include_actions">
+      <actions>
+        <set_value name="$Summary" exact="table[$schema=$Obs.$schema,$parameterVersion=$Obs.$parameterVersion,$asOf=($Obs.$through / 1s)i,$seconds=$Obs.$seconds,$gap=$Obs.$gap,$sites=0,$active=0,$offline=0,$missing=0,$boundary=0,$covered=0.0,$quoted=0,$restricted=0,$unreadable=0,$stored=0,$stock=0L,$targets=0,$production=0,$modules=0,$running=0,$waiting=0,$paused=0,$full=0,$received=0L,$sent=0L,$eligible=0L,$priced=0L,$free=0L,$exchange=0L,$mission=0L,$internal=0L,$unknown=0L,$unlinked=0,$duplicates=0,$finishes=0,$unpaired=0]"/>
+        <do_for_each in="$Obs.$sites" name="$Node">
+          <set_value name="$Sample" exact="$Node.$last"/>
+          <do_if value="$Node.$issuer == Exchange.$Pick and not $Node.$leftAt? and $Sample.$visible and @$Node.$ref.exists and @$Node.$ref.isknown and not @$Node.$ref.coverowner">
+            <set_value name="$Summary.$sites" operation="add"/>
+            <do_if value="$Sample.$previousVisible"><set_value name="$Summary.$covered" operation="add" exact="$Sample.$coveredSec"/></do_if>
+            <do_if value="$Sample.$boundary or $Node.$ownerChangedAt? or $Node.$owner != @$Node.$ref.trueowner or $Node.$ware != @$Node.$ref.originalproduct">
+              <set_value name="$Summary.$boundary" operation="add"/>
+            </do_if>
+            <do_elseif value="not @$Sample.$flow.$hidden">
+              <do_for_each in="['$received','$sent','$eligible','$priced','$free','$exchange','$mission','$internal','$unknown','$duplicates','$unlinked','$finishes','$unpaired']" name="$Metric">
+                <set_value name="$Summary.{$Metric}" operation="add" exact="$Sample.$flow.{$Metric}"/>
+              </do_for_each>
+            </do_elseif>
+            <do_if value="$Sample.$active">
+              <set_value name="$Summary.$active" operation="add"/>
+              <do_if value="$Sample.$askCt?"><set_value name="$Summary.$quoted" operation="add"/></do_if>
+              <do_if value="@$Sample.$quoteMissing == 'restricted'"><set_value name="$Summary.$restricted" operation="add"/></do_if>
+              <do_if value="@$Sample.$quoteMissing == 'unavailable'"><set_value name="$Summary.$unreadable" operation="add"/></do_if>
+              <do_if value="$Sample.$stock?">
+                <set_value name="$Summary.$stored" operation="add"/>
+                <set_value name="$Summary.$stock" operation="add" exact="$Sample.$stock"/>
+              </do_if>
+              <do_if value="$Sample.$target?"><set_value name="$Summary.$targets" operation="add"/></do_if>
+              <do_if value="@$Sample.$production">
+                <set_value name="$Summary.$production" operation="add"/>
+                <set_value name="$Summary.$modules" operation="add" exact="$Sample.$modules"/>
+                <do_for_each in="['$running','$waiting','$paused','$full']" name="$Metric">
+                  <set_value name="$Summary.{$Metric}" operation="add" exact="$Sample.$states.{$Metric}"/>
+                </do_for_each>
+              </do_if>
+            </do_if>
+            <do_elseif value="$Sample.$reason == 'offline'"><set_value name="$Summary.$offline" operation="add"/></do_elseif>
+            <do_else><set_value name="$Summary.$missing" operation="add"/></do_else>
+          </do_if>
+        </do_for_each>
+        <set_value name="$Packet.$observation" exact="$Summary"/>
+      </actions>
+    </library>
   </cues>
 </mdscript>

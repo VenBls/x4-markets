@@ -4,6 +4,7 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const target=new URL('../extension/x4m_exchange/md/x4m_exchange.xml',import.meta.url);
 import {createSandbox} from './md-sandbox.mjs';
+import {observationTests,observationExample} from './observation-fixtures.mjs';
 import {machineFixture} from './machine-fixture.mjs';
 const {makeWorld,cache}=createSandbox(readFileSync(target,'utf8'),assert);
 // Rebuild a minimal world from the bundled, anonymous station groups. The aggregate
@@ -1384,12 +1385,18 @@ for(const [i,tape] of replay.entries())test('catalogue built from '+tape.id+' re
   assert.ok(x.$Stocks.every(k=>(x.$Book[k-1].$shares||0)===10000*x.$Book[k-1].$sites.length));
   assert.deepEqual(items.filter(s=>s.$code.startsWith('XEN-')).map(s=>s.$code),['XEN-07','XEN-K','XEN-S','XEN-IX','XEN-CR']);
   assert.ok(items.filter(s=>s.$code.startsWith('XEN-')).every(s=>!s.$open)); // No XEN observations in this replay.
+  const pilot=x.$Finance.$sites;
+  const hull=tape.firms.find(f=>f.owner==='argon'&&f.product==='hullparts');
+  assert.deepEqual(pilot.filter(n=>n.$ware===w.ware.hullparts).map(n=>n.$ref.idcode).sort(),[...hull.sites].sort());
+  assert.equal(pilot.length,hull.sites.length+1);
+  assert.equal(x.$Finance.$control.originalproduct,w.ware.energycells);
   for(const f of tape.firms){
     const item=items.find(s=>s.$code===f.code);assert.ok(item,f.code);
     assert.equal(item.$good,f.good);assert.equal(items.filter(z=>z.$kind===1&&z.$code.startsWith(f.code)).reduce((n,z)=>n+z.$samples,0),f.sites.length);
   }
   const foreign=items.find(s=>s.$code.startsWith('TER-')&&s.$kind===1);
   w.cmd('select',foreign.$id);assert.equal(w.packet().$selected,foreign.$id);
+  assert.equal(w.packet().$observation,undefined);
   assert.equal(items.filter(s=>s.$bars).length,1);assert.equal(x.$Regions.length,14);
   const s=w.book()[foreign.$id-1];
   w.step(17);assert.ok(s.$active);
@@ -1576,6 +1583,7 @@ test('OHLC extrema and independent 3/6/15/30 minute histories exceed MACD warm-u
   }
   assert.equal(w.packet().$items.filter(item=>item.$periods).length,1);
 });
+observationTests(test,readFileSync(target,'utf8'));
 console.log(count+' MD fixture scenarios passed, '+cache.size+' expression forms parsed. No X4 runtime involved.');
 if(process.argv.includes('--fixture')){
   const w=priorAccount();
@@ -1595,6 +1603,7 @@ if(process.argv.includes('--fixture')){
   assert.equal(w.packet().$holding,2,'UI replay needs a spot and a short position');
   writeFileSync(new URL('packet.lua',out),'return '+lua(w.packet())+'\n');
   const emit=(file,w)=>writeFileSync(new URL(file+'.lua',out),'return '+lua(w.packet())+'\n');
+  emit('observation',observationExample(makeWorld));
   const position=picture();
   emit('empty-account',makeWorld());
   const top=makeWorld();

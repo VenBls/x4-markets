@@ -21,6 +21,7 @@ end
 function GetNPCBlackboard(id,key)
   assert(id==404)
   if key=="$X4M_HQ" then return mapRef end
+  if key=="$X4M_Area" then return nil end
   assert(key=="$X4M_Exchange_Snapshot");return packet
 end
 dofile("extension/x4m_exchange/ui/locale.lua")
@@ -53,6 +54,28 @@ local function scan()
   for s,_ in pairs(buttons)do englishOnly(s) end
 end
 scan()
+do
+  loadPacket("observation")
+  click("3/"..L("公司详情"));click("6/"..L("展开资料"))
+  local pages={}
+  local nextPage="2/"..L("资料下页")
+  repeat
+    scan();assert(ui.page==7 and #pages<20)
+    pages[#pages+1]=table.concat(labels,"\n")
+    if not buttons[nextPage] or not buttons[nextPage].active then break end
+    click(nextPage)
+  until false
+  local text=table.concat(pages,"\n")
+  for _,s in ipairs(language==44 and {"Known pilot sites","Running 2/3","Awaiting inputs 1","no positive ask 1",
+      "Priced external units 30/50","Payments unverified"} or
+      {"实物观测","运行模块 2/3","等原料 1","无正卖价 1","外部交付有价件数 30/50","收付款未核验"})do
+    assert(text:find(s,1,true),s)
+  end
+  click("2/"..L("逐站账本"),"scope");scan()
+  assert(has(language==44 and "Stock change after flows 0 units" or "库存变动扣除收发后 0 件"))
+  assert(has(language==44 and "Out 50    Repeats 1" or "发 50    重复通知 1"))
+  click(L("返回资料"),"scope");click(L("返回交易台"))
+end
 for _,name in ipairs({"full","position","added","xenon","historic","max-rank","first-quote"})do
   loadPacket(name)
   for _,s in ipairs(ui.data.items)do

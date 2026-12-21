@@ -4,10 +4,12 @@
 
 | 交接项 | 当前记录 |
 |---|---|
-| 编制日期与代码基线 | 2026-12-21，`main` 的 `5212a0f`，游戏内扩展 1.21，X4 9.00 |
-| 计划状态 | **设计待实施**。本次交接只新增文档和入口。1.22～2.00 是建议的交付顺序，未发布，未承诺日期 |
-| 第一个可合入的改动 | M1 先为船体部件厂建立与报价分开的实物观测，记录覆盖率、缺报和重复通知。新结果暂时只供对照 |
-| 同期优先风险 | R1～R3 先在离线测试固定超股本、双向逐仓穿仓、上市后提款三组反例。风险处置可以先于估值切换发布 |
+| 编制日期与代码基线 | 2026-12-21，扩展 1.21 基线 `5212a0f`，计划书 `c5a203c`，X4 9.00 |
+| 计划状态 | **M1 五步均已实现并通过离线检查，实机验收未完成。** 源码为 1.22 开发版，尚未发布。见[五步完成清单](#m1)。M2～M9 尚未开始 |
+| 开发顺序 | **M1～M9 优先完成 X4 游戏内 MOD。** 功能、交互、存读档和验收以默认游戏包为准。网页开发暂停，整条路线图在游戏内验收后再迁移表现和交互 |
+| 当前交付 | 阿贡船体部件站群和一座能源厂按通道观测，游戏内可查看已发现站点的摘要。见 [O01～O06 离线结果](finance-validation.md#m1)和[可复算的合成报告](../evidence/observation-m1.json) |
+| 下一个检查点 | 在隔离测试局运行[独立探针 101](development.md#probe)，核对一笔可控交付的双方实存、两路通知和读档前后订单引用，再测远区 NPC 与 SETA |
+| 同期优先风险 | [R1～R4](finance-validation.md#baseline)已固定。R1～R3 尚未修复；R4 在新观测中分离停报与停运。现行定价和结算继续沿用 1.21 |
 | 首批产业 | 能量电池、矿石、精炼金属、甲烷、石墨烯、船体部件、船厂。用 Teladi 合金路线检验替代生产 |
 | 暂不扩大 | 新衍生品、更多杠杆档位、货币政策、跨玩家交易、直接支配原版派系资金 |
 | 交接方式 | 每次合入更新本文末尾的状态表、验收编号和证据路径。改变公式时同步更新两份附录和参数版本 |
@@ -22,7 +24,7 @@
 
 | 要做的事 | 首先阅读 | 应交付的结果 |
 |---|---|---|
-| 开始第一个开发迭代 | 本文第 3～5 节、[首轮观测](finance-validation.md#observe) | 独立于价格的站点观测、缺数原因、离线反例和实机检查表 |
+| 继续 M1 验收 | [五步完成清单](#m1)、[首轮观测](finance-validation.md#observe)、[接班记录](#log) | 同一试验的匿名覆盖表、差异解释和仍需禁用的通道 |
 | 实现企业会计 | [资产与账本](finance-model.md#accounts)、[交付分类](finance-model.md#flows) | 每站和合并层面的数量账、成本账、经营报表及勾稽关系 |
 | 实现产业链 | [配方和产能](finance-model.md#production)、[需求分配](finance-model.md#network) | 用料清单、瓶颈、区域需求和供应上限 |
 | 接管股价 | [预测](finance-model.md#forecast)、[估值与定价](finance-model.md#valuation)、[算例](finance-model.md#example) | 新旧价格并行、归因记录、误差与偏差说明 |
@@ -33,7 +35,7 @@
 
 运行时以 [MD 主脚本](../extension/x4m_exchange/md/x4m_exchange.xml) 为准，Lua 显示快照并提交意图。[玩家手册](../extension/README.md) 解释现行规则。[市场说明](market-118.md) 包含后续更新的机构机制。[早期研究](../RESEARCH-STATIONS.md) 和 [单站设计](market-design.md) 提供证据与备选方案。独立网页原型存在不同的成交和估值规则，不能用来确认 1.21 的账本行为。
 
-当前每个游戏分钟的主链路为 `ProcessTick → 必要时 Targets → ReadEconomy → OperationsWire → PriceBook → SettlePortfolio → 到期时 PublicReport`。站点目录约 15 分钟重建一次，席位约 10 分钟披露一次。保留真实归属、总部与上市地的独立含义，保留暂停、SETA、休市、熔断、转板、贷款、旧持仓和中英文菜单的兼容性。
+1.21 每个游戏分钟的主链路为 `ProcessTick → 必要时 Targets → ReadEconomy → OperationsWire → PriceBook → SettlePortfolio → 到期时 PublicReport`。站点目录约 15 分钟重建一次，席位约 10 分钟披露一次。1.22 在 `Targets` 前冻结观测窗口，在 `ReadEconomy` 内分通道采样并结转。保留真实归属、总部与上市地的独立含义，保留暂停、SETA、休市、熔断、转板、贷款、旧持仓和中英文菜单的兼容性。
 
 ### 2.1 已知问题及优先级
 
@@ -60,15 +62,17 @@
 | 派系、行业、全市场指数 | 继续用同一批成分股的期初市值加权，增发、转板、拆股、除息另做连续性处理 |
 | 机构与新闻 | 机构使用已可见的财报和滞后披露，调仓受可用现金和可流通股约束。新闻只解释事件和预期差 |
 | 期货、汇率、国力对比 | 继续分别使用商品、汇率和实体统计。标明模拟口径，企业市值不可与同一批设施和存货再相加作为融资来源 |
-| 游戏端与可选网页 | 共用 MD 账本。资料缺失时允许显示旧快照时间。不开网页也能完整推进，钱包操作仍只在游戏内明确确认 |
+| 游戏内交易台 | MD 维护本局行情与账本，Lua 负责双语菜单、资料和操作确认。默认包独立完成全部流程。钱包操作只在游戏内明确确认 |
 
 ## 3. 里程碑与交付顺序
 
-按验收结果推进。M1～M5 采集和计算，M6 比较报价，M7 解决可交易性，M8 分配收益，M9 发布。下表的测试编号在[验收矩阵](finance-validation.md#checks)中定义。版本列仅用于排期讨论，允许拆成多个小版本。
+按验收结果推进。M1～M5 采集和计算，M6 比较报价，M7 解决可交易性，M8 分配收益，M9 验收游戏包。下表的测试编号在[验收矩阵](finance-validation.md#checks)中定义。版本列仅用于排期讨论，允许拆成多个小版本。
+
+**每个里程碑都以默认扩展为交付物。** 玩家需要查看的依据、执行的操作和异常提示，在对应阶段就落实到 X4 的中英文菜单。不开浏览器、不运行本机助手也能走完流程。网页交易台、助手、HTTP/MCP 接口和独立网页原型暂停新增功能，相关构建和联测不作为 M1～M9 的通过条件。
 
 | 里程碑 | 前置条件 | 工作包与交付物 | 通过条件 | 未通过时 |
 |---|---|---|---|---|
-| M1 · 1.22 经济观测 | 固定 1.21 基线 | 站点身份表、分通道采样、交付去重、小范围探针、覆盖率报告、R1～R4 对照 | O01～O06。停报不丢产能，重复通知不增量，已知和未知分开。实机覆盖不足的通道标注限制 | 保留可确认的实物量，金额缺项，不影响现价 |
+| [M1 · 1.22 经济观测](#m1) | 固定 1.21 基线 | 站点身份表、分通道采样、交付去重、小范围探针、覆盖率报告、R1～R4 对照 | O01～O06。停报不丢产能，重复通知不增量，已知和未知分开。实机覆盖不足的通道标注限制 | 保留可确认的实物量，金额缺项，不影响现价 |
 | M2 · 1.23 资产与配方 | M1 站点和模块身份稳定 | 配方目录、模块匹配、建造资源价值、仓储与投入成本、战损对照 | A01～A05。三条船体路线、无投入能源、复合厂和不明 Mod 配方可解释 | 不明方法只给开工和可观测数据，不填默认产量 |
 | M3 · 1.24 企业报表 | M2 成本来源可追踪 | 单站账、合并抵销、营运资金、库存平衡、每小时财报、来源和缺数原因 | F01～F05。现金和存货勾稽，强制区分名义额、估算额、现金额 | 仅发布经营数量和报价情景，不发现金 |
 | M4 · 1.25 产业链 | M2 配方，M3 站点供需 | 船厂物料池、有效在途、地理供应商、可达性与竞争分配 | N01～N05。需求不超过缺口，分配不超过供给，取消和封路可重算 | 回退为区域缺口，不给具体企业分配收入 |
@@ -76,15 +80,28 @@
 | M6 · 1.26 并行估值 | M3～M5 | 资产、超额经营、事件差额、市价四项归因。同一输入下保留旧价和试算价两条序列 | V01～V06。算例复算、无重复计价、无消息前视、无资金副作用 | 试算列可关停，正式盘口与结算继续用旧模型 |
 | M7 · 1.27 股权与清算 | R1～R3 已复现，M6 价格可回放 | 发行与库存、成交流水、净额保证金、准备金、股东权益、迁移及回退演练 | C01～C07、U01～U04。股份与资金平衡，穿仓有承担方，升级不重复结算 | 暂不切换真实可交易价格或启用新发行 |
 | M8 · 1.28 公司行为 | M7 统一登记与可核实现金 | 除息、分红、增发认购、回购、玩家企业独立账、清算分配 | D01～D05。受限资金不可取，分红有来源，股权稀释可复算 | 可显示预估收益，保持支付关闭 |
-| M9 · 2.00 整体验收 | 计划上线的模块通过相应验收 | 无 DLC 与带 DLC 对照、长期战争、SETA、真实读档、双语 UI、可选网页、性能与发行说明 | S01～S05。保留实机证据、兼容范围、已知限制与独立存档回退路径 | 缩小本次公开范围，清楚标出仅试算功能 |
+| M9 · 2.00 整体验收 | 计划上线的模块通过相应验收 | 默认游戏包独立运行、无 DLC 与带 DLC 对照、长期战争、SETA、真实读档、双语菜单、性能与发行说明 | S01～S05。保留实机证据、兼容范围、已知限制与独立存档回退路径 | 缩小本次公开范围，清楚标出仅试算功能 |
 
-### 首轮建议拆成五个可独立复核的改动
+**M9 通过后再迁移网页表现。** 按已验收的游戏内页面、字段含义、权限和操作结果逐项迁移，单独核对同一时点的数据、旧客户端、断线和重连。定价、结算、存档与资金权限继续由游戏端掌握。
 
-1. **固定旧行为。** 从 `5212a0f` 复跑默认 MD 和经济测试，在离线环境加 R1～R4 反例。记录目标与旧结果，修复后把反例转为守恒断言，不能用旧错误数值作为永久通过条件。
-2. **生产与报价解耦。** 在 `ReadEconomy` 中，先验证工厂身份，再统计实体、模块、仓储和健康。卖价有效性只决定是否加入报价样本。保存各自的参与者集合，数量相同而成员替换也要识别。
-3. **核验事件。** 在测试探针比较站点监听和空间监听，验证 `param`、`param2`、数量增量、有效单价、免付和交换标记。生产版只选一个已核验的记账来源，不能让两个监听器同时入账。
-4. **形成逐站观测。** 从一组船体部件厂和一个短周期能源厂开始。采集一轮可解释的生产、无报价、缺料、交付和重载记录。补 MD 沙盒的同类对象与旧档缺字段测试。
-5. **展示最小结果。** 公司详情显示采样窗口、实物收发、金额覆盖、运行模块、缺料与缺报价原因。用同输入、同种子的旧版和新版验证所有可成交价、持仓和钱包不变。将观测偏差写入 M1 记录后再扩大范围。
+<a id="m1"></a>
+### M1 五步完成清单 · 1.22 开发版
+
+**接手位置：第 3 步的实机核验。** 1.22 通过 123 个 MD 场景，其中 O01～O06 共 15 组，在两种零值规则下各跑一次。下表的交易、站点和界面输入含有模拟数据，原生回调、存读档和游戏画面尚未验收。
+
+| 原计划步骤 | 已完成的内容与证据 | 剩余工作 |
+|---|---|---|
+| 1. 固定旧行为 | 锁定 `5212a0f` 的 1.21：93 个 MD 场景、12 游戏小时、1,736 笔交易。[R1～R4 对照](finance-validation.md#baseline)可复现超额持股、反向高杠杆仓获利、可提现额超过个人权益、停报与停运同价四个问题 | R1～R3 的资金风险仍在。后续修复分别按 C01、C03、C05 验证守恒。仅在历史脚本上断言旧错误数值 |
+| 2. 生产与报价解耦 | [O01、O02 / R4](finance-validation.md#m1)：按站点和模块身份分别统计运营、生产、库存、健康与报价。停报再恢复时正卖价站 **3→2→3**，观测模块始终 **3**。同数换站、换模块也能识别 | 实机核对可售量、预约方向、模块状态和停报原因。正式价格仍沿用 1.21 |
+| 3. 核验事件 | [O03、O04](../tools/observation-fixtures.mjs)：订单暂按累计量差分，`30、30、80、100` 只记 **100 件**；撤单保留已交部分，免付、交换、内部、待核分列。[探针 101](development.md#probe)分开记录站点和空间监听。交易所试点仅取空间监听 | **先做实机对账。** 核对 `param`、`param2`、`transferredamount`、单价和标记，确认对象在撤单及读档前后是否有效。两路不可相加，未核实的金额留空 |
+| 4. 形成逐站观测 | [O02、O05、O06](finance-validation.md#m1)：阿贡船体部件联合体及分支、一座能源厂已接入。记录生产周期、缺料、仓满、易主、损毁、缺测和恢复。[合成报告](../evidence/observation-m1.json)中，站点监听匹配 **107/120 件**、库存残差 **−13 件**；空间监听匹配 **113/120 件**、残差 **+7 件** | 另取实机独立参照，复核生产、同区和远区 NPC、暂停、SETA 与原生存读档。合成结果仅验证报告能发现漏单 |
+| 5. 展示最小结果 | 游戏内[公司详情 → 展开资料 → 实物观测](../extension/README.md)显示可见站点的采样、模块、库存、收发与有价件数；逐站账本按需查看。双语菜单和原版 Helper 离线回放通过。[三份行情回放](../tools/test-finance.mjs) **31,520 次标的对照，差异 0**；旧物流、持仓、钱包及随机序列一致 | 在默认包实测菜单、换站、重开、权限变化与交易确认。核对读数和站点可见性，防止泄露未发现站点或隐蔽所有者 |
+
+#### 接下来怎样验收
+
+1. **首笔交易。** 按[隔离实验](development.md#probe)先单独启用探针。在同区用可控货船做部分交付后撤单，记录双方实存和预留。另从同一起点做中途保存、读档后完成的对照，两条时间线分别出报告。
+2. **复核差异。** 逐笔比较两路原始通知、去重件数和独立参照。补齐[O01～O06 实机检查](finance-validation.md#observe)，另用默认交易所核对菜单与账本。把游戏构建、覆盖分子和分母、残差、未确认项及禁用通道写入[接班记录](#log)。
+3. **进入 M2 的条件。** 确认站点与模块的身份可追踪、已交件数不会因重载重复计算，并记录每个通道的适用范围。无法确认的通道保持停用或标记缺失。通过后从 [KGW-441 算例](finance-model.md#example)开始 A01～A05；此前不扩大试点、不接管价格或结算。
 
 ## 4. 代码定位与责任划分
 
@@ -92,21 +109,21 @@
 
 | 现有入口 | 新增或调整职责 | 核对位置 |
 |---|---|---|
-| [Targets](../extension/x4m_exchange/md/x4m_exchange.xml#L1500)、[Jurisdiction](../extension/x4m_exchange/md/x4m_exchange.xml#L603) | `CompanyAssets` 管理成员、归属、设施来源、正式资产变动和单站分支 | [目录测试](../tools/test-md.mjs#L1372) |
-| [ReadEconomy](../extension/x4m_exchange/md/x4m_exchange.xml#L1896)、[ObserveInputs](../extension/x4m_exchange/md/x4m_exchange.xml#L1251) | `ProductionLedger`、`RecipeRegistry` 管模块时长、方法、原料与瓶颈。保存开工、存货与报价三个分母 | [目录提取工具](../tools/X4Research/GameFiles.cs)、[探针](../probe/x4m_observe/md/x4m_observe.xml) |
-| [Delivery](../extension/x4m_exchange/md/x4m_exchange.xml#L5023)、[ObserveDelivery](../extension/x4m_exchange/md/x4m_exchange.xml#L867) | `TradeLedger` 分类、去重、按转移增量记量和金额，保留旧的一分钟物流输出 | [库存回放](../tools/X4Research/Comparison.cs)、[事件测试](../tools/test-md.mjs#L530) |
-| [YardInputs](../extension/x4m_exchange/md/x4m_exchange.xml#L907)、[SupplyLinks](../extension/x4m_exchange/md/x4m_exchange.xml#L1285) | `SupplyNetwork` 建物资池，分配订单和更新成本。营业地决定供货，不因上市地变更移动工厂 | [经济测试](../tools/test-economy.mjs) |
-| [OperationsWire](../extension/x4m_exchange/md/x4m_exchange.xml#L4303)、[OperatingAnchor](../extension/x4m_exchange/md/x4m_exchange.xml#L2280) | `InventoryCost`、`FinancialStatements`、`OperatingForecast`、`FundamentalValue` 产出财报、预期兑现和企业权益估值 | [老估值研究](../tools/X4Research/ReferenceModel.cs)、[战局模型](../lab/model.mjs) |
-| [OpeningQuotes](../extension/x4m_exchange/md/x4m_exchange.xml#L520)、[OpeningDiscovery](../extension/x4m_exchange/md/x4m_exchange.xml#L1843)、[ClearEquity](../extension/x4m_exchange/md/x4m_exchange.xml#L2335) | 启用新价后按权益估值发行，重新界定开局校正和风险溢价，移除已被财务预测替代的冲击 | [历史回放](../tools/test-md.mjs#L1405)、[战局对照](../tools/test-market-matrix.mjs) |
-| [IndustryListings](../extension/x4m_exchange/md/x4m_exchange.xml#L2232)、[Deal](../extension/x4m_exchange/md/x4m_exchange.xml#L2926)、[ClearFundOrder](../extension/x4m_exchange/md/x4m_exchange.xml#L4068) | `ShareRegistry`、`ClearingHouse` 让席位、大宗、玩家及做市商使用同一可成交库存 | [机构账断言](../tools/test-economy.mjs) |
-| [PositionMark](../extension/x4m_exchange/md/x4m_exchange.xml#L2777)、[CloseUnits](../extension/x4m_exchange/md/x4m_exchange.xml#L2899)、[SettlePortfolio](../extension/x4m_exchange/md/x4m_exchange.xml#L4383) | 净额风险、分户清算、破产与 `CorporateActions`。资金变更仍走单一结算入口 | [钱包边界](../extension/x4m_exchange/md/x4m_exchange.xml#L3512)、[旧档测试](../tools/test-upgrade.mjs) |
-| [Survey](../extension/x4m_exchange/md/x4m_exchange.xml#L4592)、[Snapshot](../extension/x4m_exchange/md/x4m_exchange.xml#L4669) | 按需发送已披露财务摘要和已知站点详情。保持旧客户端可忽略新增字段 | [游戏界面](../extension/x4m_exchange/ui/market.lua)、[双语文案](../extension/x4m_exchange/ui/locale.lua)、[网页报价](../live/Quotes.cs) |
+| [Targets](../extension/x4m_exchange/md/x4m_exchange.xml#L1502)、[Jurisdiction](../extension/x4m_exchange/md/x4m_exchange.xml#L603) | [FinanceSite](../extension/x4m_exchange/md/x4m_exchange.xml#L5388) 登记试点成员，`FinanceOwner` 记录易主。后续补设施来源和正式资产变动 | [目录测试](../tools/test-md.mjs#L1373) |
+| [ReadEconomy](../extension/x4m_exchange/md/x4m_exchange.xml#L1898)、[ObserveInputs](../extension/x4m_exchange/md/x4m_exchange.xml#L1253) | `FinanceOffers`、`FinanceModules`、`FinanceClose` 分开保存报价、生产和库存的参与者。后续补生产方法、原料与瓶颈 | [目录提取工具](../tools/X4Research/GameFiles.cs)、[探针](../probe/x4m_observe/md/x4m_observe.xml) |
+| [Delivery](../extension/x4m_exchange/md/x4m_exchange.xml#L5065)、[ObserveDelivery](../extension/x4m_exchange/md/x4m_exchange.xml#L869) | [FinanceNotice](../extension/x4m_exchange/md/x4m_exchange.xml#L5665) 只按订单增量统计实物和有价件数。旧的一分钟物流输出继续独立使用 | [事件测试](../tools/observation-fixtures.mjs)、[旧物流断言](../tools/test-md.mjs#L524) |
+| [YardInputs](../extension/x4m_exchange/md/x4m_exchange.xml#L909)、[SupplyLinks](../extension/x4m_exchange/md/x4m_exchange.xml#L1287) | `SupplyNetwork` 建物资池，分配订单和更新成本。营业地决定供货，不因上市地变更移动工厂 | [经济测试](../tools/test-economy.mjs) |
+| [OperationsWire](../extension/x4m_exchange/md/x4m_exchange.xml#L4329)、[OperatingAnchor](../extension/x4m_exchange/md/x4m_exchange.xml#L2304) | `InventoryCost`、`FinancialStatements`、`OperatingForecast`、`FundamentalValue` 产出财报、预期兑现和企业权益估值 | [老估值研究](../tools/X4Research/ReferenceModel.cs)、[战局模型](../lab/model.mjs) |
+| [OpeningQuotes](../extension/x4m_exchange/md/x4m_exchange.xml#L520)、[OpeningDiscovery](../extension/x4m_exchange/md/x4m_exchange.xml#L1845)、[ClearEquity](../extension/x4m_exchange/md/x4m_exchange.xml#L2359) | 启用新价后按权益估值发行，重新界定开局校正和风险溢价，移除已被财务预测替代的冲击 | [历史回放](../tools/test-md.mjs#L1412)、[战局对照](../tools/test-market-matrix.mjs) |
+| [IndustryListings](../extension/x4m_exchange/md/x4m_exchange.xml#L2256)、[Deal](../extension/x4m_exchange/md/x4m_exchange.xml#L2950)、[ClearFundOrder](../extension/x4m_exchange/md/x4m_exchange.xml#L4094) | `ShareRegistry`、`ClearingHouse` 让席位、大宗、玩家及做市商使用同一可成交库存 | [机构账断言](../tools/test-economy.mjs) |
+| [PositionMark](../extension/x4m_exchange/md/x4m_exchange.xml#L2801)、[CloseUnits](../extension/x4m_exchange/md/x4m_exchange.xml#L2923)、[SettlePortfolio](../extension/x4m_exchange/md/x4m_exchange.xml#L4410) | 净额风险、分户清算、破产与 `CorporateActions`。资金变更仍走单一结算入口 | [钱包边界](../extension/x4m_exchange/md/x4m_exchange.xml#L3558)、[旧档测试](../tools/test-upgrade.mjs) |
+| [Survey](../extension/x4m_exchange/md/x4m_exchange.xml#L4619)、[Snapshot](../extension/x4m_exchange/md/x4m_exchange.xml#L4701) | [FinanceSummary](../extension/x4m_exchange/md/x4m_exchange.xml#L5783) 只给游戏内选中公司的可见样本。逐站对照按需请求 | [游戏界面](../extension/x4m_exchange/ui/market.lua)、[双语文案](../extension/x4m_exchange/ui/locale.lua)、[玩家操作回放](../tools/test-player.lua) |
 
 ## 5. 运行时的数据约定与顺序
 
 ### 5.1 推荐记录结构
 
-新字段使用独立的模型版本，例如 `financeSchema` 和 `parameterVersion`，不要把 1.21 的市场版本号当成财务账版本。字段名为示意，开发时按 MD、Lua 和网页各端约定映射。
+新字段使用独立的模型版本，例如 `financeSchema` 和 `parameterVersion`，不要把 1.21 的市场版本号当成财务账版本。字段名为示意，当前按 MD 账本与游戏内 Lua 快照约定映射。
 
 | 记录粒度 | 主要键与字段 | 生命周期 |
 |---|---|---|
@@ -125,7 +142,7 @@
 
 ### 5.2 推荐执行顺序
 
-以 [ProcessTick](../extension/x4m_exchange/md/x4m_exchange.xml#L4366) 为整合入口。前六个里程碑并行计算时，原有结算路径保持原样。
+以 [ProcessTick](../extension/x4m_exchange/md/x4m_exchange.xml#L4392) 为整合入口。前六个里程碑并行计算时，原有结算路径保持原样。
 
 1. 取游戏时钟和上次已处理时刻，确定窗口 `(last, now]`。冻结本轮事件队列，后续事件进入下一批。
 2. 先按事件发生时的归属结转上一窗口，再刷新成员表。发生易主但无法定位切分时刻时标记跨界，暂不合并该段利润。
@@ -134,7 +151,7 @@
 5. 建立全市场供应和需求快照。按可达性和约束分配供给，生成预测。禁止按企业遍历顺序递归改变其他企业当期价格。
 6. 结转到期财报，按披露时间产生可用信息，更新预期和权益价值。延迟战报和先前已计入的冲击保留同一事件号。
 7. M6 只写试算序列。M7 启用后按市场时段、价格保护和结算顺序执行。公司行为先处理登记、除权调整，再判断委托和风控，避免除息导致虚假强平。
-8. 生成一致的快照。模拟机构只使用当时已披露信息，调仓净额留给下一轮。菜单打开、网页轮询、换语言和读新闻不推进时钟。
+8. 生成一致的快照。模拟机构只使用当时已披露信息，调仓净额留给下一轮。菜单打开、逐站翻页、换语言和读新闻不推进时钟。
 
 ### 5.3 性能与产品界面
 
@@ -142,7 +159,7 @@
 - **内存有界。** 试点可保留每站每货最近 24 个五分钟桶，企业级保留 12 个小时桶和最近 24 期财报。超过两小时的生产窗口另以覆盖完整周期的粗粒度桶维护。长生命周期只保存合计、未结清义务、身份与最后结算游标。上线前用增长曲线调整桶数。
 - **游戏公司详情。** 默认展示市价、每股参考值、偏离、数据截止时刻和估值变化原因。第二层展示资产、当期交付、估算毛利、瓶颈、预期兑现与覆盖率。第三层展示已发现工厂的库存、原料、方法、价量和事件证据。无有效样本显示“—”及原因。
 - **玩家可见性。** 公开汇总与站点情报分开。未发现工厂、航路或隐蔽所有者不得经新闻、网页、调试信息或定位泄露。公司报告将真实读数、模型估算和模拟制度分栏。
-- **互操作。** MD 是状态与资金权威端，Lua 只提交意图和读取允许披露的摘要。新增字段保持可选，旧网页可忽略。分析接口沿用只读权限。更新 [实验室输入](../tools/lab-inputs.mjs) 时将合成模块、配方选择和地理分布标为测试夹具。
+- **游戏内接口。** MD 维护状态与资金，Lua 只提交意图和读取允许披露的摘要。新增字段保持可选，旧档缺字段时显示原因。分析接口沿用只读权限。
 
 ## 6. 产品选择与未决事项
 
@@ -174,18 +191,20 @@
 
 ### 发布边界
 
-正式包与 `-WithWeb` 包使用同一核心。版本、双语、实验室内嵌的 MD、升级测试和工坊说明按[发行准备](release-workshop.md)同步。公开说明要列出真实观测与模拟规则的界限。工坊文案由首页指定区块生成，研发路线留在开发者文档。
+M1～M9 使用[游戏侧复核命令](exchange-engineering.md#verify)和默认 `x4m_exchange-research.zip`，诊断探针分包。版本、双语、升级测试和工坊说明按[发行准备](release-workshop.md)核对。公开说明要列出真实观测与模拟规则的界限。工坊文案由首页指定区块生成，研发路线留在开发者文档。
 
+<a id="log"></a>
 ## 8. 接班记录
 
 | 阶段 | 当前状态 | 当前证据与下一个动作 |
 |---|---|---|
-| 1.21 基线 | 已审查 | [当前脚本](../extension/x4m_exchange/md/x4m_exchange.xml) 和 [复核记录](finance-validation.md#commands)。现有 93 个 MD 场景通过，R1～R4 可复现。新财务接口仍待实机验收 |
-| M1 | 待开发 | 将[反例脚本](finance-validation.md#baseline)中的 R1～R4 转成回归用例，再补 O01～O06，验证生产完成、交易增量与缺报。不要在本阶段改变实际交易价 |
+| 1.21 基线 | 已审查 | `5212a0f` 的 93 个 MD 场景通过，R1～R4 由[历史对照](../tools/test-finance.mjs)复现。见[复核记录](finance-validation.md#commands) |
+| M1 | 离线通过，实机待验 | [五步清单](#m1)及 [O01～O06 与覆盖表](finance-validation.md#m1)已补。下一项为第 3 步的可控交付、撤单与读档对照 |
 | M2～M3 | 待开发 | 从 [KGW-441 的配方与成本算例](finance-model.md#example)起步。验收存货转销售、内部抵销、无独立现金的处理 |
 | M4～M6 | 待开发 | 先一个船厂与两条工艺路线，再加入跨区客户、供给共享与估值归因 |
 | M7～M8 | 待开发 | 风险反例可提前修复。登记与结算守恒后再考虑分红和玩家发行 |
-| M9 | 待开发 | 真实游戏长时验收，分别列出已覆盖和未验证的环境 |
+| M9 | 待开发 | 默认游戏包长时实机验收，分别列出已覆盖和未验证的环境 |
+| 网页表现迁移 | 暂停，排在 M9 之后 | 待游戏内路线图完成，再按已验收的字段、操作与权限另行安排 |
 
 每次完成一个工作包，在本节追加记录。保留旧记录，避免后续接手者把“试算通过”理解成“已发布”。
 
@@ -199,3 +218,12 @@
 回退演练结果 / 相关证据链接
 下一步最小可验证改动
 ```
+
+### 2026-12-21 · M1 经济观测
+
+- **版本与范围。** 基于 `c5a203c` 的工作树，扩展 1.22、`Exchange.$Finance.$schema=1`、`$parameterVersion=1`、独立探针 101。新档及升级档由时钟首次采样建立端点，不补历史。原行情、旧物流、账户和结算字段不迁入观测表。
+- **数据与证据。** 本机 X4 9.00 基础定义及 Boron、Pirate、Split、Terran 四组目录见[接口清单](../evidence/catalog-9.json)。9A、9B、8L 提供站点名册及汇总回放。4,805 秒[合成试验](../evidence/observation-m1.json)的两路库存残差为 −13 / +7 件，来自分别漏掉的发货和收货。未核实的订单不入量，金额始终待核。
+- **离线复核。** `node tools/test-md.mjs` 通过 123 个场景，含 O01～O06 的 30 个用例；`node tools/test-finance.mjs` 复现 R1～R4 并通过同种子价格和资金对照；`node tools/test-observation.mjs --check` 与合成报告一致。[工程记录](exchange-engineering.md#m1)列出界面及其他回归。R1～R3 仍须独立处理，未启动现金分配。
+- **默认游戏包复核。** [verify.ps1](../tools/verify.ps1) 加 `-GameOnly -GamePath $game -LuaPrefix .\local\lua -NativeUi` 通过，无历史版本跳过。原版 Helper 离线回放 426 帧；玩家流程核对 83 个菜单事件、86 个快照，含公司详情、逐站换页和返回。未加载网页组件。后续按此范围验收，网页迁移留至 M9 后。
+- **回退。** 观测默认开启。在沙盒将内部开关 `Exchange.$FinanceOff` 设为 `true` 后，观测写入和展示停止，原市场继续运行。恢复时跳过缺失区间，已跟踪的存活订单以当前累计值重新确定起点。其他财务版本不参与本版计算。未演练原生降级；回退扩展需升级前的独立存档和配套旧版。
+- **实机未执行。** 未安装本次扩展、启动 X4、修改真实存档或发布。下一步按[隔离实验](development.md#probe)锁定已发现的船体厂，先做一笔可核对的部分交付与撤单，再复测同区、远区、SETA 和存读档。未取得可靠依据前，保持金额缺项和正式盘口隔离。

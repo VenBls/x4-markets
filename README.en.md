@@ -1,6 +1,6 @@
 # X4 Markets - Exchange
 
-[简体中文](README.md) · **English** · 1.21 · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=english)
+[简体中文](README.md) · **English** · [Steam Workshop 1.21](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=english) · [Source: 1.22 development build](docs/finance-validation.md#m1)
 
 <!-- workshop:start -->
 A shipyard has twenty hulls on order and no Hull Parts. Do you back the supplier, short the shipyard or deliver the missing cargo yourself?
@@ -48,15 +48,17 @@ As of 1.20, X4’s top menu stays visible on every exchange page. Click Map to c
 
 ![Three-column trading desk in X4 1.17](docs/gallery/trading-117.jpg)
 
-## Installing from source
+## Testing the 1.22 development build
 
-With X4 closed, run `./tools/package-exchange.ps1` in PowerShell 7.2 or later. Unzip `dist/x4m_exchange-research.zip` into the game's `extensions` directory. The file `extensions/x4m_exchange/content.xml` should sit one level below `extensions`. Enable **X4 Markets - Exchange** in Extensions, restart X4 and check for **1.21** on the trading desk. Use only one copy of the exchange per installation.
+Select an Argon Hull Parts or Energy Cells company, open **Company → Expand** and page through to **Known pilot sites**. Compare production, inventory, missing quotes and deliveries at stations you have discovered. The Energy Cells sample covers one plant. These readings have no effect on prices or settlement. Payments remain unverified. See the [offline results and limitations](docs/finance-validation.md#m1) in Chinese.
+
+**Use a separate test save.** With X4 closed, run `./tools/package-exchange.ps1` in PowerShell 7.2 or later. Unzip `dist/x4m_exchange-research.zip` into the game's `extensions` directory. Check for `extensions/x4m_exchange/content.xml`. Enable just one copy of **X4 Markets - Exchange**, restart X4 and check for **1.22** on the trading desk. To roll back, restore the previous version and the save you made before testing. The diagnostic probe is separate from the exchange.
 
 The [player guide](extension/README.md) and [model notes](docs/market-118.md) cover trading hours, settlement, credit and the simulation in Chinese. [Release preparation](docs/release-workshop.md) explains how the Workshop text is generated from these two READMEs.
 
 ## Optional tools for developers
 
-- [Financial model and supply chain valuation plan](docs/finance-handoff.md) (Chinese) covers proposed mechanics, sample evidence, development milestones, save migration and acceptance tests.
+- [M1 progress and financial roadmap](docs/finance-handoff.md#m1) (Chinese) lists the five steps, offline results and remaining in-game checks. Milestones M1–M9 target the default X4 package. The web interface will follow after in-game acceptance.
 - [Local companion and read-only API](live/README.md) · The companion requires the separate `-WithWeb` build and an explicit in-game connection. HTTP and MCP analysis tools can read the market but cannot place trades. The web desk supports trading. Neither can move funds to or from the game wallet.
 - [Offline scenario lab](lab/index.html) · Try a scripted war, shortages and trading with a practice account in your browser. The lab operates independently of your save.
-- [Tests and engineering notes](docs/exchange-engineering.md) · The test harness exercises the game scripts and UI offline. Gameplay and save migration still need in-game testing.
+- [Tests and engineering notes](docs/exchange-engineering.md#verify) · Use `.\tools\verify.ps1 -GameOnly` for offline checks. Add `-GamePath`, `-LuaPrefix` and `-NativeUi` to include local game definitions and menu tests. Gameplay and save migration still need in-game testing.

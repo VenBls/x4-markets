@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<content id="x4m_observe" name="X4 Markets - Observation Probe" author="X4 Markets" version="100" date="2026-12-19" save="false" description="Diagnostic only. Observes one production station and writes X4M messages to the debug log. Use in a test game.">
+<content id="x4m_observe" name="X4 Markets - Observation Probe" author="X4 Markets" version="101" date="2026-12-21" save="false" description="Test games only. Records M1 diagnostics for up to three known Argon stations in the debug log over 80 game minutes.">
   <dependency version="900"/>
-  <text language="86" name="X4 市场 · 数据观测" description="测试用。观测一座生产站，向调试日志写入 X4M 记录。建议使用单独测试档。"/>
+  <text language="86" name="X4 市场 · 数据观测" description="仅限独立测试档。观测最多三座已发现的阿贡站点，约 80 游戏分钟内向调试日志写入 M1 记录。"/>
 </content>

@@ -153,7 +153,12 @@ function run(nodes,ctx){
           run(n.kids,ctx);
         }
       }
-      else if(n.tag==='find_station_by_true_owner')store(ctx.world.sites.filter(s=>s.trueowner===value('faction')&&s.isoperational));
+      else if(n.tag==='find_station_by_true_owner')store(ctx.world.sites.filter(s=>s.trueowner===value('faction')&&s.exists!==false&&s.isoperational));
+      else if(n.tag==='get_ware_reservation'){
+        assert.ok(['buy','sell'].includes(n.type));
+        const [o,k]=expression(n.result).location(ctx);
+        o[k]=value('object').reservations?.[value('ware').id]?.[n.type]??0;
+      }
       else if(n.tag==='find_buy_offer'||n.tag==='find_sell_offer'){
         const buy=n.tag==='find_buy_offer';
         const container=value(buy?'buyer':'seller');
@@ -199,16 +204,29 @@ function run(nodes,ctx){
         else if(name==='X4M_Live_End')ctx.world.webResets=(ctx.world.webResets||0)+1;
         else {assert.equal(name,'X4M_Snapshot');ctx.world.events++}
       }
-      else if(!['debug_text','reset_cue'].includes(n.tag))throw Error('Unhandled MD action '+n.tag);
+      else if(n.tag==='debug_text'){
+        if(ctx.world.probe)ctx.world.probe.log.push(value('text'));
+      }
+      else if(n.tag==='signal_cue_instantly'&&ctx.world.probe){
+        assert.equal(n.cue,'ProbeSite');
+        const {world,player,faction,ware}=ctx;
+        const site={world,player,faction,ware,event:{param:value('param')}};
+        run(trees[n.cue],site);
+        world.probe.sites.push(site);
+      }
+      else if(n.tag==='cancel_cue'&&ctx.world.probe){
+        assert.equal(n.cue,'parent');ctx.parent.cancelled=true;
+      }
+      else if(n.tag!=='reset_cue')throw Error('Unhandled MD action '+n.tag);
     }catch(e){throw Error([n.tag,n.ref,n.name,n.value||n.exact,e.message].join(' '))}
   }
 }
-for(const n of Object.values(trees).flat()){
-  function validate(a){
-    for(const k of ['in','value','exact','min','max','text','param','faction','space','amount','result','from','to','buyer','seller','wares','group','groupname','object','list'])if(a[k])expression(a[k]);
-    for(const kid of a.kids)validate(kid);
-  }
-  validate(n);
+function validate(a){
+  for(const k of ['in','value','exact','min','max','text','param','faction','space','amount','result','from','to','buyer','seller','ware','wares','group','groupname','object','list'])if(a[k])expression(a[k]);
+  for(const kid of a.kids)validate(kid);
+}
+for(const block of Object.values(blocks)){
+  for(const child of block.kids)if(child.tag==='conditions'||child.tag==='actions')validate(child);
 }
 function makeWorld(tape,legacy=false,seed=111,prepare){
   // Deterministic substitute for X4's bounded integer draw in opening-price tests.
@@ -262,7 +280,9 @@ function makeWorld(tape,legacy=false,seed=111,prepare){
     for(const g of s.cargo.list)s.cargo[g.id].target=0;
     s.id=s.idcode||'station-'+sites.indexOf(s);s.name=s.idcode||s.id;s.idcode??=s.id;
     if(s.originalproduct)s.istraderestricted[s.originalproduct.id]=false;
-    for(const m of s.productions||[])Object.assign(m,{resources:{list:[]},ispaused:false,iswaitingforstorage:false});
+    s.exists=true;s.iswreck=false;s.macro={id:'station_macro'};
+    for(const m of s.productions||[])Object.assign(m,{resources:{list:[]},exists:true,macro:{id:'production_macro'},
+      ispaused:false,ispausedmanually:false,iswaitingforstorage:false});
   }
   const purpose={fight:'fight',trade:'trade',mine:'mine'};
   const killmethod=Object.fromEntries('hitbyareadamage hitbybomb hitbybullet hitbymine hitbymissile lowattentionattack removed'.split(' ').map(k=>[k,k]));
@@ -280,7 +300,42 @@ function makeWorld(tape,legacy=false,seed=111,prepare){
 function resumeWorld({lookup,faction,moodlevel,ware,purpose,killmethod,world,Exchange,player}){
   const ctx={lookup,faction,moodlevel,ware,purpose,killmethod,world,Exchange,player};
   const x=ctx.Exchange,book=()=>x.$Book;
-  const runCue=(name,event)=>run(trees[name],{...ctx,event});
+  const runCue=(name,event,parent)=>run(trees[name],{...ctx,event,parent});
+  // Synchronous dispatch only. Fixture code selects the parent instance,
+  // controls game time and supplies any losses in native event delivery.
+  const emit=(kind,event,parent)=>{
+    const frame={...ctx,event,parent},fired=[];
+    if(parent?.cancelled)return fired;
+    const matches=n=>{
+      if(n.tag==='check_any')return n.kids.some(matches);
+      if(n.tag==='check_value')return expression(n.value)(frame);
+      if(n.tag!==kind)return false;
+      if(n.research==='false'&&(kind==='event_object_production_cancelled'?event.param2:event.param3))return false;
+      if(n.space)return expression(n.space)(frame)===ctx.player.galaxy;
+      if(n.group)return expression(n.group)(frame,true)?.has(event.object);
+      if(n.object)return expression(n.object)(frame)===event.object;
+      for(const side of ['buyer','seller'])if(n[side]){
+        const site=expression(n[side])(frame);
+        return [event.param,event.param2].some(q=>q?.[side]===site);
+      }
+      if(kind==='event_game_loaded')return true;
+      throw Error('Unsupported event source: '+kind);
+    };
+    for(const b of Object.values(blocks)){
+      const conditions=b.kids.find(k=>k.tag==='conditions')?.kids;
+      if(!conditions?.some(n=>n.tag===kind||n.tag==='check_any'&&n.kids.some(v=>v.tag===kind)))continue;
+      if(!conditions.every(matches))continue;
+      fired.push(b.name);
+      runCue(b.name,event,parent);
+    }
+    return fired;
+  };
+  // An offer and its order have independent lifetimes. Reuse the very same
+  // order object for cumulative notifications, including across resumeWorld.
+  const tradeOrder=(seller,buyer,ware,overrides={})=>({
+    exists:true,isorder:true,isoffer:false,seller,buyer,ware,transferredamount:0,destroyedamount:0,
+    unitprice:0,buyfree:false,sellfree:false,iswareexchange:false,iscrewexchange:false,ismission:false,...overrides
+  });
   const cmd=(cmd,value=0,rev=x.$Revision)=>runCue('Input',{param3:{$cmd:cmd,$rev:rev,$value:value}});
   const execute=(name)=>{cmd(name);assert.equal(x.$Pending,name);cmd('confirm');assert.equal(x.$Pending,'')};
   const packet=()=>ctx.player.entity.$X4M_Exchange_Snapshot;
@@ -299,7 +354,7 @@ function resumeWorld({lookup,faction,moodlevel,ware,purpose,killmethod,world,Exc
     assert.ok(snap.$cash>=0&&Number.isSafeInteger(snap.$cash));
     return snap;
   };
-  return {...ctx,x,book,cmd,execute,step,packet,runCue,request,trade};
+  return {...ctx,x,book,cmd,execute,step,packet,runCue,request,trade,tradeOrder,emit};
 }
 
 return {makeWorld,resumeWorld,cache};

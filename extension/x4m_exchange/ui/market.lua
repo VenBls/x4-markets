@@ -354,7 +354,7 @@ local function board(d,region,seat)
 end
 local function header(t,d)
   local r=row(t,true,shade.low)
-  text(r,1,2,L("星海交易所  1.21"),shade.aqua,"center",nil,true)
+  text(r,1,2,L("星海交易所  1.22"),shade.aqua,"center",nil,true)
   for i,label in ipairs(tabs) do
     local index=i
     local x=3+(i-1)*2
@@ -1342,6 +1342,10 @@ local function readPlaces(scope)
     go(6)
     send("scope",scope)
 end
+-- With no independently verified delivery feed, a silent window has no
+-- quantity estimate. A measured stock or inventory residual can still be zero.
+local function observed(n) return tonumber(n) and group(tonumber(n)) or "—" end
+local function pieces(n) return (tonumber(n) or 0)>0 and group(n) or "—" end
 local function placePanel(t,d,s,h)
     local a=d.survey
     local r=row(t,true)
@@ -1365,14 +1369,19 @@ local function placePanel(t,d,s,h)
     text(r,3,8,a.number.." / "..a.count.."    "..a.title.."    "..a.code.."    "..a.area..(yes(a.head) and L("   [总部]") or ""),shade.aqua,"center")
     button(r,11,1,L("下一站"),function() jump(a.number+1) end,a.number<a.count)
     button(r,12,1,"+10",function() jump(a.number+10) end,a.number<a.count)
-    line(t,L("站主 ")..a.owner..L("    结构 ")..(a.health or 0)..L("%    在岗 ")..group(a.workers)..L(" 人    住宿 ")..group(a.beds)..L(" 人    满产需 ")..group(a.ideal)..L(" 人    劳动力加成 ")..fmt("%.1f%%",(a.bonus or 0)*100))
+    line(t,L("站主 ")..a.owner..L("    结构 ")..observed(a.health)..L("%    在岗 ")..group(a.workers)..L(" 人    住宿 ")..group(a.beds)..L(" 人    满产需 ")..group(a.ideal)..L(" 人    劳动力加成 ")..fmt("%.1f%%",(a.bonus or 0)*100))
     line(t,L("星区人口 ")..(a.population and group(a.population) or L("未取得"))..L("    当地招工加成 ")..(a.recruitment and fmt("%+.1f%%",a.recruitment*100) or L("未取得"))..L("    统计口径与站内劳动力分开。"),shade.soft)
     if a.crew and #a.crew>0 then
         local list={}
         for _,race in ipairs(a.crew) do list[#list+1]=(race.name or L("其他")).." "..group(race.n).." / "..group(race.cap) end
         line(t,L("各族在岗 / 床位    ")..table.concat(list,"    "),shade.soft)
     end
-    line(t,L("挂买、挂卖为当下可交易的物资量。实收、实发统计上个 ")..(a.span or 0)..L(" 游戏分钟窗口中观测到的交付，不用库存差反推成交。"),shade.gold)
+    local o=a.observation
+    if type(o)=="table" and o.schema==1 then
+        line(t,fmt(L("主营实物对照 · 采样 %s/%s 秒    收 %s    发 %s    重复通知 %s    待核 %s    库存变动扣除收发后 %s 件"),
+          observed(o.covered),observed(o.seconds),pieces(o.received),pieces(o.sent),observed(o.duplicates),observed(o.unlinked),observed(o.residual)),shade.aqua)
+    end
+    line(t,L("挂买、挂卖为当下可交易的物资量。表内实收、实发沿用行情统计，上个 ")..(a.span or 0)..L(" 游戏分钟的通知可能重复或缺失。"),shade.gold)
     local lines=a.rows or {}
     if #lines==0 then line(t,L("暂无货物或交易数据。"),shade.soft);return end
     local first,last=pager(t,"placepage",#lines,max(3,floor((h-t:getFullHeight())/menu.step)-3))
@@ -1392,10 +1401,10 @@ local function placePanel(t,d,s,h)
         local q=v.quote or {}
         local f=v.trade or {}
         local target=v.target or 0
-        local fill=target>0 and v.count/target or nil
+        local fill=target>0 and v.count and v.count/target or nil
         r=row(t,false,(i%2==0) and shade.paper or shade.panel)
         text(r,1,2,v.name)
-        text(r,3,2,group(v.count).." / "..(fill and group(target) or "—"),shade.normal,"right")
+        text(r,3,2,observed(v.count).." / "..(target>0 and group(target) or "—"),shade.normal,"right")
         text(r,5,1,fill and fmt("%.1f%%",100*fill) or "—",fill and fill<0.2 and shade.alert or shade.soft,"right")
         text(r,6,1,group(q.bid),shade.aqua,"right")
         text(r,7,1,(q.bp or 0)>0 and cash(q.bp) or "—",shade.normal,"right")
@@ -1412,7 +1421,6 @@ end
 local function fact(rows,label,col,bg)
   if label and label~="" then rows[#rows+1]={label=label,col=col,bg=bg} end
 end
-local function observed(n) return tonumber(n) and group(tonumber(n)) or "—" end
 local function sovereign(rows,r)
   if not r then return end
   fact(rows,(r.title or L("派系待确认")).."  /  "..(r.venue or L("交易所待确认")).."  ·  "..(r.currency or "Cr"),shade.aqua,shade.low)
@@ -1453,6 +1461,41 @@ local function showFactors(rows,s,d)
     rows[#rows+1]={cells=cells}
   end
 end
+local function observationFacts(rows,o)
+  fact(rows,fmt(L("实物观测 · 已发现的试点站    截至 %s 秒    窗口 %s 秒"),observed(o.asOf),observed(o.seconds)),shade.aqua,shade.low)
+  if (o.sites or 0)==0 then
+    fact(rows,L("—  暂无可见的试点样本。"),shade.soft)
+    return
+  end
+  fact(rows,fmt(L("运营 %s/%s 站    有卖价 %s    实存 %s 件（%s 站）    有目标 %s 站"),
+    observed(o.active),observed(o.sites),observed(o.quoted),(o.stored or 0)>0 and observed(o.stock) or "—",observed(o.stored),observed(o.targets)))
+  if (o.production or 0)>0 then
+    local other=(o.modules or 0)-(o.running or 0)-(o.waiting or 0)-(o.full or 0)-(o.paused or 0)
+    fact(rows,fmt(L("运行模块 %s/%s    等原料 %s    等仓位 %s    暂停 %s    其他或未知 %s    有读数 %s 站"),
+      observed(o.running),observed(o.modules),observed(o.waiting),observed(o.full),observed(o.paused),observed(other),observed(o.production)))
+  else fact(rows,L("运行模块 —  没有可用的生产读数。"),shade.soft) end
+  if o.quoted and (o.active or 0)>o.quoted then
+    local noAsk=o.active-o.quoted-(o.restricted or 0)-(o.unreadable or 0)
+    fact(rows,fmt(L("缺报价：无正卖价 %s 站    限贸 %s 站    读数缺失 %s 站"),
+      observed(noAsk),observed(o.restricted),observed(o.unreadable)),shade.gold)
+  end
+  if (o.seconds or 0)==0 then
+    fact(rows,L("首次采样，等待下一次观察收发。"),shade.soft)
+    return
+  end
+  fact(rows,fmt(L("站点采样 %s/%s 秒    停运 %s    缺报 %s    归属待核 %s"),
+    observed(o.covered),observed(o.seconds*o.sites),observed(o.offline),observed(o.missing),observed(o.boundary)),shade.soft)
+  if yes(o.gap) then fact(rows,L("时钟跳跃，缺失时段未估算开工或交付。"),shade.gold) end
+  fact(rows,fmt(L("主营交付    收 %s    发 %s    重复通知 %s    待核 %s"),
+    pieces(o.received),pieces(o.sent),observed(o.duplicates),observed(o.unlinked)),shade.aqua)
+  local coverage=(o.eligible or 0)>0 and (observed(o.priced).."/"..observed(o.eligible)) or L("— 无合格样本")
+  fact(rows,fmt(L("外部交付有价件数 %s    金额 — 收付款未核验"),coverage),shade.soft)
+  if (o.received or 0)+(o.sent or 0)>0 then
+    fact(rows,fmt(L("免费 %s    交换 %s    任务 %s    内部收发合计 %s    性质不明 %s 件"),
+      observed(o.free),observed(o.exchange),observed(o.mission),observed(o.internal),observed(o.unknown)),shade.soft)
+  end
+  fact(rows,L("仅供对照，不参与定价。收发留空表示未观测到可核对的交付。"),shade.soft)
+end
 local function issuerFacts(rows,s,d,region)
   local quoted=(s.samples or 0)>0
   if s.network then
@@ -1470,7 +1513,7 @@ local function issuerFacts(rows,s,d,region)
     fact(rows,L("拟转至 ")..(d.regions[s.proposed].venue or L("待确认交易所"))..L("   稳定复核 ")..(s.stable or 0).." / 3",shade.gold)
   else fact(rows,s.transfer,shade.gold) end
   if s.analogy then fact(rows,L("现实类比  ")..s.analogy,shade.gold) end
-  if not quoted and not s.network then fact(rows,L("暂未取得有效工厂报价，均价与库存留空。逐站账本只列出你已发现的运营站点。"),shade.gold) end
+  if not quoted and not s.network then fact(rows,L("暂未取得有效工厂报价，报价样本的均价与库存留空。"),shade.gold) end
   if yes(s.small) then fact(rows,L("小盘板  /  样本较少，单站停产可能直接停牌。"),shade.alert) end
   local v=s.valuation
   if type(v)=="table" and v.fair and v.target then
@@ -1485,7 +1528,8 @@ local function issuerFacts(rows,s,d,region)
   end
   local fg=(s.ratio or -1)>=0 and fmt("%.1f%%",s.ratio*100) or L("未取得")
   fact(rows,L("物资目标水位 ")..fg..L("    在岗 ")..observed(s.staff)..L("    床位 ")..observed(s.homes)..L("    满产需 ")..observed(s.ideal),shade.soft)
-  if (d.span or 0)>0 then fact(rows,L("主营物资 · 上个 ")..d.span..L(" 游戏分钟窗口监测    实收 ")..observed(s.bought)..L("    实发 ")..observed(s.sold),shade.soft) end
+  if type(d.observation)=="table" and d.observation.schema==1 then observationFacts(rows,d.observation)
+  elseif (d.span or 0)>0 then fact(rows,L("主营物资 · 上个 ")..d.span..L(" 游戏分钟窗口监测    实收 ")..observed(s.bought)..L("    实发 ")..observed(s.sold),shade.soft) end
   local y=s.yardInput
   if type(y)=="table" then
     fact(rows,L("本地船厂采购 ")..(s.good or L("主营物资"))..L("    在库 ")..observed(y.stored).." / "..observed(y.target)..L("    挂买 ")..observed(y.requested)..L("    实收 ")..observed(y.received),shade.aqua)

@@ -1,0 +1,449 @@
+{
+  "evidence": "synthetic",
+  "independentControls": [
+    {
+      "site": "hull",
+      "order": 1,
+      "side": "out",
+      "quantity": 100
+    },
+    {
+      "site": "hull",
+      "order": 8,
+      "side": "out",
+      "quantity": 13
+    },
+    {
+      "site": "hull",
+      "order": 9,
+      "side": "in",
+      "quantity": 7
+    }
+  ],
+  "schema": 1,
+  "probe": 101,
+  "version": 900,
+  "build": 0,
+  "start": 1000,
+  "quantityBasis": "cumulative (provisional)",
+  "cashCt": null,
+  "cashReason": "payments unverified",
+  "sites": [
+    {
+      "site": "hull",
+      "ware": "hullparts",
+      "status": "ended",
+      "elapsedSec": 4805,
+      "loads": 1,
+      "lostRecords": 0,
+      "missingLegs": 0,
+      "orphanLegs": 0,
+      "expired": 9,
+      "legs": [
+        {
+          "order": 22,
+          "offer": 7,
+          "gone": 2,
+          "unknown": 0
+        },
+        {
+          "order": 7,
+          "offer": 0,
+          "gone": 24,
+          "unknown": 0
+        }
+      ],
+      "sample": {
+        "checkpoints": 82,
+        "active": 82,
+        "offline": 0,
+        "unavailable": 0,
+        "quoted": 81,
+        "quoteMissing": {
+          "noPositiveAsk": 1,
+          "restricted": 0,
+          "unavailable": 0
+        },
+        "stored": 82,
+        "targets": 0,
+        "production": 82,
+        "modules": 82,
+        "running": 81,
+        "waiting": 1,
+        "full": 0,
+        "paused": 0,
+        "coveredSec": 4745,
+        "reconciledSec": 4745
+      },
+      "cycles": {
+        "started": 5,
+        "paired": 4,
+        "unpaired": 0,
+        "cancelled": 0,
+        "maxPairsPerModule": 4
+      },
+      "agreement": {
+        "matchedOrders": 7,
+        "matchedUnits": 142,
+        "stationOnly": 1,
+        "galaxyOnly": 1,
+        "disputed": 0
+      },
+      "station": {
+        "notices": {
+          "start": 1,
+          "complete": 12,
+          "cancel": 3
+        },
+        "repeats": 3,
+        "unlinked": 1,
+        "resets": 0,
+        "lossNotices": 3,
+        "in": 22,
+        "out": 127,
+        "units": {
+          "external": 139,
+          "sameOwner": 0,
+          "free": 5,
+          "exchange": 5,
+          "mission": 0,
+          "unknown": 0
+        },
+        "priceCoverage": {
+          "priced": 124,
+          "eligible": 139
+        },
+        "byRangeActorSide": {
+          "local/npc/out": 119,
+          "local/player/in": 12,
+          "remote/player/out": 8,
+          "remote/npc/in": 3,
+          "remote/player/in": 7
+        },
+        "physicalCoverage": {
+          "matched": 107,
+          "reference": 120
+        },
+        "inventory": {
+          "signed": -13,
+          "absolute": 13,
+          "differences": [
+            {
+              "from": 1060,
+              "to": 1120,
+              "before": 393,
+              "after": 382,
+              "received": 10,
+              "sent": 8,
+              "residual": -13
+            }
+          ]
+        }
+      },
+      "galaxy": {
+        "notices": {
+          "start": 0,
+          "complete": 12,
+          "cancel": 3
+        },
+        "repeats": 3,
+        "unlinked": 1,
+        "resets": 0,
+        "lossNotices": 3,
+        "in": 15,
+        "out": 140,
+        "units": {
+          "external": 145,
+          "sameOwner": 0,
+          "free": 5,
+          "exchange": 5,
+          "mission": 0,
+          "unknown": 0
+        },
+        "priceCoverage": {
+          "priced": 130,
+          "eligible": 145
+        },
+        "byRangeActorSide": {
+          "local/npc/out": 119,
+          "local/player/in": 12,
+          "remote/player/out": 8,
+          "remote/npc/in": 3,
+          "remote/npc/out": 13
+        },
+        "physicalCoverage": {
+          "matched": 113,
+          "reference": 120
+        },
+        "inventory": {
+          "signed": 7,
+          "absolute": 7,
+          "differences": [
+            {
+              "from": 1060,
+              "to": 1120,
+              "before": 393,
+              "after": 382,
+              "received": 3,
+              "sent": 21,
+              "residual": 7
+            }
+          ]
+        }
+      }
+    },
+    {
+      "site": "energy",
+      "ware": "energycells",
+      "status": "ended",
+      "elapsedSec": 4805,
+      "loads": 1,
+      "lostRecords": 0,
+      "missingLegs": 0,
+      "orphanLegs": 0,
+      "expired": 0,
+      "legs": [
+        {
+          "order": 0,
+          "offer": 0,
+          "gone": 0,
+          "unknown": 0
+        },
+        {
+          "order": 0,
+          "offer": 0,
+          "gone": 0,
+          "unknown": 0
+        }
+      ],
+      "sample": {
+        "checkpoints": 82,
+        "active": 81,
+        "offline": 0,
+        "unavailable": 1,
+        "quoted": 81,
+        "quoteMissing": {
+          "noPositiveAsk": 0,
+          "restricted": 0,
+          "unavailable": 0
+        },
+        "stored": 81,
+        "targets": 0,
+        "production": 81,
+        "modules": 81,
+        "running": 81,
+        "waiting": 0,
+        "full": 0,
+        "paused": 0,
+        "coveredSec": 4685,
+        "reconciledSec": 4685
+      },
+      "cycles": {
+        "started": 38,
+        "paired": 37,
+        "unpaired": 0,
+        "cancelled": 0,
+        "maxPairsPerModule": 37
+      },
+      "agreement": {
+        "matchedOrders": 0,
+        "matchedUnits": 0,
+        "stationOnly": 0,
+        "galaxyOnly": 0,
+        "disputed": 0
+      },
+      "station": {
+        "notices": {
+          "start": 0,
+          "complete": 0,
+          "cancel": 0
+        },
+        "repeats": 0,
+        "unlinked": 0,
+        "resets": 0,
+        "lossNotices": 0,
+        "in": 0,
+        "out": 0,
+        "units": {
+          "external": 0,
+          "sameOwner": 0,
+          "free": 0,
+          "exchange": 0,
+          "mission": 0,
+          "unknown": 0
+        },
+        "priceCoverage": {
+          "priced": 0,
+          "eligible": 0
+        },
+        "byRangeActorSide": {},
+        "physicalCoverage": null,
+        "inventory": {
+          "signed": 0,
+          "absolute": 0,
+          "differences": []
+        }
+      },
+      "galaxy": {
+        "notices": {
+          "start": 0,
+          "complete": 0,
+          "cancel": 0
+        },
+        "repeats": 0,
+        "unlinked": 0,
+        "resets": 0,
+        "lossNotices": 0,
+        "in": 0,
+        "out": 0,
+        "units": {
+          "external": 0,
+          "sameOwner": 0,
+          "free": 0,
+          "exchange": 0,
+          "mission": 0,
+          "unknown": 0
+        },
+        "priceCoverage": {
+          "priced": 0,
+          "eligible": 0
+        },
+        "byRangeActorSide": {},
+        "physicalCoverage": null,
+        "inventory": {
+          "signed": 0,
+          "absolute": 0,
+          "differences": []
+        }
+      }
+    },
+    {
+      "site": "yard",
+      "ware": "hullparts",
+      "status": "ended",
+      "elapsedSec": 4805,
+      "loads": 1,
+      "lostRecords": 0,
+      "missingLegs": 0,
+      "orphanLegs": 0,
+      "expired": 1,
+      "legs": [
+        {
+          "order": 2,
+          "offer": 0,
+          "gone": 0,
+          "unknown": 0
+        },
+        {
+          "order": 0,
+          "offer": 0,
+          "gone": 2,
+          "unknown": 0
+        }
+      ],
+      "sample": {
+        "checkpoints": 82,
+        "active": 81,
+        "offline": 1,
+        "unavailable": 0,
+        "quoted": 0,
+        "quoteMissing": {
+          "noPositiveAsk": 81,
+          "restricted": 0,
+          "unavailable": 0
+        },
+        "stored": 81,
+        "targets": 81,
+        "production": 81,
+        "modules": 0,
+        "running": 0,
+        "waiting": 0,
+        "full": 0,
+        "paused": 0,
+        "coveredSec": 4625,
+        "reconciledSec": 4625
+      },
+      "jobs": {
+        "peakConcurrent": 2,
+        "started": 1,
+        "finished": 1,
+        "cancelled": 1
+      },
+      "agreement": {
+        "matchedOrders": 1,
+        "matchedUnits": 20,
+        "stationOnly": 0,
+        "galaxyOnly": 0,
+        "disputed": 0
+      },
+      "station": {
+        "notices": {
+          "start": 0,
+          "complete": 1,
+          "cancel": 0
+        },
+        "repeats": 0,
+        "unlinked": 0,
+        "resets": 0,
+        "lossNotices": 0,
+        "in": 20,
+        "out": 0,
+        "units": {
+          "external": 20,
+          "sameOwner": 0,
+          "free": 0,
+          "exchange": 0,
+          "mission": 0,
+          "unknown": 0
+        },
+        "priceCoverage": {
+          "priced": 20,
+          "eligible": 20
+        },
+        "byRangeActorSide": {
+          "local/npc/in": 20
+        },
+        "physicalCoverage": null,
+        "inventory": {
+          "signed": 0,
+          "absolute": 0,
+          "differences": []
+        }
+      },
+      "galaxy": {
+        "notices": {
+          "start": 0,
+          "complete": 1,
+          "cancel": 0
+        },
+        "repeats": 0,
+        "unlinked": 0,
+        "resets": 0,
+        "lossNotices": 0,
+        "in": 20,
+        "out": 0,
+        "units": {
+          "external": 20,
+          "sameOwner": 0,
+          "free": 0,
+          "exchange": 0,
+          "mission": 0,
+          "unknown": 0
+        },
+        "priceCoverage": {
+          "priced": 20,
+          "eligible": 20
+        },
+        "byRangeActorSide": {
+          "local/npc/in": 20
+        },
+        "physicalCoverage": null,
+        "inventory": {
+          "signed": 0,
+          "absolute": 0,
+          "differences": []
+        }
+      }
+    }
+  ]
+}
