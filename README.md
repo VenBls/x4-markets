@@ -67,6 +67,7 @@
 | [本机交易助手](live/README.md) | Windows 本机服务、联机网页、7 个只读 MCP 工具及 HTTP 查询 |
 | [工坊发布准备](docs/release-workshop.md) | GitHub 源码与配套助手、Steam 创意工坊订阅和老存档升级检查 |
 | [设计和数据口径](docs/market-111.md) | 对照可读的 X4 数据、事件时序、金融模型及模拟假设 |
+| [企业财务与产业链估值交接计划书](docs/finance-handoff.md) | 待开发的金融模型、样本依据、里程碑、存档迁移与验收用例 |
 | [工程验证](docs/exchange-engineering.md) | 构建、版本兼容、复核命令与限制 |
 | [三栏交易终端](desk/index.html) · [补仓练习](desk/add-position.html) | 早期独立操作原型，支持三份历史行情回放，保留原有成交口径 |
 | [企业研究室](universe/index.html) · [早期试盘](lite/index.html) · [统计预览](preview/index.html) | 早期产业、价格与回放实验，规则与新版存在差异 |

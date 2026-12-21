@@ -56,6 +56,7 @@ The [player guide](extension/README.md) and [model notes](docs/market-118.md) co
 
 ## Optional tools for developers
 
+- [Financial model and supply chain valuation plan](docs/finance-handoff.md) (Chinese) covers proposed mechanics, sample evidence, development milestones, save migration and acceptance tests.
 - [Local companion and read-only API](live/README.md) · The companion requires the separate `-WithWeb` build and an explicit in-game connection. HTTP and MCP analysis tools can read the market but cannot place trades. The web desk supports trading. Neither can move funds to or from the game wallet.
 - [Offline scenario lab](lab/index.html) · Try a scripted war, shortages and trading with a practice account in your browser. The lab operates independently of your save.
 - [Tests and engineering notes](docs/exchange-engineering.md) · The test harness exercises the game scripts and UI offline. Gameplay and save migration still need in-game testing.

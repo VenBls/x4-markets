@@ -1,5 +1,7 @@
 # 游戏内交易所 · 实现、证据和验收
 
+> 后续研发见[企业财务与产业链估值交接计划书](finance-handoff.md)，包含[金融模型](finance-model.md)和[样本与验收用例](finance-validation.md)。计划以 1.21 为基线，新机制待开发。
+
 [玩法设计](player-exchange.md) · [扩展说明](../extension/README.md) · [打包脚本](../tools/package-exchange.ps1) · [本机基础证据](evidence.md) · [v1.11 数据、定价与信用口径](market-111.md)
 
 ## v1.21 · 国力对比、机构持仓与富豪榜
