@@ -34,7 +34,7 @@ function audit(w){
     assert.ok(r.$basis>=0&&r.$capital>=0);
     assert.ok(Number.isFinite(q.$pct)&&Math.abs(q.$reading)<=1);
     assert.equal(q.$net,r.$closed+q.$float);
-    if(!q.$qty)assert.equal(q.$basis,0);
+    if(!(q.$exposure??q.$qty))assert.equal(q.$basis,0);
     if(!q.$publicDesk)assert.equal(q.$nav,r.$capital+q.$net);
   }
   for(const r of w.x.$Regions){

@@ -411,6 +411,10 @@ do
     local text=table.concat(pages,"\n")
     return function(part) return text:find(part,1,true) end
   end
+  loadPacket("shadow")
+  local trial=profile()
+  assert(trial("试算价") and trial("仅资产") and trial("机构实股") and trial("暂停派息"))
+  click("返回交易台");loadPacket("observation")
   local seen=profile()
   assert(seen("实物观测") and seen("截至 1,060 秒") and seen("窗口 60 秒"))
   assert(seen("运营 3/3 站") and seen("有卖价 2") and seen("实存 1,450 件"))
@@ -612,7 +616,7 @@ assert(request.lev==100 and request.qty==1000 and request.ticket==0 and request.
 show();click("关闭","leave")
 entry.script();loadPacket("position")
 assert(has("+440.00") and has("+40.95%") and has("107.45") and has("106.64"))
-click("4/补仓");assert(has("107.45 → 107.67") and has("1,000 → 2,000") and has("83,264 股"))
+click("4/补仓");assert(has("107.45 → 107.67") and has("1,000 → 2,000") and has("6,360 股") and has("风险准备金"))
 trace("add")
 click("预览补仓  #1","increase")
 assert(request.symbol==5 and request.ticket==1 and request.qty==1000 and request.lev==100)

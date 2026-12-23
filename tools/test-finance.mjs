@@ -83,7 +83,7 @@ function account(w) {
     wallet:w.player.money,transfers:w.world.transfers,limits:x.$Wallet,bank:x.$Bank,
     balances:[x.$Cash,x.$NAV,x.$Debt,x.$Due,x.$Personal,x.$Frozen,x.$Reserved,x.$Minute,x.$Invested,x.$Float],
     issue:[x.$IPO,x.$Apply,x.$Founder,x.$Owned],tickets:[x.$Serial,x.$Holding,x.$Orders],
-    positions:x.$Positions,fills:x.$Fills,news:x.$History,league:x.$League,
+    positions:x.$Positions,fills:x.$Fills,news:x.$History,league:x.$League?.map(({$exposure,...legacy})=>({...legacy,$qty:$exposure??legacy.$qty})),
     access:x.$Access,credit:x.$CreditFile,deliveries:x.$PreviousFlow,span:x.$Span,
     regions:x.$Regions.map(r=>[r.$flow,r.$turnover]),
     book:w.book().map(s=>[s.$id,s.$code,s.$venue,s.$price,s.$ref,s.$valid,s.$active,s.$shares,s.$order,s.$limit,
@@ -97,7 +97,8 @@ function replay(start,after,entry,disabled=false){
   deposit(w);
   w.trade('loan',{$amount:2000000,$term:4});
   w.trade('buy',{$qty:20});
-  w.trade('long',{$qty:10,$lev:2});
+  // Keep the parity replay same-side. C03 separately tests intentional reverse netting.
+  w.trade('short',{$qty:10,$lev:2});
   w.trade('limitshort',{$qty:10,$lev:2,$trigger:1,$limit:w.book()[0].$price-1200});
   const prices=[];
   for(let i=0;i<32;i++){

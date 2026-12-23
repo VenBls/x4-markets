@@ -357,7 +357,7 @@ function resumeWorld({lookup,faction,moodlevel,ware,purpose,killmethod,world,Exc
   const trade=(cmd,options={})=>{
     request(cmd,options);assert.equal(x.$Pending,cmd,x.$Message);request('confirm');assert.equal(x.$Pending,'');
     const snap=packet();
-    assert.equal(snap.$nav,snap.$cash+snap.$invested+snap.$float+snap.$locked+snap.$frozen-snap.$debt);
+    assert.equal(snap.$nav,snap.$cash+snap.$invested+snap.$float+snap.$locked+snap.$frozen-snap.$debt-(snap.$clearing?.$due??0));
     assert.ok(snap.$cash>=0&&Number.isSafeInteger(snap.$cash));
     return snap;
   };

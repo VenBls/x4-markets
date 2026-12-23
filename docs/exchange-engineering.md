@@ -1,6 +1,6 @@
 # 游戏内交易所 · 实现、证据和验收
 
-> [企业财务与产业链估值交接计划书](finance-handoff.md)以 1.21 为基线。1.26 开发版实现了 M1 经济观测、[M2 试点测算](finance-validation.md#m2)、[M3 观测报表](finance-validation.md#m3)、[M4 供应网络](finance-validation.md#m4) 和 [M5 预测](finance-validation.md#m5)。见[五步进度和接手位置](finance-handoff.md#m1)、[金融模型](finance-model.md)及[离线结果和实机待测项](finance-validation.md#m1)。M1～M9 使用默认游戏包验收，网页表现迁移排在 M9 之后。
+> [开发计划](finance-handoff.md)以 1.21 为基线。1.29 的估值与清算变动、离线证据、待核条件和回退步骤见 [M6～M9 验收记录](finance-acceptance.md)。本阶段只检查默认游戏包，网页迁移排在游戏验收后。
 
 [玩法设计](player-exchange.md) · [扩展说明](../extension/README.md) · [打包脚本](../tools/package-exchange.ps1) · [本机基础证据](evidence.md) · [v1.11 数据、定价与信用口径](market-111.md)
 

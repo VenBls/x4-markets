@@ -1124,7 +1124,7 @@ test('margin, top-up, forced liquidation and duplicate close',()=>{
   h.$sites[0].cargo.hullparts.count=100;w.step();
   assert.equal(h.$lots,0);assert.ok(w.x.$History.some(n=>n.$text.includes('保证金强平')));
   const after=w.x.$Cash;w.execute('close');assert.equal(after,w.x.$Cash);
-  w.execute('long');const old=h.$floor;w.execute('add');assert.equal(h.$floor,old);assert.equal(w.x.$Cash+h.$margin+Math.ceil(10*h.$price/1000),after);
+  w.execute('long');const old=h.$floor;w.execute('add');assert.equal(h.$floor,old);assert.equal(w.x.$Cash+h.$margin+w.x.$Frozen+Math.ceil(10*h.$price/1000),after);
 });
 test('loan, OTC maturity, spot blocked on futures, IPO and rolling chart bound',()=>{
   const w=benchmark();w.execute('loan20');w.execute('subscribe');assert.equal(w.x.$Reserved,100000);
@@ -1141,14 +1141,14 @@ test('founder issue requires player industry and preserves personal equity',()=>
   assert.equal(w.x.$Founder,80);assert.equal(w.x.$NAV,12500000);assert.equal(w.x.$Personal,10000000);
   w.execute('issue');assert.equal(w.x.$Apply,-1);
 });
-test('missing plants halt first, then delist and liquidate, recover only after reselection',()=>{
+test('missing samples suspend trading and release orders without confiscating positions',()=>{
   const w=benchmark(),h=w.book()[0];w.execute('buy');w.execute('short');w.execute('bid');
   const lost=[...h.$sites];for(const site of lost)site.isoperational=false;w.step();
   assert.equal(h.$active,false);assert.equal(h.$qty,10);assert.equal(h.$retired,false);
-  w.step(59);assert.equal(h.$retired,false);w.step();assert.equal(h.$retired,true);
-  assert.deepEqual([h.$lots,h.$qty,h.$order],[0,0,0]);
-  assert.equal(w.x.$Cash,9999600);
-  for(const site of lost)site.isoperational=true;w.step(14);assert.equal(h.$retired,true);
+  w.step(59);assert.equal(h.$retired,false);w.step();assert.equal(h.$retired,false);
+  assert.deepEqual([h.$lots,h.$qty,h.$order],[10,10,0]);
+  assert.equal(w.x.$Cash+w.x.$Invested+w.x.$Frozen,9999800);
+  for(const site of lost)site.isoperational=true;w.step(14);assert.equal(h.$retired,false);
   w.step(2);assert.equal(h.$retired,false);assert.equal(h.$active,true);
 });
 test('no credit when stock, margin, loan or permissions are invalid',()=>{
@@ -1182,13 +1182,13 @@ test('price conditions choose side independently for spot buy, FIFO sell, long b
   print(9999);assert.equal(s.$order,2);
   print(10001);const p=x.$Positions[1];
   assert.equal(p.$autoCap,123400);assert.equal(p.$lev,20);assert.equal(p.$side,1);
-  w.trade('limitshort',{$trigger:-1,$limit:9990,$qty:9,$lev:7,$autocap:25000});
+  w.trade('limitshort',{$trigger:-1,$limit:9990,$qty:49,$lev:7,$autocap:25000});
   print(10001);assert.equal(s.$order,-2);
-  print(9980);const q=x.$Positions[2];
+  print(9980);assert.equal(x.$Positions.length,2);const q=x.$Positions[1];
   assert.equal(q.$side,-1);assert.equal(q.$lev,7);assert.equal(q.$qty,9);
   assert.equal(q.$autoCap,25000);assert.equal(q.$entry,9980);
   assert.equal(s.$trigger,0);assert.equal(s.$ordercap,0);assert.equal(s.$locked,0);
-  print(9980);assert.equal(x.$Positions.length,3);assert.equal(x.$Orders,0);
+  print(9980);assert.equal(x.$Positions.length,2);assert.equal(x.$Orders,0);
 });
 test('a conditional order never fills at placement and waits through closure and a locked direction; cancellation returns the full reserve',()=>{
   const w=benchmark(),x=w.x,s=w.book()[0],before=x.$Cash;
@@ -1204,7 +1204,7 @@ test('a conditional order never fills at placement and waits through closure and
 test('automatic collateral is isolated, restores initial margin, respects the cumulative cap through edits, manual funding and partial exits',()=>{
   const w=benchmark(),x=w.x,s=w.book()[0];
   w.trade('long',{$qty:100,$lev:100,$autocap:8000});
-  w.trade('short',{$qty:50,$lev:100});
+  w.trade('long',{$qty:50,$lev:5});
   const [p,other]=x.$Positions,initial=x.$Cash;
   const print=px=>{externalPrint(s,px);w.step()};
   print(9951);assert.equal(p.$autoUsed,0);
@@ -1241,7 +1241,7 @@ test('a futile rescue, a triggered exit, guarded stop, reserved debt and a quote
 });
 test('contract exit thresholds are ticket-specific; editing and cancelling a level cannot arm another leg',()=>{
   const w=benchmark(),s=w.book()[0],x=w.x;
-  w.trade('short',{$qty:8,$lev:5});w.trade('long',{$qty:8,$lev:5});
+  w.trade('long',{$qty:8,$lev:5});w.trade('long',{$qty:8,$lev:5});
   w.trade('atexit',{$ticket:1,$trigger:-1,$limit:9990});
   w.trade('atexit',{$ticket:2,$trigger:1,$limit:10100});w.trade('noexit',{$ticket:1});
   externalPrint(s,9950);w.step();assert.equal(x.$Positions.length,2);
@@ -1290,13 +1290,13 @@ test('TEL-07, 100x, 107.45 to 107.89, addition, collateral, partial release and 
   assert.equal(x.$Positions.length,0);assert.equal(x.$Invested,0);
   assert.equal(x.$Cash,10000000+44000-10745-10789-Math.ceil(10789*500/1000)-Math.ceil(10789*1500/1000));
 });
-test('independent spot / long / short tickets, guard isolation and 100x auto-close',()=>{
+test('reverse offset, independent spot / long tickets, guard isolation and 100x auto-close',()=>{
   const w=benchmark(),x=w.x,s=w.book()[0];
-  w.trade('long',{$qty:13,$lev:100});w.trade('short',{$qty:7,$lev:27});w.trade('buy',{$qty:11});
+  w.trade('long',{$qty:13,$lev:100});w.trade('short',{$qty:7,$lev:27});assert.equal(x.$Positions[0].$qty,6);w.trade('long',{$qty:7,$lev:27});w.trade('buy',{$qty:11});
   w.trade('long',{$qty:3,$lev:100});
   const [a,b,c,d]=x.$Positions;
   w.trade('guard',{$ticket:b.$ticket});assert.equal(a.$guard,0);assert.equal(b.$guard,1);
-  w.trade('increase',{$ticket:b.$ticket,$qty:22});assert.equal(b.$qty,29);assert.equal(b.$side,-1);
+  w.trade('increase',{$ticket:b.$ticket,$qty:22});assert.equal(b.$qty,29);assert.equal(b.$side,1);
   w.trade('increase',{$ticket:c.$ticket,$qty:6});assert.equal(c.$qty,17);assert.equal(s.$qty,17);
   externalPrint(s,a.$liq);w.step();
   assert.deepEqual(x.$Positions.map(p=>p.$ticket),[b.$ticket,c.$ticket]);
@@ -1326,12 +1326,12 @@ test('cash, quantity and fractional entry basis conserve cents across staggered 
 test('parked stock and leveraged limits reserve funds, fill once and release on cancel',()=>{
   const w=benchmark(),s=w.book()[0],x=w.x;
   w.trade('limitlong',{$qty:100,$lev:50,$limit:9500});
-  assert.equal(s.$order,2);assert.equal(x.$Frozen,19950);assert.equal(x.$NAV,10000000);
-  w.trade('bid',{$qty:2,$limit:9000});assert.equal(x.$Frozen,19950);
+  assert.equal(s.$order,2);assert.equal(x.$Frozen,119700);assert.equal(x.$NAV,10000000);
+  w.trade('bid',{$qty:2,$limit:9000});assert.equal(x.$Frozen,119700);
   w.trade('cancel');assert.equal(x.$Cash,10000000);assert.equal(x.$Frozen,0);
   w.trade('limitshort',{$qty:100,$lev:50,$limit:10400});externalPrint(s,10500);w.step(2);
   assert.equal(x.$Positions.length,1);assert.equal(x.$Positions[0].$entry,10500);
-  assert.equal(x.$Positions[0].$lev,50);assert.equal(x.$Positions[0].$side,-1);assert.equal(x.$Frozen,0);
+  assert.equal(x.$Positions[0].$lev,50);assert.equal(x.$Positions[0].$side,-1);assert.equal(x.$Frozen,110250);
   w.trade('bid',{$qty:10,$limit:10600});assert.equal(s.$qty,10);assert.equal(s.$order,0);
   w.trade('buy',{$qty:15});w.trade('ask',{$qty:8,$limit:10800});
   w.trade('sell',{$qty:18});assert.equal(s.$qty,25);
@@ -1511,8 +1511,8 @@ for(const [i,sample] of historicalRuns.entries()){
 }
 test('frozen orders, insufficient extra cash at a short fill and a missed offer on re-open',()=>{
   const w=benchmark(),s=w.book()[0];
-  w.trade('limitshort',{$qty:83000,$lev:100,$limit:10900});
-  assert.equal(w.x.$Frozen,9951700);
+  w.trade('limitshort',{$qty:7250,$lev:100,$limit:10900});
+  assert.equal(w.x.$Frozen,7250*10900*126/1000);
   externalPrint(s,11000);w.step();
   assert.equal(w.x.$Orders,0);assert.equal(w.x.$Holding,0);assert.equal(w.x.$Cash,10000000);
   w.step(44);assert.equal(s.$active,false);
@@ -1529,11 +1529,11 @@ test('expiry cancels a remaining limit and waits for a valid future fixing',()=>
   f.$expiry=2;
   const suppliers=w.world.sites.filter(s=>s.originalproduct===w.ware.hullparts);
   for(const p of suppliers)p.sellprice.hullparts=0;
-  w.step(2);assert.equal(f.$valid,false);assert.equal(w.x.$Holding,2);assert.equal(w.x.$Frozen,reserve);
+  w.step(2);assert.equal(f.$valid,false);assert.equal(w.x.$Holding,1);assert.equal(w.x.$Positions[0].$qty,5);assert.equal(w.x.$Frozen,reserve);
   for(const p of suppliers)p.sellprice.hullparts=20000;
   w.step(1);assert.equal(f.$valid,true);
   assert.equal(w.x.$Holding,0);assert.equal(w.x.$Frozen,0);assert.equal(w.x.$Orders,0);
-  assert.equal(w.x.$Cash,10000000-2*13*20);
+  assert.equal(w.x.$Cash,10000000-2*9*20);
 });
 test('new issuer crosses threshold, obtains stable id, no artificial price move at pool change',()=>{
   const w=benchmark(),s=w.book()[0],n=w.book().length;
@@ -1608,6 +1608,12 @@ if(process.argv.includes('--fixture')){
   emit('statement',reportExample(makeWorld));
   emit('supply',supplyExample(makeWorld));
   emit('forecast',forecastExample(makeWorld));
+  const trial=makeWorld(null,false,111,c=>{
+    const a=plant(c);
+    for(const site of c.world.sites)
+      if(site!==a&&site.trueowner===a.trueowner&&site.originalproduct===a.originalproduct)site.isknown=false;
+  });
+  trial.step();trial.cmd('open');emit('shadow',trial);
   const factory=makeWorld(null,false,111,c=>plant(c));
   factory.step();factory.cmd('scope',1);emit('production',factory);
   const position=picture();
@@ -1628,7 +1634,7 @@ if(process.argv.includes('--fixture')){
   emit('pending-add',position);
   position.request('confirm');
   emit('added',position);
-  position.trade('short',{$qty:48,$lev:12});
+  position.trade('long',{$qty:48,$lev:12});
   emit('two',position);
   const full=priorAccount(replay[0]);
   const b=full.book()[0];

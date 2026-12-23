@@ -2798,6 +2798,125 @@
 
     <!-- A position stores the total acquisition cost in integer cents. A displayed
     weighted price is never multiplied back to compute a cash flow. -->
+    <!-- Simulation capital belongs to the exchange, never the player's
+         X4 wallet. Issuer cash, posted collateral and free cash are distinct. -->
+    <library name="PrepareClearing" purpose="include_actions">
+      <actions>
+        <do_if value="not Exchange.$Clearing?">
+          <set_value name="Exchange.$Clearing" exact="table[$version=1,$from=@Exchange.$DeskVersion,$at=Exchange.$Minute,$cash=100000000000L,$fees=0L,$unpaid=0L,$arrears=0L,$number=0L,$journal=[],$enterprise=0L,$escrow=0L]"/>
+          <do_if value="Exchange.$Founder != 100 and @Exchange.$Wallet.$public gt 0">
+            <set_value name="Exchange.$Clearing.$escrow" exact="Exchange.$Wallet.$public"/>
+            <include_actions ref="SeparateCapital"/>
+          </do_if>
+          <include_actions ref="RegisterShares"/>
+        </do_if>
+      </actions>
+    </library>
+    <!-- Desk quantity is a simulated exposure, not a shareholder register.
+         Retain simulated non-voting exposure without creating new stock.
+         Reserve at least half the issue for existing player and public lots. -->
+    <library name="RegisterShares" purpose="include_actions">
+      <actions>
+        <do_for_each in="Exchange.$Stocks" name="$RegID">
+          <set_value name="$RegLeg" exact="Exchange.$Book.{$RegID}"/>
+          <do_if value="@$RegLeg.$shares gt 0">
+            <set_value name="$RegLeg.$register" exact="table[$issued=$RegLeg.$shares,$funds=0L,$claims=0L,$excess=0L,$at=Exchange.$Minute,$dividend=0L,$complete=false,$review=Exchange.$Minute - (Exchange.$Minute % 240),$disputed=[0L,$RegLeg.$qty - $RegLeg.$shares].max]"/>
+          </do_if>
+        </do_for_each>
+        <do_for_each in="if Exchange.$League? then Exchange.$League else []" name="$RegSeat">
+          <do_if value="not $RegSeat.$exposure? and $RegSeat.$role gt 0">
+            <set_value name="$RegSeat.$exposure" exact="$RegSeat.$qty"/>
+          </do_if>
+          <do_if value="$RegSeat.$role gt 0 and $RegSeat.$id gt 0 and $RegSeat.$exposure gt 0 and Exchange.$Book.{$RegSeat.$id}.$register?">
+            <set_value name="$RegLeg" exact="Exchange.$Book.{$RegSeat.$id}"/>
+            <set_value name="$RegLeg.$register.$claims" operation="add" exact="$RegSeat.$exposure"/>
+          </do_if>
+        </do_for_each>
+        <do_for_each in="if Exchange.$League? then Exchange.$League else []" name="$RegSeat">
+          <do_if value="$RegSeat.$role gt 0 and $RegSeat.$id gt 0 and $RegSeat.$exposure gt 0 and Exchange.$Book.{$RegSeat.$id}.$register?">
+            <set_value name="$RegLeg" exact="Exchange.$Book.{$RegSeat.$id}"/>
+            <set_value name="$Reg" exact="$RegLeg.$register"/>
+            <set_value name="$RegBudget" exact="[0L,[($Reg.$issued / 2)L,$Reg.$issued - $RegLeg.$qty].min].max"/>
+            <set_value name="$RegShare" exact="[$RegSeat.$exposure,$RegBudget - $Reg.$funds,($RegBudget * ($RegSeat.$exposure)f / $Reg.$claims)L].min"/>
+            <set_value name="$Reg.$funds" operation="add" exact="$RegShare"/>
+            <set_value name="$Reg.$excess" operation="add" exact="$RegSeat.$exposure - $RegShare"/>
+            <set_value name="$RegSeat.$qty" exact="$RegShare"/>
+          </do_if>
+        </do_for_each>
+      </actions>
+    </library>
+    <library name="ClearJournal" purpose="include_actions">
+      <actions>
+        <set_value name="$Vault" exact="Exchange.$Clearing"/>
+        <set_value name="$Vault.$number" operation="add"/>
+        <append_to_list name="$Vault.$journal" exact="table[$seq=$Vault.$number,$minute=Exchange.$Minute,$id=$Leg.$id,$op=$Op,$cash=Exchange.$Cash,$pool=$Vault.$cash,$fees=$Vault.$fees,$due=$Vault.$arrears,$unpaid=$Vault.$unpaid]"/>
+        <do_if value="$Vault.$journal.count gt 64"><remove_value name="$Vault.$journal.{1}"/></do_if>
+      </actions>
+    </library>
+    <!-- Positive proceeds require an actual counterparty balance. Negative
+         closes consume the posted buffer and leave any residual as a claim. -->
+    <library name="ClearProceeds" purpose="include_actions">
+      <actions>
+        <set_value name="$Vault" exact="Exchange.$Clearing"/>
+        <set_value name="$AvailablePool" exact="$Vault.$cash + $Released"/>
+        <set_value name="$DueCash" exact="$Released + $PL - $Fee"/>
+        <set_value name="$Credit" exact="[[0L,$DueCash].max,[$AvailablePool - $Fee,0L].max].min"/>
+        <set_value name="$Vault.$unpaid" operation="add" exact="[0L,$DueCash - $Credit].max"/>
+        <set_value name="$Vault.$arrears" operation="add" exact="[0L,0L - $DueCash].max"/>
+        <set_value name="$CollectedFee" exact="[$Fee,$AvailablePool - $Credit].min"/>
+        <set_value name="$Vault.$fees" operation="add" exact="$CollectedFee"/>
+        <set_value name="$Vault.$cash" exact="$AvailablePool - $Credit - $CollectedFee"/>
+        <set_value name="Exchange.$Cash" operation="add" exact="$Credit"/>
+        <include_actions ref="ClearClaims"/>
+        <include_actions ref="ClearJournal"/>
+      </actions>
+    </library>
+    <!-- Legacy offerings may already be invested. Sweep only available
+         capital, retaining an explicit unswept balance on migration. -->
+    <library name="SeparateCapital" purpose="include_actions">
+      <actions>
+        <set_value name="$Sweep" exact="[Exchange.$Clearing.$escrow,[0L,Exchange.$Cash].max].min"/>
+        <set_value name="Exchange.$Cash" operation="subtract" exact="$Sweep"/>
+        <set_value name="Exchange.$Clearing.$escrow" operation="subtract" exact="$Sweep"/>
+        <set_value name="Exchange.$Clearing.$enterprise" operation="add" exact="$Sweep"/>
+      </actions>
+    </library>
+    <library name="ClearClaims" purpose="include_actions">
+      <actions>
+        <set_value name="$Vault" exact="Exchange.$Clearing"/>
+        <set_value name="$Collect" exact="[$Vault.$arrears,[0L,Exchange.$Cash - $Vault.$escrow].max].min"/>
+        <set_value name="Exchange.$Cash" operation="subtract" exact="$Collect"/>
+        <set_value name="$Vault.$arrears" operation="subtract" exact="$Collect"/>
+        <set_value name="$Vault.$cash" operation="add" exact="$Collect"/>
+        <set_value name="$Collect" exact="[$Vault.$cash,$Vault.$unpaid].min"/>
+        <set_value name="$Vault.$cash" operation="subtract" exact="$Collect"/>
+        <set_value name="$Vault.$unpaid" operation="subtract" exact="$Collect"/>
+        <set_value name="Exchange.$Cash" operation="add" exact="$Collect"/>
+      </actions>
+    </library>
+    <!-- Reverse instructions consume opposite lots first. A new residual
+         ticket only opens if the remaining free cash can cover its stress. -->
+    <library name="NetOpposite" purpose="include_actions">
+      <actions>
+        <set_value name="$NetRemain" exact="$Units"/>
+        <set_value name="$NetSide" exact="if $Op == 'long' then 1 else -1"/>
+        <set_value name="$NetOp" exact="$Op"/>
+        <set_value name="$NetCount" exact="Exchange.$Positions.count"/>
+        <do_all exact="$NetCount" counter="$NetIndex">
+          <set_value name="$PI" exact="$NetCount + 1 - $NetIndex"/>
+          <set_value name="$P" exact="Exchange.$Positions.{$PI}"/>
+          <do_if value="$NetRemain gt 0 and $P.$symbol == $Leg.$id and $P.$side == 0 - $NetSide">
+            <set_value name="$Cut" exact="[$NetRemain,$P.$qty].min"/>
+            <set_value name="$NetRemain" operation="subtract" exact="$Cut"/>
+            <set_value name="$Reason" exact="'平仓'"/>
+            <set_value name="$Op" exact="'close'"/>
+            <include_actions ref="CloseUnits"/>
+          </do_if>
+        </do_all>
+        <set_value name="$Op" exact="$NetOp"/>
+        <set_value name="$Units" exact="$NetRemain"/>
+      </actions>
+    </library>
     <library name="PositionMark" purpose="include_actions">
       <actions>
         <set_value name="$BaseMargin" exact="((($P.$basis) - (($P.$basis) % ($P.$lev))) / ($P.$lev))L + (if (($P.$basis) % ($P.$lev)) gt 0 then 1 else 0)"/>
@@ -2823,7 +2942,7 @@
       <actions>
         <set_value name="Exchange.$NAV" exact="(Exchange.$Cash)L + Exchange.$Reserved - Exchange.$Debt"/>
         <set_value name="Exchange.$Float" exact="0L"/>
-        <set_value name="Exchange.$Frozen" exact="0L"/>
+        <set_value name="Exchange.$Frozen" exact="if @Exchange.$Clearing.$enterprise gt 0 then Exchange.$Clearing.$enterprise else 0L"/>
         <set_value name="Exchange.$Invested" exact="0L"/>
         <set_value name="Exchange.$Orders" exact="0"/>
         <set_value name="Exchange.$Holding" exact="Exchange.$Positions.count"/>
@@ -2845,6 +2964,7 @@
           <set_value name="$Leg" exact="Exchange.$Book.{$P.$symbol}"/>
           <include_actions ref="PositionMark"/>
           <set_value name="Exchange.$Invested" operation="add" exact="$P.$margin"/>
+          <do_if value="@$P.$risk gt 0"><set_value name="Exchange.$Frozen" operation="add" exact="$P.$risk"/></do_if>
           <set_value name="Exchange.$Float" operation="add" exact="$P.$pnl"/>
           <set_value name="$Leg.$pnl" operation="add" exact="$P.$pnl"/>
           <do_if value="$P.$side == 0">
@@ -2862,8 +2982,14 @@
             <set_value name="$Leg.$floor" operation="add" exact="$P.$floor"/>
           </do_else>
         </do_for_each>
-        <set_value name="Exchange.$NAV" operation="add" exact="Exchange.$Invested + Exchange.$Frozen + Exchange.$Float"/>
-        <set_value name="Exchange.$Personal" exact="if Exchange.$Founder == 100 then Exchange.$NAV else (Exchange.$NAV * 0.8)L"/>
+        <set_value name="Exchange.$NAV" operation="add" exact="Exchange.$Invested + Exchange.$Frozen + Exchange.$Float - (if @Exchange.$Clearing.$arrears gt 0 then Exchange.$Clearing.$arrears else 0L)"/>
+        <!-- Deposits and withdrawals after the offering belong only to the
+             founder. Splitting a withdrawal must not dilute the other holders. -->
+        <set_value name="Exchange.$Personal" exact="Exchange.$NAV"/>
+        <do_if value="Exchange.$Founder != 100">
+          <set_value name="$PublicBase" exact="[0L,Exchange.$NAV - (if Exchange.$Wallet.$founderFlow? then Exchange.$Wallet.$founderFlow else 0L)].max"/>
+          <set_value name="Exchange.$Personal" operation="subtract" exact="(($PublicBase - ($PublicBase % 5)) / 5)L + (if ($PublicBase % 5) gt 0 then 1 else 0)"/>
+        </do_if>
       </actions>
     </library>
 
@@ -2899,6 +3025,7 @@
     <library name="SplitPosition" purpose="include_actions">
       <actions>
         <set_value name="$OldMargin" exact="$P.$margin"/>
+        <set_value name="$CutRisk" exact="if $P.$risk? then $P.$risk else 0L"/>
         <set_value name="$CutBasis" exact="$P.$basis"/>
         <set_value name="$Released" exact="$OldMargin"/>
         <set_value name="$CutPaid" exact="$P.$paid"/>
@@ -2915,6 +3042,10 @@
           <set_value name="$P.$qty" operation="subtract" exact="$Cut"/>
           <include_actions ref="PositionMark"/>
           <set_value name="$Released" exact="$OldMargin - $P.$margin"/>
+          <do_if value="$CutRisk gt 0">
+            <set_value name="$P.$risk" exact="[0L,(($P.$basis - ($P.$basis % 8)) / 8)L + (if ($P.$basis % 8) gt 0 then 1 else 0) - $P.$margin + $P.$extra].max"/>
+            <set_value name="$CutRisk" operation="subtract" exact="$P.$risk"/>
+          </do_if>
         </do_else>
         <do_if value="$P.$side == 0"><set_value name="$Leg.$qty" operation="subtract" exact="$Cut"/></do_if>
       </actions>
@@ -2926,12 +3057,16 @@
         <set_value name="$Fee" exact="((($Gross) - (($Gross) % (1000))) / (1000))L + (if (($Gross) % (1000)) gt 0 then 1 else 0)"/>
         <include_actions ref="SplitPosition"/>
         <set_value name="$PL" exact="($Gross - $CutBasis) * (if $P.$side == -1 then -1 else 1)"/>
-        <set_value name="$Credit" exact="[0L,$Released + $PL - $Fee].max"/>
-        <set_value name="Exchange.$Cash" operation="add" exact="$Credit"/>
-        <set_value name="$SettledNet" exact="$Credit - $Released - $CutPaid"/>
+        <set_value name="$Released" operation="add" exact="$CutRisk"/>
+        <do_if value="$P.$side == 0">
+          <set_value name="$Released" exact="0L"/>
+          <set_value name="$PL" exact="$Gross"/>
+        </do_if>
+        <include_actions ref="ClearProceeds"/>
+        <set_value name="$SettledNet" exact="$PL - $Fee - $CutPaid - (if $P.$side == 0 then $CutBasis else 0L)"/>
         <include_actions ref="TradingResult"/>
         <do_if value="$Reason == '保证金强平'"><set_value name="Exchange.$Access.$forced" operation="add"/></do_if>
-        <set_value name="$Answer" exact="'%s %s %s 份 · 扣费净损益 %s'.[$Leg.$name,$Reason,$Cut,(($Credit - $Released - $CutPaid)ct).formatted.{'%cs'}]"/>
+        <set_value name="$Answer" exact="'%s %s %s 份 · 扣费净损益 %s'.[$Leg.$name,$Reason,$Cut,($SettledNet)ct.formatted.{'%cs'}]"/>
         <include_actions ref="Record"/>
       </actions>
     </library>
@@ -2950,13 +3085,23 @@
     <library name="Deal" purpose="include_actions">
       <actions>
         <set_value name="$Answer" exact="'未执行，请检查仓位和输入'"/>
+        <include_actions ref="PrepareClearing"/>
+        <set_value name="$SupplyFree" exact="if $Leg.$kind != 1 then 1000000 else if @$Leg.$shares gt 0 then [0L,$Leg.$shares - $Leg.$qty - (if $Leg.$register? then $Leg.$register.$funds else 0L)].max else 0L"/>
+        <do_if value="($Op == 'long' or $Op == 'short') and $Leg.$active and $Units gt 0 and $Units le 1000000">
+          <include_actions ref="NetOpposite"/>
+        </do_if>
         <set_value name="$Gross" exact="($Leg.$price)L * $Units"/>
         <set_value name="$Fee" exact="((($Gross) - (($Gross) % (1000))) / (1000))L + (if (($Gross) % (1000)) gt 0 then 1 else 0)"/>
         <set_value name="$TicketText" exact="'%s × %s @ %s'.[$Leg.$name,$Units,(($Leg.$price)ct).formatted.{'%cs'}]"/>
         <set_value name="$FreeShares" exact="$Leg.$qty - (if $Leg.$order == -1 then $Leg.$size else 0)"/>
-        <do_if value="not $Leg.$active and $Op != 'fund' and $Op != 'add' and $Op != 'guard'">
+        <do_if value="$Units == 0 and ($Op == 'long' or $Op == 'short') and @$Applied"/>
+        <do_elseif value="['buy','long','short','increase'].indexof.{$Op} and (Exchange.$Clearing.$arrears gt 0 or Exchange.$Clearing.$unpaid gt 0)">
+          <set_value name="$Answer" exact="'清算存在未结款项，暂停新增风险。'"/>
+        </do_elseif>
+        <do_elseif value="$Op == 'buy' and $Units gt $SupplyFree"><set_value name="$Answer" exact="'可转让实股不足，请减少数量。'"/></do_elseif>
+        <do_elseif value="not $Leg.$active and $Op != 'fund'  and $Op != 'add' and $Op != 'guard'">
           <set_value name="$Answer" exact="'休市或报价不可用，请在恢复交易后重试'"/>
-        </do_if>
+        </do_elseif>
         <do_elseif value="$Leg.$kind == 1 and ((@$Leg.$band == 1 and ($Op == 'buy' or $Op == 'long')) or (@$Leg.$band == -1 and $Op == 'short'))">
           <set_value name="$Answer" exact="'封板方向暂停开仓，可挂限价单等待解板。'"/>
         </do_elseif>
@@ -2973,9 +3118,14 @@
           <set_value name="$Direction" exact="if $Op == 'buy' then 0 else if $Op == 'long' then 1 else -1"/>
           <set_value name="$Lev" exact="if $Direction == 0 then 1 else $DealLev"/>
           <set_value name="$OpenCost" exact="((($Gross) - (($Gross) % ($Lev))) / ($Lev))L + (if (($Gross) % ($Lev)) gt 0 then 1 else 0)"/>
-          <do_if value="Exchange.$Cash ge ($OpenCost + $Fee) and ($Direction != 0 or $Leg.$qty + $Units le 1000000)">
-            <set_value name="Exchange.$Cash" operation="subtract" exact="$OpenCost + $Fee"/>
+          <set_value name="$Risk" exact="[0L,(($Gross - ($Gross % 8)) / 8)L + (if ($Gross % 8) gt 0 then 1 else 0) - $OpenCost].max"/>
+          <do_if value="Exchange.$Cash - Exchange.$Clearing.$escrow ge ($OpenCost + $Fee + $Risk) and ($Direction != 0 or $Leg.$qty + $Units le 1000000)">
+            <set_value name="Exchange.$Cash" operation="subtract" exact="$OpenCost + $Fee + $Risk"/>
             <include_actions ref="NewPosition"/>
+            <do_if value="$Risk gt 0"><set_value name="$P.$risk" exact="$Risk"/></do_if>
+            <do_if value="$Direction == 0"><set_value name="Exchange.$Clearing.$cash" operation="add" exact="$Gross"/></do_if>
+            <set_value name="Exchange.$Clearing.$fees" operation="add" exact="$Fee"/>
+            <include_actions ref="ClearJournal"/>
             <set_value name="$Answer" exact="(if $Op == 'buy' then '买入 ' else if $Op == 'long' then '做多 ' else '做空 ') + $TicketText + ' · ' + $Lev + '×'"/>
             <include_actions ref="Record"/>
           </do_if>
@@ -2999,7 +3149,9 @@
                 <do_else><set_value name="$PI" operation="add"/></do_else>
               </do_if>
             </do_all>
-            <set_value name="Exchange.$Cash" operation="add" exact="$Gross - $Fee"/>
+            <set_value name="$Released" exact="0L"/>
+            <set_value name="$PL" exact="$Gross"/>
+            <include_actions ref="ClearProceeds"/>
             <set_value name="$SettledNet" exact="$Gross - $Fee - $Basis"/>
             <include_actions ref="TradingResult"/>
             <set_value name="$Answer" exact="'卖出 ' + $TicketText + ' · 扣费净损益 ' + (($Gross - $Fee - $Basis)ct).formatted.{'%cs'}"/>
@@ -3024,8 +3176,14 @@
               <set_value name="$NewBasis" exact="$P.$basis + $Gross"/>
               <set_value name="$Needed" exact="((($NewBasis) - (($NewBasis) % ($P.$lev))) / ($P.$lev))L + (if (($NewBasis) % ($P.$lev)) gt 0 then 1 else 0)"/>
               <set_value name="$Diff" exact="$Needed + $P.$extra - $P.$margin"/>
-              <do_if value="Exchange.$Cash ge $Diff + $Fee and $P.$qty + $Units le 1000000 and ($P.$side != 0 or $Leg.$qty + $Units le 1000000)">
+              <set_value name="$Risk" exact="[0L,(($NewBasis - ($NewBasis % 8)) / 8)L + (if ($NewBasis % 8) gt 0 then 1 else 0) - $Needed].max"/>
+              <set_value name="$Diff" operation="add" exact="$Risk - (if $P.$risk? then $P.$risk else 0L)"/>
+              <do_if value="Exchange.$Cash - Exchange.$Clearing.$escrow ge $Diff + $Fee and $P.$qty + $Units le 1000000 and ($P.$side != 0 or ($Leg.$qty + $Units le 1000000 and $Units le $SupplyFree))">
                 <set_value name="Exchange.$Cash" operation="subtract" exact="$Diff + $Fee"/>
+                <do_if value="$Risk gt 0 or $P.$risk?"><set_value name="$P.$risk" exact="$Risk"/></do_if>
+                <do_if value="$P.$side == 0"><set_value name="Exchange.$Clearing.$cash" operation="add" exact="$Gross"/></do_if>
+                <set_value name="Exchange.$Clearing.$fees" operation="add" exact="$Fee"/>
+                <include_actions ref="ClearJournal"/>
                 <set_value name="$P.$basis" exact="$NewBasis"/>
                 <set_value name="$P.$qty" operation="add" exact="$Units"/>
                 <set_value name="$P.$paid" operation="add" exact="$Fee"/>
@@ -3074,7 +3232,7 @@
         <set_value name="$Gross" exact="($LimitCost)L * $Units"/>
         <set_value name="$PendingFee" exact="((($Gross) - (($Gross) % (1000))) / (1000))L + (if (($Gross) % (1000)) gt 0 then 1 else 0)"/>
         <set_value name="$Lock" exact="((($Gross) - (($Gross) % ($Lev))) / ($Lev))L + (if (($Gross) % ($Lev)) gt 0 then 1 else 0)"/>
-        <set_value name="$Lock" exact="if $OrderKind == -1 then 0L else $Lock + $PendingFee"/>
+        <set_value name="$Lock" exact="if $OrderKind == -1 then 0L else [$Lock,(($Gross - ($Gross % 8)) / 8)L + (if ($Gross % 8) gt 0 then 1 else 0)].max + $PendingFee"/>
         <do_if value="$Leg.$order != 0 or not $Leg.$valid or ($Leg.$kind == 4 and $Lev == 1) or ($Leg.$kind == 1 and (not $Leg.$ok or $Leg.$retired))">
           <set_value name="$Answer" exact="'已有委托或报价无效，期货仅可开合约'"/>
         </do_if>
@@ -3085,7 +3243,10 @@
           <set_value name="$Op" exact="if $OrderKind == 1 then 'buy' else if $OrderKind == -1 then 'sell' else if $OrderKind == 2 then 'long' else 'short'"/>
           <include_actions ref="Deal"/>
         </do_elseif>
-        <do_elseif value="$Lock le Exchange.$Cash and ($OrderKind != -1 or $Leg.$qty ge $Units)">
+        <do_elseif value="$OrderKind != -1 and (Exchange.$Clearing.$arrears gt 0 or Exchange.$Clearing.$unpaid gt 0)">
+          <set_value name="$Answer" exact="'清算存在未结款项，暂停新增风险。'"/>
+        </do_elseif>
+        <do_elseif value="$Lock le Exchange.$Cash - Exchange.$Clearing.$escrow and ($OrderKind != -1 or $Leg.$qty ge $Units)">
           <set_value name="$Applied" exact="true"/>
           <set_value name="$Leg.$order" exact="$OrderKind"/>
           <set_value name="$Leg.$limit" exact="$LimitCost"/>
@@ -3547,7 +3708,13 @@
         <set_value name="$Wallet.$gift" exact="[$Wallet.$opening,[0L,$Realized - $Wallet.$public - $Wallet.$own].max].min"/>
         <set_value name="$Wallet.$balance" exact="(player.money)L"/>
         <set_value name="$Wallet.$available" exact="[0L,[Exchange.$Cash - Exchange.$Debt,[Exchange.$NAV,$Realized].min - $Wallet.$gift - $Wallet.$public].min].max"/>
-        <do_if value="Exchange.$Debt gt 0 and Exchange.$Minute ge Exchange.$Due"><set_value name="$Wallet.$available" exact="0L"/></do_if>
+        <set_value name="$Wallet.$available" exact="[$Wallet.$available,[0L,Exchange.$Personal].max].min"/>
+        <do_if value="Exchange.$Founder != 100 and Exchange.$Float gt 0">
+          <set_value name="$SettledBase" exact="[0L,$Realized - (if $Wallet.$founderFlow? then $Wallet.$founderFlow else 0L)].max"/>
+          <set_value name="$SettledMinority" exact="(($SettledBase - ($SettledBase % 5)) / 5)L + (if ($SettledBase % 5) gt 0 then 1 else 0)"/>
+          <set_value name="$Wallet.$available" exact="[$Wallet.$available,[0L,$Realized - $SettledMinority].max].min"/>
+        </do_if>
+        <do_if value="@Exchange.$Clearing.$unpaid gt 0 or @Exchange.$Clearing.$arrears gt 0 or (Exchange.$Debt gt 0 and Exchange.$Minute ge Exchange.$Due)"><set_value name="$Wallet.$available" exact="0L"/></do_if>
       </actions>
     </library>
 
@@ -3593,6 +3760,10 @@
               <set_value name="$Wallet.$own" exact="[0L,$Wallet.$own - $Done].max"/>
               <set_value name="$Wallet.$withdrawn" operation="add" exact="$Done"/>
             </do_else>
+            <do_if value="Exchange.$Founder != 100">
+              <set_value name="$Wallet.$founderFlow" exact="(if $Wallet.$founderFlow? then $Wallet.$founderFlow else 0L) + (if $Incoming then $Done else 0L - $Done)"/>
+            </do_if>
+            <include_actions ref="ClearClaims"/>
             <set_value name="$WireReceipt.$amount" exact="$Done"/>
             <set_value name="$WireReceipt.$cash" exact="Exchange.$Cash"/>
             <append_to_list name="$Wallet.$history" exact="$WireReceipt"/>
@@ -4246,6 +4417,7 @@
           </do_if>
         </do_for_each>
         <append_to_list name="Exchange.$League" exact="table[$home=0,$role=0,$nav=Exchange.$NAV,$cash=Exchange.$Cash,$size=$Gross,$float=Exchange.$Float,$net=$Net,$pct=$Pct,$rated=($BookCash.$peakIn gt 0),$qty=$LargestQty,$id=$LargestID,$delta=$ChangePct,$trades=Exchange.$Access.$rounds,$budget=$BookCash.$peakIn]"/>
+        <include_actions ref="RegisterShares"/>
       </actions>
     </library>
 
@@ -4399,6 +4571,7 @@
         <include_actions ref="ReadEconomy"/>
         <include_actions ref="OperationsWire"/>
         <include_actions ref="PriceBook"/>
+        <do_if value="@$Sampling and not @Exchange.$ShadowOff"><include_actions ref="FinanceShadows"/></do_if>
         <include_actions ref="SettlePortfolio"/>
         <do_if value="not Exchange.$Published? or Exchange.$Minute ge Exchange.$Published + 10">
           <include_actions ref="PublicReport"/>
@@ -4409,12 +4582,13 @@
     quote stream. The offline lab calls this same path for simulated positions. -->
     <library name="SettlePortfolio" purpose="include_actions">
       <actions>
+        <include_actions ref="PrepareClearing"/>
         <do_if value="not Exchange.$IPO and Exchange.$Minute ge 60">
           <set_value name="Exchange.$IPO" exact="true"/>
           <set_value name="$Leg" exact="Exchange.$Book.{10}"/>
           <set_value name="$StoryID" exact="10"/>
           <set_value name="$Category" exact="1"/>
-          <do_if value="$Leg.$valid">
+          <do_if value="$Leg.$valid and (Exchange.$Reserved == 0 or (@$Leg.$shares gt 0 and (Exchange.$Reserved / 10000)L le $Leg.$shares - $Leg.$qty - (if $Leg.$register? then $Leg.$register.$funds else 0L)))">
             <do_if value="Exchange.$Reserved gt 0">
               <set_value name="$Units" exact="(Exchange.$Reserved / 10000)i"/>
               <set_value name="$Gross" exact="(Exchange.$Reserved)L"/>
@@ -4423,6 +4597,7 @@
               <set_value name="$Lev" exact="1"/>
               <set_value name="$OpenCost" exact="$Gross"/>
               <include_actions ref="NewPosition"/>
+              <set_value name="Exchange.$Clearing.$cash" operation="add" exact="$Gross"/>
               <set_value name="$Answer" exact="Exchange.$Book.{10}.$name + '  IPO · 获配 %s 股'.[$Units]"/>
               <set_value name="$Op" exact="'subscribe'"/>
               <include_actions ref="Record"/>
@@ -4437,9 +4612,9 @@
           <include_actions ref="Publish"/>
         </do_if>
         <do_for_each in="Exchange.$Book" name="$Leg">
-          <set_value name="$Leg.$delisting" exact="$Leg.$kind == 1 and $Leg.$price gt 0 and not $Leg.$retired and $Leg.$since ge 0 and Exchange.$Minute - $Leg.$since ge 60"/>
+          <set_value name="$Leg.$lostQuote" exact="$Leg.$kind == 1 and $Leg.$price gt 0 and not $Leg.$retired and $Leg.$since ge 0 and Exchange.$Minute - $Leg.$since ge 60"/>
           <set_value name="$Leg.$expiring" exact="$Leg.$kind == 4 and Exchange.$Minute ge $Leg.$expiry and $Leg.$valid"/>
-          <do_if value="($Leg.$delisting or $Leg.$expiring) and $Leg.$order != 0"><include_actions ref="Unlock"/></do_if>
+          <do_if value="($Leg.$lostQuote or $Leg.$expiring) and $Leg.$order != 0"><include_actions ref="Unlock"/></do_if>
         </do_for_each>
         <!-- Reverse traversal keeps ticket indices stable while positions are removed. -->
         <set_value name="$CountBefore" exact="Exchange.$Positions.count"/>
@@ -4449,15 +4624,14 @@
           <set_value name="$Leg" exact="Exchange.$Book.{$P.$symbol}"/>
           <include_actions ref="PositionMark"/>
           <set_value name="$Cause" exact="''"/>
-          <do_if value="$Leg.$delisting"><set_value name="$Cause" exact="'退市清算'"/></do_if>
-          <do_elseif value="$P.$side != 0 and $Leg.$active">
+          <do_if value="$P.$side != 0 and $Leg.$active">
             <do_if value="$Leg.$expiring"><set_value name="$Cause" exact="'期货到期'"/></do_if>
             <do_elseif value="(@$P.$exitWhen == 1 and $Leg.$price ge $P.$exitPrice) or (@$P.$exitWhen == -1 and $Leg.$price le $P.$exitPrice)"><set_value name="$Cause" exact="'到价平仓'"/></do_elseif>
             <do_elseif value="$P.$guard gt 0 and $P.$pnl le (-0.03 * $P.$basis)"><set_value name="$Cause" exact="'触发止损'"/></do_elseif>
             <do_elseif value="$P.$guard gt 0 and $P.$pnl ge (0.05 * $P.$basis)"><set_value name="$Cause" exact="'触发止盈'"/></do_elseif>
             <do_if value="$Cause == ''"><include_actions ref="AutoMargin"/></do_if>
             <do_if value="$P.$margin + $P.$pnl le $P.$floor"><set_value name="$Cause" exact="'保证金强平'"/></do_if>
-          </do_elseif>
+          </do_if>
           <do_if value="$Cause != ''">
             <set_value name="$Op" exact="'close'"/>
             <set_value name="$Cut" exact="$P.$qty"/>
@@ -4472,27 +4646,37 @@
         </do_all>
         <do_for_each in="Exchange.$Book" name="$Leg">
           <set_value name="$StoryID" exact="$Leg.$id"/>
-          <do_if value="$Leg.$delisting">
-            <set_value name="$Leg.$retired" exact="true"/>
-            <set_value name="$Leg.$active" exact="false"/>
-            <set_value name="$Leg.$valid" exact="false"/>
-            <set_value name="$Category" exact="3"/>
-            <set_value name="$Bulletin" exact="'delist'"/>
-            <set_value name="$Story" exact="$Leg.$name + ' 连续一小时缺样，退市并按末次有效价清算'"/>
-            <include_actions ref="Publish"/>
-          </do_if>
           <do_if value="$Leg.$expiring">
             <set_value name="$Leg.$expiry" exact="Exchange.$Minute - (Exchange.$Minute % 120) + 120"/>
           </do_if>
-          <do_if value="$Leg.$order != 0 and not @$Leg.$legacyhold and $Leg.$active and (abs($Leg.$order) != 2 or $Leg.$orderlev le Exchange.$Access.$allowed) and not ($Leg.$kind == 1 and ((@$Leg.$band == 1 and $Leg.$order gt 0) or (@$Leg.$band == -1 and $Leg.$order == -2)))">
+          <do_if value="$Leg.$order != 0 and not @$Leg.$legacyhold and $Leg.$active and not ($Leg.$order == 1 and $Leg.$kind == 1 and $Leg.$register? and $Leg.$register.$funds + $Leg.$qty ge $Leg.$shares) and (abs($Leg.$order) != 2 or $Leg.$orderlev le Exchange.$Access.$allowed) and not ($Leg.$kind == 1 and ((@$Leg.$band == 1 and $Leg.$order gt 0) or (@$Leg.$band == -1 and $Leg.$order == -2)))">
             <set_value name="$Cross" exact="if @$Leg.$trigger == 1 then 1 else if @$Leg.$trigger == -1 then -1 else if $Leg.$order gt 0 then -1 else 1"/>
             <do_if value="($Cross == -1 and $Leg.$price le $Leg.$limit) or ($Cross == 1 and $Leg.$price ge $Leg.$limit)">
               <set_value name="$StartCap" exact="if @$Leg.$ordercap != null then $Leg.$ordercap else 0L"/>
               <set_value name="$Op" exact="if $Leg.$order == 1 then 'buy' else if $Leg.$order == -1 then 'sell' else if $Leg.$order == 2 then 'long' else 'short'"/>
               <set_value name="$DealLev" exact="$Leg.$orderlev"/>
               <set_value name="$Units" exact="$Leg.$size"/>
+              <set_value name="$LeftBuy" exact="0"/>
+              <!-- Resting stock bids can fill against a limited float.
+                   Only an ordinary limit can be parked again at its old price. -->
+              <do_if value="$Op == 'buy' and $Leg.$kind == 1 and $Leg.$register? and @$Leg.$trigger == 0">
+                <set_value name="$FreeFloat" exact="[0L,$Leg.$shares - $Leg.$register.$funds - $Leg.$qty].max"/>
+                <set_value name="$LeftBuy" exact="[0L,$Units - $FreeFloat].max"/>
+                <set_value name="$Units" operation="subtract" exact="$LeftBuy"/>
+              </do_if>
+              <set_value name="$Applied" exact="false"/>
               <include_actions ref="Unlock"/>
               <include_actions ref="Deal"/>
+              <do_if value="$Applied and $LeftBuy gt 0">
+                <set_value name="$RemainingCost" exact="$LeftBuy * ($Leg.$limit)L"/>
+                <set_value name="$RemainingCost" operation="add" exact="(($RemainingCost - ($RemainingCost % 1000)) / 1000)L + (if ($RemainingCost % 1000) gt 0 then 1 else 0)"/>
+                <do_if value="Exchange.$Cash ge $RemainingCost">
+                  <set_value name="$Leg.$size" exact="$LeftBuy"/>
+                  <set_value name="$Leg.$order" exact="1"/>
+                  <set_value name="$Leg.$locked" exact="$RemainingCost"/>
+                  <set_value name="Exchange.$Cash" operation="subtract" exact="$RemainingCost"/>
+                </do_if>
+              </do_if>
               <set_value name="$Category" exact="4"/>
               <set_value name="$Story" exact="'条件触发　' + $Answer"/>
               <include_actions ref="Publish"/>
@@ -4500,6 +4684,8 @@
             </do_if>
           </do_if>
         </do_for_each>
+        <include_actions ref="SeparateCapital"/>
+        <include_actions ref="ClearClaims"/>
         <include_actions ref="ServiceLoan"/>
         <include_actions ref="NetValue"/>
         <include_actions ref="WalletLimits"/>
@@ -4511,13 +4697,15 @@
           <set_value name="$Category" exact="1"/>
           <set_value name="$StoryID" exact="0"/>
           <set_value name="$Story" exact="'上市审核暂缓。需保持开工、偿清债务、净值达标且信用达到 90 分。'"/>
-          <do_if value="Exchange.$Streak ge 60 and Exchange.$Debt == 0 and Exchange.$NAV ge 8000000 and Exchange.$Founder == 100 and Exchange.$Bank.$eligible">
+          <do_if value="Exchange.$Clearing.$arrears == 0 and Exchange.$Clearing.$unpaid == 0 and Exchange.$Streak ge 60 and Exchange.$Debt == 0 and Exchange.$NAV ge 8000000 and Exchange.$Founder == 100 and Exchange.$Bank.$eligible and (Exchange.$NAV / 4)L le Exchange.$Clearing.$cash">
             <set_value name="$Raised" exact="(Exchange.$NAV / 4)L"/>
             <set_value name="Exchange.$Wallet.$public" operation="add" exact="$Raised"/>
             <set_value name="Exchange.$Wallet.$issued" exact="$Raised"/>
-            <set_value name="Exchange.$Cash" operation="add" exact="$Raised"/>
+            <set_value name="Exchange.$Clearing.$enterprise" operation="add" exact="$Raised"/>
+            <set_value name="Exchange.$Clearing.$cash" operation="subtract" exact="$Raised"/>
+            <set_value name="Exchange.$Wallet.$founderFlow" exact="0L"/>
             <set_value name="Exchange.$Founder" exact="80"/>
-            <set_value name="$Story" exact="'玩家公司增发成功，创始人保留 80%，募集款进入股票账户。'"/>
+            <set_value name="$Story" exact="'玩家公司增发成功，创始人保留 80%，募集款进入企业专户。'"/>
           </do_if>
           <include_actions ref="Publish"/>
         </do_if>
@@ -4584,7 +4772,8 @@
           <include_actions ref="WalletTransfer"/>
         </do_elseif>
         <do_elseif value="$Op == 'subscribe'">
-          <do_if value="Exchange.$Debt gt 0 and Exchange.$Minute ge Exchange.$Due"><set_value name="$Answer" exact="'逾期期间暂停新股申购。'"/></do_if>
+          <do_if value="Exchange.$Clearing.$arrears gt 0 or Exchange.$Clearing.$unpaid gt 0"><set_value name="$Answer" exact="'清算存在未结款项，暂停新增风险。'"/></do_if>
+          <do_elseif value="Exchange.$Debt gt 0 and Exchange.$Minute ge Exchange.$Due"><set_value name="$Answer" exact="'逾期期间暂停新股申购。'"/></do_elseif>
           <do_elseif value="Exchange.$Minute lt 45 and $Units le 200 and ($Units * 10000) le (Exchange.$Cash + Exchange.$Reserved)">
             <set_value name="Exchange.$Cash" exact="Exchange.$Cash + Exchange.$Reserved - $Units * 10000"/>
             <set_value name="Exchange.$Reserved" exact="$Units * 10000"/>
@@ -4721,6 +4910,9 @@
         <set_value name="$Packet.$maxlev" exact="Exchange.$Access.$allowed"/>
         <set_value name="$Packet.$wallet" exact="Exchange.$Wallet"/>
         <set_value name="$Packet.$term" exact="Exchange.$Term"/>
+        <do_if value="Exchange.$Clearing?">
+          <set_value name="$Packet.$clearing" exact="table[$enterprise=Exchange.$Clearing.$enterprise,$due=Exchange.$Clearing.$arrears,$unpaid=Exchange.$Clearing.$unpaid]"/>
+        </do_if>
         <set_value name="$Packet.$xen" exact="Exchange.$Xnews"/>
         <set_value name="$Packet.$positions" exact="Exchange.$Positions"/>
         <set_value name="$Packet.$fills" exact="Exchange.$Fills"/>
@@ -4796,6 +4988,11 @@
             <set_value name="$Mark.$origin" exact="$Leg.$country"/>
             <set_value name="$Mark.$origCode" exact="$Leg.$origCode"/>
             <set_value name="$Mark.$shares" exact="@$Leg.$shares"/>
+            <do_if value="$Leg.$register?">
+              <set_value name="$Mark.$review" exact="$Leg.$register.$review"/>
+              <set_value name="$Mark.$registered" exact="$Leg.$register.$funds"/>
+              <set_value name="$Mark.$synthetic" exact="$Leg.$register.$excess"/>
+            </do_if>
             <set_value name="$Mark.$plants" exact="@$Leg.$plants"/>
             <set_value name="$Mark.$hostName" exact="@$Leg.$hostName"/>
             <set_value name="$Mark.$ownerName" exact="@$Leg.$ownerName"/>
@@ -4956,6 +5153,7 @@
         <include_actions ref="SetupBank"/>
         <do_if value="@Exchange.$Monitor == null or not Exchange.$NewsLag? or not @Exchange.$MachineBoard or @Exchange.$FactionModel != 118"><include_actions ref="Targets"/></do_if>
         <do_if value="not @Exchange.$Quotes113"><include_actions ref="RestoreQuotes"/></do_if>
+        <include_actions ref="PrepareClearing"/>
       </actions>
     </library>
 
@@ -4972,7 +5170,7 @@
         <include_actions ref="Targets"/>
         <include_actions ref="ProcessTick"/>
         <set_value name="Exchange.$Quotes113" exact="true"/>
-        <debug_text filter="general" chance="100" context="false" text="'X4M|READY|game=%s|assets=%s|version=126'.[player.age,Exchange.$Book.count]"/>
+        <debug_text filter="general" chance="100" context="false" text="'X4M|READY|game=%s|assets=%s|version=129'.[player.age,Exchange.$Book.count]"/>
       </actions>
       <cues>
         <cue name="Observers" namespace="this" checktime="1s" checkinterval="5s">
@@ -5612,9 +5810,14 @@
             <set_value name="$M2Plan.$potential" operation="add" exact="$M2Route.$covered * $M2Route.$rate"/>
             <set_value name="$M2Plan.$used" operation="add" exact="$M2Route.$busy * $M2Route.$rate"/>
             <set_value name="$M2Route.$batchCt" exact="0L"/>
+            <set_value name="$M2Route.$standardCt" exact="0L"/>
             <set_value name="$M2Route.$inputs" exact="[]"/>
             <do_for_each in="$M2Recipe.$inputs" name="$M2Part">
               <set_value name="$M2FeedWare" exact="$M2Part.$w"/>
+              <do_if value="$M2Route.$standardCt? and @$M2FeedWare.averageprice gt 0Cr">
+                <set_value name="$M2Route.$standardCt" operation="add" exact="($M2FeedWare.averageprice)L * $M2Part.$n"/>
+              </do_if>
+              <do_else><remove_value name="$M2Route.$standardCt"/></do_else>
               <do_if value="not $M2InputPool.{$M2FeedWare}?">
                 <append_to_list name="$M2PoolWares" exact="$M2FeedWare"/>
                 <set_value name="$M2Feed" exact="table[$name=$M2FeedWare.name,$demand=0L,$source='missing']"/>
@@ -5987,6 +6190,90 @@
     <!-- M5 v1. No native production quantity: only a paired nominal batch
          that agrees with the physical balance qualifies for the scenario.
          M3's external sales are measured separately from internal transfers. -->
+    <!-- M6. The legacy quote is already fixed. This track never calls
+         PriceBook, publishes news, draws numbers or touches trading state. -->
+    <library name="FinanceShadows" purpose="include_actions">
+      <actions>
+        <do_if value="not $Obs.$shadows?"><set_value name="$Obs.$shadows" exact="table[]"/></do_if>
+        <do_for_each in="$ObsIDs" name="$M6ID">
+          <set_value name="$M6Leg" exact="Exchange.$Book.{$M6ID}"/>
+          <do_if value="not $Obs.$shadows.{$M6ID}?">
+            <set_value name="$Obs.$shadows.{$M6ID}" exact="table[$tape=[]]"/>
+          </do_if>
+          <set_value name="$M6Track" exact="$Obs.$shadows.{$M6ID}"/>
+          <set_value name="$M6Prev" exact="@$M6Track.$last"/>
+          <set_value name="$M6Now" exact="table[$minute=Exchange.$Minute,$official=$M6Leg.$price,$sites=0,$book=0L,$normal=0.0,$earn=0.0,$ready=0,$status='missing']"/>
+          <set_value name="$M6Keys" exact="[]"/>
+          <set_value name="$M6Valid" exact="not $Obs.$gap and @$M6Leg.$shares gt 0 and $M6Leg.$price gt 0"/>
+          <do_for_each in="$Obs.$sites" name="$M6Site">
+            <do_if value="$M6Site.$issuer == $M6ID and not $M6Site.$leftAt? and $M6Site.$last.$visible">
+                <append_to_list name="$M6Keys" exact="$M6Site.$key"/>
+                <set_value name="$M6Now.$sites" operation="add"/>
+              <do_if value="not $M6Site.$last.$active or $M6Site.$last.$boundary or @$M6Site.$last.$flow.$hidden or not $M6Site.$assets? or not $M6Site.$assets.$proxyCt? or $M6Site.$assets.$proxyCt gt 4000000000000000L - $M6Now.$book">
+                <set_value name="$M6Valid" exact="false"/>
+              </do_if>
+              <do_else>
+                <set_value name="$M6Now.$book" operation="add" exact="$M6Site.$assets.$proxyCt"/>
+                <do_if value="$M6Site.$forecast? and $M6Site.$forecast.$marginCt? and $M6Site.$forecast.$normalCt?">
+                  <set_value name="$M6Now.$ready" operation="add"/>
+                  <set_value name="$M6Now.$normal" operation="add" exact="$M6Site.$forecast.$normalCt"/>
+                  <set_value name="$M6Now.$earn" operation="add" exact="$M6Site.$forecast.$marginCt"/>
+                </do_if>
+              </do_else>
+            </do_if>
+          </do_for_each>
+          <set_value name="$M6Same" exact="$M6Track.$keys? and $M6Track.$keys.count == $M6Keys.count and @$M6Prev.$shares == @$M6Leg.$shares"/>
+          <do_for_each in="$M6Keys" name="$M6Key">
+            <do_if value="$M6Same and not $M6Track.$keys.indexof.{$M6Key}"><set_value name="$M6Same" exact="false"/></do_if>
+          </do_for_each>
+          <do_if value="$M6Valid and $M6Now.$sites gt 0 and not ($M6Same and @$M6Prev.$covered and $M6Now.$ready != $M6Now.$sites)">
+            <set_value name="$M6Now.$shares" exact="$M6Leg.$shares"/>
+            <set_value name="$M6Now.$covered" exact="$M6Now.$ready == $M6Now.$sites"/>
+            <set_value name="$M6Now.$extra" exact="if $M6Now.$covered then 4.0 * ($M6Now.$earn - $M6Now.$normal) else 0.0"/>
+            <set_value name="$M6Now.$raw" exact="$M6Now.$book + $M6Now.$extra"/>
+            <do_if value="$M6Now.$raw gt 0">
+              <set_value name="$M6Now.$status" exact="if $M6Now.$covered then 'scenario' else 'assets'"/>
+              <do_if value="not $M6Same or not $M6Track.$base?">
+                <set_value name="$M6Track.$base" exact="$M6Now.$raw"/>
+                <set_value name="$M6Track.$anchor" exact="$M6Now.$official"/>
+                <set_value name="$M6Track.$keys" exact="$M6Keys"/>
+                <set_value name="$M6Track.$close" exact="$M6Now.$official"/>
+                <set_value name="$M6Track.$tape" exact="[]"/>
+              </do_if>
+              <include_actions ref="FinanceShadowQuote"/>
+              <set_value name="$M6Track.$last" exact="$M6Now"/>
+            </do_if>
+            <do_else><set_value name="$M6Now.$status" exact="'review'"/></do_else>
+          </do_if>
+          <do_elseif value="$M6Same and $M6Track.$last?">
+            <set_value name="$M6Now" exact="table[$status='stale',$minute=$M6Prev.$minute,$official=$M6Leg.$price,$fair=$M6Prev.$fair,$trial=$M6Prev.$trial,$sites=$M6Prev.$sites]"/>
+          </do_elseif>
+          <set_value name="$M6Track.$view" exact="$M6Now"/>
+          <append_to_list name="$M6Track.$tape" exact="table[$minute=Exchange.$Minute,$price=$M6Leg.$price,$trial=@$M6Now.$trial,$status=$M6Now.$status]"/>
+          <do_if value="$M6Track.$tape.count gt 120"><remove_value name="$M6Track.$tape.{1}"/></do_if>
+        </do_for_each>
+      </actions>
+    </library>
+    <library name="FinanceShadowQuote" purpose="include_actions">
+      <actions>
+        <set_value name="$M6Prior" exact="if $M6Same then $M6Prev.$trial else $M6Now.$official"/>
+        <set_value name="$M6Scale" exact="($M6Track.$anchor)f / $M6Track.$base"/>
+        <set_value name="$M6Now.$fair" exact="if $M6Same then $M6Now.$raw * $M6Scale else $M6Prior"/>
+        <set_value name="$M6Now.$trial" exact="$M6Prior"/>
+        <set_value name="$M6Now.$assetMove" exact="if $M6Same then ($M6Now.$book - $M6Prev.$book) * $M6Scale else 0.0"/>
+        <set_value name="$M6Now.$earnMove" exact="if $M6Same then ($M6Now.$extra - $M6Prev.$extra) * $M6Scale else 0.0"/>
+        <do_if value="$M6Same and $M6Leg.$active and Exchange.$Regions.{$M6Leg.$venue}.$open">
+          <do_if value="@$M6Track.$session != $M6Leg.$session or not $M6Track.$session?">
+            <set_value name="$M6Track.$session" exact="$M6Leg.$session"/>
+            <set_value name="$M6Track.$close" exact="$M6Prior"/>
+          </do_if>
+          <set_value name="$M6Aim" exact="$M6Prior + 0.129449437 * ($M6Now.$fair - $M6Prior)"/>
+          <set_value name="$M6Bound" exact="[[0.97 * $M6Prior,0.90 * $M6Track.$close,1000.0,$M6Aim].max,1.03 * $M6Prior,1.10 * $M6Track.$close,50000.0].min"/>
+          <set_value name="$M6Now.$trial" exact="[[($M6Bound + 0.5)L,($M6Prior * 1.03)L,($M6Track.$close * 1.10)L].min,$M6Prior - ($M6Prior * 0.03)L,$M6Track.$close - ($M6Track.$close * 0.10)L].max"/>
+        </do_if>
+        <set_value name="$M6Now.$otherMove" exact="$M6Now.$trial - $M6Prior - $M6Now.$assetMove - $M6Now.$earnMove"/>
+      </actions>
+    </library>
     <library name="FinanceForecast" purpose="include_actions">
       <actions>
         <do_for_each in="$Obs.$sites" name="$M5Site">
@@ -6141,6 +6428,9 @@
           <do_if value="$M5View.$priceCt? and $M5Route.$batchCt?">
             <set_value name="$M5View.$unitCt" exact="($M5Route.$batchCt)f / $M5Route.$out"/>
             <set_value name="$M5View.$marginCt" exact="$M5View.$qCore * ($M5View.$priceCt - $M5View.$unitCt)"/>
+            <do_if value="$M5Route.$standardCt? and @$M5Site.$ware.averageprice gt 0Cr">
+              <set_value name="$M5View.$normalCt" exact="$M5Route.$base * (($M5Site.$ware.averageprice)L - ($M5Route.$standardCt)f / $M5Route.$out)"/>
+            </do_if>
           </do_if>
         </do_if>
       </actions>
@@ -6686,6 +6976,10 @@
         <set_value name="$Summary.$used" exact="$CapacityM2.$used"/>
         <set_value name="$Summary.$potential" exact="$CapacityM2.$potential"/>
         <set_value name="$Packet.$observation" exact="$Summary"/>
+        <do_if value="not @Exchange.$ShadowOff and @$Obs.$shadows.{Exchange.$Pick}.$view != null and not $Summary.$boundary">
+          <set_value name="$M6Report" exact="$Obs.$shadows.{Exchange.$Pick}.$view"/>
+          <do_if value="$M6Report.$sites == $Summary.$sites and $M6Report.$status != 'missing'"><set_value name="$Packet.$shadow" exact="$M6Report"/></do_if>
+        </do_if>
         <include_actions ref="FinanceDisclosure"/>
       </actions>
     </library>

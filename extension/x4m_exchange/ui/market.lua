@@ -354,7 +354,7 @@ local function board(d,region,seat)
 end
 local function header(t,d)
   local r=row(t,true,shade.low)
-  text(r,1,2,L("星海交易所  1.26"),shade.aqua,"center",nil,true)
+  text(r,1,2,L("星海交易所  1.29"),shade.aqua,"center",nil,true)
   for i,label in ipairs(tabs) do
     local index=i
     local x=3+(i-1)*2
@@ -365,7 +365,7 @@ local function header(t,d)
   if not d then return end
   r=row(t,false,shade.panel)
   text(r,1,3,L("账户净值  ")..cash(d.nav),shade.normal,"center",L("个人权益 ")..cash(d.personal)..L(" Cr · 待还含滞纳金 ")..cash(d.debt).." Cr",true)
-  text(r,4,3,L("可用  ")..cash(d.cash).." Cr",shade.aqua,"center",L("委托与申购冻结 ")..cash(d.locked+d.frozen).." Cr")
+  text(r,4,3,L("可用  ")..cash(d.cash).." Cr",shade.aqua,"center",L("冻结合计 ")..cash(d.locked+d.frozen).." Cr")
   text(r,7,3,L("持仓浮盈  ")..cash(d.float,true),paint(d.float,d),"center",L("按最新价计算，手续费单列"),true)
   text(r,10,1,stamp(d.minute),shade.soft,"center",L("交易所开办后的游戏时长"))
   text(r,11,2,countdown,shade.gold,"center",L("每 60 游戏秒采样。SETA 加快倒计时，暂停游戏时停表。"),true)
@@ -949,6 +949,7 @@ local function estimate(s,d,q,p)
   local e={qty=units,price=quote,lev=lev,side=side,gross=gross,fee=fee(gross),limit=limit,marketable=marketable,
     cmd=op,cap=0,occupy=0}
   local high=side==0 and 1000000-s.qty or 1000000
+  if s.kind==1 and side==0 and s.shares then high=min(high,max(0,s.shares-(s.registered or 0)-s.qty)) end
   if op=="fund" then
     e.occupy=q.amount;e.fee=0;e.cap=min(1000000000,d.cash)
     e.left=p.qty;e.basis=p.basis;e.margin=p.margin+q.amount;e.extra=p.extra+q.amount
@@ -959,7 +960,8 @@ local function estimate(s,d,q,p)
     e.basis=p.basis-cutBasis
     e.extra=p.extra-floor(1.0*p.extra*units/p.qty+0.5)
     e.margin=ceil(e.basis/lev)+e.extra
-    e.release=p.margin-e.margin
+    e.risk=(p.risk or 0)>0 and max(0,ceil(e.basis/8)-ceil(e.basis/lev)) or 0
+    e.release=p.margin-e.margin+(p.risk or 0)-e.risk
     local pl=(gross-cutBasis)*(side==-1 and -1 or 1)
     e.credit=max(0,e.release+pl-e.fee)
     e.net=e.credit-e.release-floor(1.0*p.paid*units/p.qty+0.5)
@@ -968,10 +970,11 @@ local function estimate(s,d,q,p)
     e.basis=p.basis+gross
     e.extra=p.extra
     e.margin=ceil(e.basis/lev)+e.extra
-    e.occupy=e.margin-p.margin+e.fee
+    e.risk=max(0,ceil(e.basis/8)-ceil(e.basis/lev))
+    e.occupy=e.margin-p.margin+e.fee+e.risk-(p.risk or 0)
     e.cap=budget(d.cash,min(high,1000000-p.qty),function(n)
       local notional=1.0*quote*n
-      return ceil((p.basis+notional)/lev)+p.extra-p.margin+fee(notional)
+      return ceil((p.basis+notional)/min(8,lev))+p.extra-p.margin-(p.risk or 0)+fee(notional)
     end)
   elseif sell then
     e.cmd=limit and "ask" or "sell"
@@ -979,14 +982,25 @@ local function estimate(s,d,q,p)
   else
     if limit then e.cmd=side==0 and "bid" or side==1 and "limitlong" or "limitshort"
     else e.cmd=side==0 and "buy" or side==1 and "long" or "short" end
-    e.left=units;e.basis=gross;e.extra=0
-    e.margin=ceil(gross/lev)
-    e.occupy=e.margin+e.fee
+    local opposite=0
+    if side~=0 then
+      for _,lot in ipairs(d.positions) do
+        if lot.symbol==s.id and lot.side==-side then opposite=opposite+lot.qty end
+      end
+    end
+    e.offset=min(units,opposite)
+    local immediate=not limit or marketable
+    e.left=units-(immediate and e.offset or 0)
+    e.basis=quote*e.left;e.extra=0
+    e.margin=ceil(e.basis/lev)
+    e.risk=max(0,ceil(e.basis/8)-e.margin)
+    e.occupy=e.margin+e.risk+e.fee
     e.cap=budget(d.cash,high,function(n)
-      local notional=1.0*quote*n
-      return ceil(notional/lev)+fee(notional)
+      local notional=1.0*quote*(immediate and max(0,n-opposite) or n)
+      return ceil(notional/min(8,lev))+fee(quote*n)
     end)
   end
+  if e.offset and (not limit or marketable) then e.cap=max(e.cap,e.offset) end
   if e.left and e.left>0 then
     e.avg=e.basis/e.left
     e.liq=liquidation(side,lev,e.basis,e.left,e.extra)
@@ -1275,8 +1289,9 @@ local function ticketPanel(t,s,d)
     end
     field(t,L("委托金额"),cash(e.gross).." Cr")
     if not spot then field(t,L("所需保证金"),cash(e.margin).." Cr") end
+    if (e.offset or 0)>0 then line(t,L("先抵反向仓，预计抵减 ")..group(e.offset)..L(" 份，余量再验资"),shade.gold) end
     field(t,L("手续费 0.1%"),cash(e.fee).." Cr",shade.soft)
-    if not spot then field(t,L("预估强平价"),liqText(s,e.liq),shade.gold) end
+    if not spot and e.liq then field(t,L("预估强平价"),liqText(s,e.liq),shade.gold) end
     field(t,e.credit and L("预计到账") or (q.limit and not e.marketable and L("预计冻结") or L("预计占用")),cash(e.credit or e.occupy).." Cr",shade.aqua)
     if not e.error then
       if q.limit and q.trigger~=0 then
@@ -1289,10 +1304,12 @@ local function ticketPanel(t,s,d)
       elseif p then line(t,L("下方「补仓」可加到已有持仓。"),shade.soft) end
     end
   end
+  if (e.risk or 0)>0 then field(t,L("风险准备金"),cash(e.risk).." Cr",shade.gold) end
   if e.error then line(t,e.error,shade.alert) end
   local label=aim[e.cmd]
   if e.limit and q.trigger~=0 then label=label:gsub(L("限价"),L("条件")) end
   if editing then label=L("预览")..label.."  #"..p.ticket
+  elseif (e.offset or 0)>0 then label=label..L(" · 先抵仓")
   elseif not q.selling then label=label..L(" · 开新仓") end
   local function submit()
     -- A deactivation and a click can arrive on the same frame. Do not submit
@@ -1706,6 +1723,22 @@ local function issuerFacts(rows,s,d,region)
     fact(rows,L("经营估值 ")..cash(v.fair)..L("    预期溢价 ")..(v.premium and fmt("%+.2f%%",v.premium/100) or L("—"))..L("    预期价 ")..cash(v.target)..L("    虚拟深度 ")..observed(v.depth),shade.gold)
     fact(rows,L("按产能、开工与供需平滑估算。资金池依据估值差与均线调节。"),shade.soft)
   else fact(rows,L("经营估值  —  等待有效的生产与供需样本。"),shade.soft) end
+  if s.registered then
+    fact(rows,L("机构实股 ")..group(s.registered)..L("   可转让 ")..group(max(0,s.shares-s.registered-s.qty)),shade.aqua)
+    fact(rows,s.qty>s.shares and L("超额旧股待核，暂停新增实股与派息。") or L("未核实净利与自由现金，暂停派息。"),shade.soft)
+  end
+  local trial=d.shadow
+  if type(trial)=="table" then
+    if trial.status=="review" then fact(rows,L("权益非正，试算暂停。"),shade.alert)
+    elseif trial.trial then
+      local label=trial.status=="stale" and L("沿用上次估值") or trial.status=="assets" and L("仅资产") or L("材料情景")
+      fact(rows,label.."  "..L("试算价 ")..cash(trial.trial)..L("   参考值 ")..cash(trial.fair).." Cr",shade.aqua)
+      if trial.assetMove then
+        fact(rows,L("资产变动 ")..cash(trial.assetMove,true)..L("   经营 ")..cash(trial.earnMove,true)..L("   市场 ")..cash(trial.otherMove,true),shade.soft)
+      end
+      fact(rows,L("试算不参与成交。未计入未核实的事件溢价。"),shade.soft)
+    end
+  end
   if s.network then
     showFactors(rows,s,d)
     fact(rows,s.network=="yard" and L("上游  能量电池、矿石、硅") or L("下游  XEN 自动造舰"),shade.aqua)
@@ -2323,7 +2356,7 @@ local function lowerPanel(t,d,h,small)
   if not small then
     local wallet=d.wallet or {}
     local profit=d.personal-(wallet.opening or 0)-(wallet.deposited or 0)+(wallet.withdrawn or 0)
-    line(t,L("总占用 ")..cash(d.invested)..L(" Cr    委托冻结 ")..cash(d.locked)..L("    申购冻结 ")..cash(d.frozen)..L("    个人权益 ")..cash(d.personal)..L("    累计盈亏 ")..cash(profit,true),shade.aqua)
+    line(t,L("总占用 ")..cash(d.invested)..L(" Cr    其他冻结 ")..cash(d.locked)..L("    申购冻结 ")..cash(d.frozen)..L("    个人权益 ")..cash(d.personal)..L("    累计盈亏 ")..cash(profit,true),shade.aqua)
     line(t,L("点击持仓名称可回到交易台，逐笔补仓、减仓、追加保证金或平仓。"),shade.soft)
   end
   local count=max(1,floor((h-t:getFullHeight())/menu.step)-(active==1 and 2 or 1))
@@ -2438,6 +2471,9 @@ local function wirePanel(t,d)
   wireReceipt(t,w)
   local legacy=(w.opening or 0)>0
   local gift=legacy and (L("旧档受限赠金 ")..cash(w.gift).."    ") or ""
+  if d.clearing and (d.clearing.due>0 or d.clearing.unpaid>0) then
+    line(t,L("清算欠款 ")..cash(d.clearing.due)..L("   待收 ")..cash(d.clearing.unpaid)..L("   结清前暂停开仓和出金"),shade.alert)
+  end
   line(t,gift..L("受限募集款 ")..cash(w.public)..L("    待偿 ")..cash(d.debt)..L("    冻结 ")..cash(d.locked+d.frozen).." Cr",shade.gold)
   line(t,L("可提自有本金和已结算收益。保留受限资金与应还款，浮盈平仓后可取。每笔转账最多 1,000 万 Cr。"),shade.soft)
   if d.debt>0 and d.minute>=d.due then
@@ -2613,7 +2649,7 @@ local function accessPage(t,d)
   line(t,L("认可自有资金 ")..cash(a.stable)..L(" Cr    ·    信用 ")..d.bank.grade..L("    ·    有效操盘 ")..group(p.tickets)..L(" 笔    ·    累计实缴 ")..cash(p.turnover).." Cr",shade.normal)
   line(t,L("每分钟经验  /  基础 +1    资产 +")..a.capital..L("    信用 +")..a.credit..L("    操盘 +")..a.volume..L("    战绩 ")..fmt("%+d",a.record)..L("    ·    有自有资金时保底 +1，逾期仅保底。"),shade.soft)
   line(t,L("资产按持续 15 分钟的资金记录评估。有效操盘按自有资金连续持仓 5 次采样计算，借款和浮盈不加分。"),shade.soft)
-  line(t,L("风险  /  1000× 初始保证金仅占名义金额的 0.1%。单边手续费已相当于一份初始保证金，平仓另计。"),shade.alert)
+  line(t,L("合约保证金与准备金合计至少为本金的 12.5%。准备金不延缓强平，穿仓可追索股票现金。反向单先抵仓。"),shade.alert)
 end
 
 local function bank(t,d)
@@ -2645,7 +2681,7 @@ local function bank(t,d)
   button(r,9,4,L("查看报价"),function() choose(10) end)
   line(t,L("玩家企业上市  /  创始人持股 ")..d.founder.."%",shade.aqua,shade.low)
   line(t,L("当前开工模块 ")..d.owned..L(" / 3    连续达标 ")..d.streak..L(" / 60 次    账户净值 ")..cash(d.nav)..L(" / 80,000 Cr    借款需还清，信用须达到 90 分"))
-  line(t,L("审核通过后募集净值的 25%，模拟公司获得现金。创始人保留 80%，仅可发行一次。"),shade.soft)
+  line(t,L("一次性募集净值的 25%，存入企业专户，不可用于个人交易或提现。创始人保留 80%。"),shade.soft)
   r=row(t,true)
   button(r,1,4,aim.issue,function() review("issue") end,yes(d.bank.eligible) and d.streak>=60 and d.debt==0 and d.nav>=8000000 and d.founder==100 and d.apply<0)
   text(r,5,8,d.founder<100 and L("已完成发行") or (d.apply>=0 and (L("第 ")..d.apply..L(" 分钟复核")) or L("下一次联邦开盘时复核")),shade.gold)
@@ -2706,15 +2742,15 @@ local function help(t,d)
     explain(L("数量"),L("输入数量后回车，或点 10、100、1,000。步长仅影响数量旁的加减按钮。"))
     explain(L("确认"),L("提交预览后，在顶部再次确认。报价更新会取消未确认的预览。"))
     explain(L("委托"),L("每个标的可挂一张限价或条件单。设置触发价和数量，从下个有效报价起检查。"))
-    explain(L("成交"),L("挂单冻结资金或持股。触发时按当期价格整笔执行，可能跳价，资金不足则撤单。"))
+    explain(L("成交"),L("挂单冻结资金或持股。普通现货限价买单可分批成交，触发时资金不足则撤单。"))
     explain(L("加减仓"),L("买入或开合约会新建仓位。「补仓」按市价合并原仓，保留原方向和杠杆并更新均价。"))
     explain(L("浮盈"),L("未平仓的利润随价格变动。收益率按仓位占用资金计算，平仓后计入现金。"))
     explain(L("旧版委托"),L("此前因个人上限暂停的委托不会自动成交。要恢复交易，请先撤单再重挂。"),shade.gold)
   elseif section==4 then
     topic(L("合约、保证金与风险"))
     explain(L("方向"),L("看涨选做多，看跌选做空。外汇每手 100 单位。期货只做合约。"))
-    explain(L("交易员等级"),L("初始最高 5 倍。累积经验自动解锁至 1,000 倍。每笔下单自行选倍数。"))
-    explain(L("强平"),L("逐仓亏损达到初始保证金约 75% 加追加额时触发强平。100 倍逆向约 0.75% 即可触发。"),shade.alert)
+    explain(L("交易员等级"),L("从 5 倍升至 1,000 倍。保证金加准备金至少占名义金额的 12.5%，反向单先抵仓。"))
+    explain(L("强平"),L("亏损达初始保证金的 75% 加追加额时触发。准备金不延迟强平，穿仓会追扣股票现金。"),shade.alert)
     explain(L("止盈止损"),L("可按仓位开启 3% 止损和 5% 止盈，或设置指定价格自动平仓。跳价会影响结果。"))
     explain(L("手动追保"),L("只增加该笔抵押资金并改变强平价，不改变数量和均价。"))
     explain(L("自动追保"),L("默认关闭。剩余权益不超过基础保证金一半时尝试补足，使用股票账户扣除应还本息后的现金。"))
@@ -2735,7 +2771,7 @@ local function help(t,d)
     explain(L("开局"),L("前 15 分钟减弱工厂集中铺货的影响，到第 45 分钟逐步恢复。"))
     explain(L("涨跌停"),L("个股每轮最多涨跌 3%，每段相对前收限 ±10%。涨停暂停追多，跌停暂停追空。"))
     explain(L("熔断"),L("派系股指较前收下跌 7% 时，本所股票与股指暂停最多 5 分钟。外汇、期货继续交易。"))
-    explain(L("停复牌"),L("报价中断可导致停牌。连续恢复三次后复牌，缺样一小时可能退市清算。"))
+    explain(L("停复牌"),L("报价中断可导致停牌。连续恢复三次后复牌，缺样一小时撤单并保留持仓。"))
     local venues={}
     for _,region in ipairs(d and type(d.regions)=="table" and d.regions or {}) do
       if type(region)=="table" and (tonumber(region.count) or 0)>0 and type(region.code)=="string" then
@@ -3171,9 +3207,9 @@ local function boardPanel(t,d,h)
   local level=v.role==0 and "" or ("  ·  "..profession.."  ·  "..who.."  ·  "..L("研判 ")..(v.skill or 0).."/100")
   r=row(t,true,shade.low)
   text(r,1,8,title(v)..level,shade.aqua)
-  button(r,9,2,L("查看持仓标的"),function() if s and menu.data==d then choose(s.id) end end,s~=nil and (v.qty or 0)~=0,shade.focus)
+  button(r,9,2,L("查看持仓标的"),function() if s and menu.data==d then choose(s.id) end end,s~=nil and (v.exposure or v.qty or 0)~=0,shade.focus)
   button(r,11,2,L("势力资料"),function() menu.country=v.home;menu.lorePage=1;menu.compare=false;go(10) end,v.home>0)
-  local asset=s and (v.qty or 0)~=0 and (s.code.."  "..s.name.."  × "..group(v.qty)) or L("空仓")
+  local asset=s and (v.exposure or v.qty or 0)~=0 and (s.code.."  "..s.name.."  × "..group(v.exposure or v.qty)..(v.exposure and s.kind==1 and (L("   登记实股 ")..group(v.qty)) or "")) or L("空仓")
   local delta=v.role==0 and "" or (L("    本轮净买入 ")..fmt("%+d",v.move or 0))
   line(t,L("最大持仓  ")..asset..delta..L("    累计损益 ")..cash(v.net,true)..L(" Cr    可用 ")..cash(v.cash).." Cr",shade.normal)
   local cue=v.role==0 and (L("最大持仓按名义金额，负数为做空。收益率以历史净投入峰值为分母。无本金时不排名。")) or

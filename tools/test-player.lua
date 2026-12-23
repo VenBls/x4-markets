@@ -177,7 +177,7 @@ assert(ui.data.cash==before-5100000 and ui.data.wallet.balance==wallet)
 -- A working bid ties up cash. Scheduled collection must not sell a position,
 -- cancel the order or use the player's game account to service the debt.
 click("20,000");click("2 小时 · 2.00%");order("预览借款","loan")
-click("交易台");pick("ARG-11");click("现货");click("限价");editInput("限价","10.00");click("全部")
+click("交易台");pick("ARG-11");click("现货");click("限价");editInput("限价","80.00");click("全部")
 order("限价买入 · 开新仓","bid")
 assert(ui.data.orders==1 and ui.data.cash<ui.data.debt)
 reopenDesk("left","MapMenu")
