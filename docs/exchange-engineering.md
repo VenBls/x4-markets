@@ -1,8 +1,15 @@
 # 游戏内交易所 · 实现、证据和验收
 
-> [企业财务与产业链估值交接计划书](finance-handoff.md)以 1.21 为基线。1.23 开发版实现了 M1 经济观测和 [M2 试点测算](finance-validation.md#m2)。见[五步进度和接手位置](finance-handoff.md#m1)、[金融模型](finance-model.md)及[离线结果和实机待测项](finance-validation.md#m1)。M1～M9 使用默认游戏包验收，网页表现迁移排在 M9 之后。
+> [企业财务与产业链估值交接计划书](finance-handoff.md)以 1.21 为基线。1.24 开发版实现了 M1 经济观测、[M2 试点测算](finance-validation.md#m2) 和 [M3 观测报表](finance-validation.md#m3)。见[五步进度和接手位置](finance-handoff.md#m1)、[金融模型](finance-model.md)及[离线结果和实机待测项](finance-validation.md#m1)。M1～M9 使用默认游戏包验收，网页表现迁移排在 M9 之后。
 
 [玩法设计](player-exchange.md) · [扩展说明](../extension/README.md) · [打包脚本](../tools/package-exchange.ps1) · [本机基础证据](evidence.md) · [v1.11 数据、定价与信用口径](market-111.md)
+
+## v1.24 开发版 · M3 企业报表
+
+- `FinanceConsideration` 使用 M1 去重和分类后的订单增量。名义额按订单正单价，缺价按该时刻的目录价另列。材料参考按交付前的单一工艺折算。每次金额运算前检查范围，超限后整期暂停显示数字。
+- `FinanceStatement` 在站点连续可见时建立 `period`。采样跨界、缺口或站主变化后重新起算。库存差额保留符号。营运资金和资产是期末值，不按分钟累加。
+- `FinanceCombine` 按发行人合计同窗站点，内部调拨两端不进入对外金额。每个发行人保留 24 个已发布结果。站点保留当期和最近披露期。发布记录只含编号和测算数据，读取时 `FinanceDisclosure` 复核成员并仅向游戏内快照交付汇总，Lua 不接收成员引用。
+- [F01～F05](finance-validation.md#m3) 由 `node tools/test-statements.mjs` 复现。[独立参考账](../tools/statement-ledger.mjs)只处理具备明确对价的合成输入。原版付款无法验证时，游戏内不启用应收、现金、分红或实际利润。
 
 ## v1.23 开发版 · M2 资产与配方
 
@@ -192,7 +199,7 @@ npm install --prefix .\local\desk-browser --no-save --ignore-scripts --no-audit 
 | 检查 | 已验证 | 仍未验证 |
 |---|---|---|
 | `tools/X4Research` | 读取本机游戏包与存档，核对配方、主产品和活动统计。按 MD 与 UI 的 XSD 验证脚本结构、依赖名称、库引用、账户和钱包写入范围 | XSD 不验证全部表达式和实际引擎调用 |
-| `tools/test-md.mjs` | 123 个场景、4,084 种表达式。含三份企业名册、逐分钟供需回放、报价和交易、强平、到期、增发、转板、授信和条件单。M1 的 15 组用例各跑两种零值规则 | 这是专用的近似执行器，不会复现 X4 调度、全部类型转换、所有权失效、存读档或性能 |
+| `tools/test-md.mjs` | 123 个场景、4,207 种表达式。含三份企业名册、逐分钟供需回放、报价和交易、强平、到期、增发、转板、授信和条件单。M1 的 15 组用例各跑两种零值规则 | 这是专用的近似执行器，不会复现 X4 调度、全部类型转换、所有权失效、存读档或性能 |
 | `tools/test-finance.mjs` | 1.21 反例与升级前后 32 轮行情对照，含两个入口、两次重载、旧物流、委托、持仓、贷款、股本、钱包及随机序列 | 同一种子下的合成输入，原生降级仍须配套存档 |
 | `tools/test-observation.mjs` | 执行探针 XML，复算 4,805 游戏秒内的双路交付、库存差异、生产周期、船厂共用原料和重载。检查匿名输出和日志缺口 | 实机需另备独立收发参照，无法核实的金额留空 |
 | `tools/test-menu.lua` | 用上一步生成的快照调用真实 Lua 菜单脚本。模拟控件检查五页、四组标的、七档视口、计时、筛选、K 线、调整、确认及回退列表 | 无法证明真实 UI 环境会加载、接收事件或正确显示中文 |

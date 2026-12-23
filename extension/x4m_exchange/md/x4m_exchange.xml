@@ -4651,6 +4651,10 @@
             <set_value name="$Survey.$observation" exact="table[$schema=$Obs.$schema,$seconds=(($LastSite.$end - $LastSite.$start) / 1s)f,$covered=(if $LastSite.$previousVisible then $LastSite.$coveredSec else 0.0),$received=$LastSite.$flow.$received,$sent=$LastSite.$flow.$sent,$duplicates=$LastSite.$flow.$duplicates,$unlinked=$LastSite.$flow.$unlinked]"/>
             <do_if value="$LastSite.$residual? and $LastSite.$previousVisible"><set_value name="$Survey.$observation.$residual" exact="$LastSite.$residual"/></do_if>
             <do_if value="$LastSite.$plan?"><set_value name="$Survey.$observation.$plan" exact="$LastSite.$plan"/></do_if>
+            <do_if value="$Obs.$bySite.{$At}.$period? and not $Obs.$bySite.{$At}.$destroyedAt?">
+              <set_value name="$Survey.$observation.$statement" exact="$Obs.$bySite.{$At}.$period"/>
+              <do_if value="$Obs.$bySite.{$At}.$latest?"><set_value name="$Survey.$observation.$latest" exact="$Obs.$bySite.{$At}.$latest"/></do_if>
+            </do_if>
             <do_if value="$Obs.$bySite.{$At}.$assets?"><set_value name="$Survey.$observation.$assets" exact="$Obs.$bySite.{$At}.$assets"/></do_if>
           </do_if>
           <set_value name="$Survey.$crew" exact="[]"/>
@@ -4963,7 +4967,7 @@
         <include_actions ref="Targets"/>
         <include_actions ref="ProcessTick"/>
         <set_value name="Exchange.$Quotes113" exact="true"/>
-        <debug_text filter="general" chance="100" context="false" text="'X4M|READY|game=%s|assets=%s|version=123'.[player.age,Exchange.$Book.count]"/>
+        <debug_text filter="general" chance="100" context="false" text="'X4M|READY|game=%s|assets=%s|version=124'.[player.age,Exchange.$Book.count]"/>
       </actions>
       <cues>
         <cue name="Observers" namespace="this" checktime="1s" checkinterval="5s">
@@ -5646,9 +5650,19 @@
           <set_value name="$M2Plan.$utilization" exact="($M2Plan.$used)f / $M2Plan.$potential"/>
           <set_value name="$M2Plan.$estimated" exact="($M2Plan.$used)f / 3600"/>
         </do_if>
+        <do_if value="$M2Plan.$complete and $M2Plan.$routes.count gt 0 and not $M2PoolWares.count">
+          <set_value name="$M2Plan.$capitalCt" exact="0L"/>
+        </do_if>
         <do_if value="$M2Plan.$complete and $M2PoolWares.count gt 0">
+          <set_value name="$M2Plan.$capitalCt" exact="0L"/>
           <do_for_each in="$M2PoolWares" name="$M2FeedWare">
             <set_value name="$M2Feed" exact="$M2InputPool.{$M2FeedWare}"/>
+            <!-- One hour at catalogue queue rates. Only isolated, fully
+                 matched lines qualify. Never add productionmoney to this. -->
+            <do_if value="$M2Plan.$capitalCt? and $M2Feed.$ct? and $M2Feed.$demand le (4000000000000000L - $M2Plan.$capitalCt) / $M2Feed.$ct">
+              <set_value name="$M2Plan.$capitalCt" operation="add" exact="$M2Feed.$ct * $M2Feed.$demand"/>
+            </do_if>
+            <do_else><remove_value name="$M2Plan.$capitalCt"/></do_else>
             <set_value name="$M2Hours" exact="($M2Feed.$stock)f / $M2Feed.$demand"/>
             <do_if value="not $M2Plan.$hours? or $M2Hours lt $M2Plan.$hours">
               <set_value name="$M2Plan.$hours" exact="$M2Hours"/>
@@ -5770,6 +5784,7 @@
     <library name="FinanceClose" purpose="include_actions">
       <actions>
         <set_value name="$KeepSites" exact="[]"/>
+        <include_actions ref="FinancePeriods"/>
         <do_for_each in="$Obs.$sites" name="$Node">
           <set_value name="$Sample" exact="$Node.$window"/>
           <set_value name="$FacilityObs" exact="$Node.$ref"/>
@@ -5785,6 +5800,7 @@
             <remove_value name="$Node.$ownerChangedAt"/>
           </do_if>
           <set_value name="$Sample.$visible" exact="@$FacilityObs.exists and @$FacilityObs.isknown and not @$FacilityObs.coverowner"/>
+          <include_actions ref="FinanceStatement"/>
           <do_if value="$Sample.$reason != @$Node.$last.$reason"><set_value name="$Node.$since" exact="player.age"/></do_if>
           <do_if value="$Sample.$reason != 'departed'"><include_actions ref="FinanceBucket"/></do_if>
           <do_if value="not @$Sample.$production">
@@ -5862,6 +5878,7 @@
         </do_if>
         <do_for_each in="$ObsIDs" name="$ObsID">
           <set_value name="$Cohort" exact="$Obs.$firms.{$ObsID}"/>
+          <include_actions ref="FinanceCombine"/>
           <set_value name="$Prior" exact="@$PriorFirms.{$ObsID}"/>
           <do_for_each in="['$members','$active','$quoted','$bids','$offered','$stored','$targets','$health','$production','$modules','$running','$trading']" name="$Channel">
             <set_value name="$Cohort.$same.{$Channel}" exact="$Prior != null and $Cohort.{$Channel}.count == $Prior.{$Channel}.count"/>
@@ -5874,6 +5891,7 @@
           <set_value name="$Cohort.$memberVersion" exact="if $Prior == null then 1 else $Prior.$memberVersion + (if $Cohort.$same.$members and not @$Cohort.$changed then 0 else 1)"/>
         </do_for_each>
         <remove_value name="$PriorFirms"/>
+        <do_if value="$M3Due"><set_value name="$M3Books.$start" exact="player.age"/></do_if>
       </actions>
     </library>
     <!-- The production event identifies a module and ware, never a quantity.
@@ -5926,6 +5944,8 @@
           <set_value name="$Buyer" exact="@$Trace.buyer"/>
           <set_value name="$Seller" exact="@$Trace.seller"/>
           <set_value name="$Good" exact="@$Trace.ware"/>
+          <set_value name="$M3Inside" exact="0L"/>
+          <include_actions ref="FinanceFields"/>
           <set_value name="$Obs.$serial" operation="add"/>
           <do_all exact="2" counter="$Side">
             <set_value name="$Endpoint" exact="if $Side == 1 then $Buyer else $Seller"/>
@@ -6025,10 +6045,225 @@
         <set_value name="$Evidence.$reason" exact="$CategoryKey"/>
         <set_value name="$Flow.{$CategoryKey}" operation="add" exact="$DeltaQty"/>
         <do_if value="$CategoryKey == '$eligible' and $Evidence.$unitCt?"><set_value name="$Flow.$priced" operation="add" exact="$DeltaQty"/></do_if>
+        <include_actions ref="FinanceConsideration"/>
       </actions>
     </library>
-    <!-- Only the selected in-game profile receives these scalar values.
-         Recheck visibility on read as well as at the observation endpoint. -->
+    <!-- M3 v1. Counts and ct only, separate from the wallet. All increments
+         are non-negative. Out-of-range totals invalidate the whole sample. -->
+    <library name="FinanceAccumulate" purpose="include_actions">
+      <actions>
+        <do_for_each in="$M3Fields" name="$M3Field">
+          <do_if value="$M3From.{$M3Field}?">
+            <set_value name="$M3Value" exact="$M3From.{$M3Field}"/>
+            <do_if value="not $M3To.{$M3Field}?"><set_value name="$M3To.{$M3Field}" exact="0L"/></do_if>
+            <do_if value="$M3Value ge 0 and $M3Value le 4000000000000000L - $M3To.{$M3Field}">
+              <set_value name="$M3To.{$M3Field}" operation="add" exact="$M3Value"/>
+            </do_if>
+            <do_else><set_value name="$M3To.$invalid" exact="true"/></do_else>
+          </do_if>
+        </do_for_each>
+        <do_if value="@$M3From.$invalid"><set_value name="$M3To.$invalid" exact="true"/></do_if>
+      </actions>
+    </library>
+
+    <!-- Freeze consideration when the deduplicated increment arrives. Neither
+         a known order price nor a fallback establishes settlement or a claim. -->
+    <library name="FinanceConsideration" purpose="include_actions">
+      <actions>
+        <do_if value="not $Flow.$amounts?"><set_value name="$Flow.$amounts" exact="table[]"/></do_if>
+        <set_value name="$M3To" exact="$Flow.$amounts"/>
+        <set_value name="$M3From" exact="table[]"/>
+        <do_if value="$DeltaQty gt 2000000000L"><set_value name="$M3To.$invalid" exact="true"/></do_if>
+        <do_elseif value="$CategoryKey == '$internal'">
+          <do_if value="$Side == 1">
+            <set_value name="$M3Inside" exact="$DeltaQty"/>
+            <set_value name="$M3From.$transferIn" exact="$DeltaQty"/>
+          </do_if>
+          <do_else>
+            <set_value name="$M3From.$transferOut" exact="$DeltaQty"/>
+            <do_if value="$M3Inside == $DeltaQty"><set_value name="$M3From.$paired" exact="$DeltaQty"/></do_if>
+          </do_else>
+        </do_elseif>
+        <do_elseif value="$CategoryKey == '$eligible'">
+          <set_value name="$M3Price" exact="0L"/>
+          <do_if value="$Side == 1"><set_value name="$M3From.$purchased" exact="$DeltaQty"/></do_if>
+          <do_else><set_value name="$M3From.$sold" exact="$DeltaQty"/></do_else>
+          <do_if value="$Evidence.$unitCt?">
+            <set_value name="$M3Price" exact="$Evidence.$unitCt"/>
+            <set_value name="$M3Amount" exact="if $Side == 1 then '$buyCt' else '$soldCt'"/>
+            <do_if value="$Side == 1"><set_value name="$M3From.$buyPriced" exact="$DeltaQty"/></do_if>
+            <do_else><set_value name="$M3From.$sellPriced" exact="$DeltaQty"/></do_else>
+          </do_if>
+          <do_elseif value="@$Good.averageprice gt 0Cr">
+            <set_value name="$M3Price" exact="($Good.averageprice)L"/>
+            <set_value name="$Evidence.$estimateCt" exact="$M3Price"/>
+            <set_value name="$M3Amount" exact="if $Side == 1 then '$buyEstCt' else '$sellEstCt'"/>
+            <do_if value="$Side == 1"><set_value name="$M3From.$buyEstimated" exact="$DeltaQty"/></do_if>
+            <do_else><set_value name="$M3From.$sellEstimated" exact="$DeltaQty"/></do_else>
+          </do_elseif>
+          <do_if value="$M3Price gt 0 and $M3Price le 4000000000000000L / $DeltaQty">
+            <set_value name="$M3From.{$M3Amount}" exact="$M3Price * $DeltaQty"/>
+          </do_if>
+          <do_elseif value="$M3Price gt 0"><set_value name="$M3To.$invalid" exact="true"/></do_elseif>
+          <!-- Only a single identified method has an unambiguous material
+               scenario. No stock cost basis is invented for a mixed plant. -->
+          <do_if value="$Side == 2 and @$Node.$last.$visible and @$Node.$last.$plan.$routes.count == 1 and not $Node.$last.$plan.$unknown">
+            <set_value name="$M3Method" exact="$Node.$last.$plan.$routes.{1}"/>
+            <do_if value="$M3Method.$batchCt? and $M3Method.$out gt 0 and $M3Method.$batchCt le 4000000000000000L / $DeltaQty">
+              <set_value name="$M3From.$costed" exact="$DeltaQty"/>
+              <set_value name="$M3Numerator" exact="$DeltaQty * $M3Method.$batchCt + ($M3Method.$out / 2)L"/>
+              <set_value name="$M3From.$materialsCt" exact="(($M3Numerator - ($M3Numerator % $M3Method.$out)) / $M3Method.$out)L"/>
+            </do_if>
+          </do_if>
+        </do_elseif>
+        <include_actions ref="FinanceAccumulate"/>
+      </actions>
+    </library>
+
+    <library name="FinanceFields" purpose="include_actions">
+      <actions>
+        <set_value name="$M3Fields" exact="['$received','$sent','$transferIn','$transferOut','$paired','$sold','$sellPriced','$sellEstimated','$soldCt','$sellEstCt','$costed','$materialsCt','$purchased','$buyPriced','$buyEstimated','$buyCt','$buyEstCt','$unlinked','$opening','$closing','$balanced','$capitalCt','$funded','$proxyCt','$valued']"/>
+      </actions>
+    </library>
+
+    <library name="FinancePeriods" purpose="include_actions">
+      <actions>
+        <include_actions ref="FinanceFields"/>
+        <do_if value="not $Obs.$statements?">
+          <set_value name="$Obs.$statements" exact="table[$schema=1,$start=player.age,$archive=table[]]"/>
+        </do_if>
+        <set_value name="$M3Books" exact="$Obs.$statements"/>
+        <set_value name="$M3Reset" exact="$Obs.$gap or $M3Books.$start gt player.age"/>
+        <do_if value="$M3Reset"><set_value name="$M3Books.$start" exact="player.age"/></do_if>
+        <set_value name="$M3Due" exact="player.age - $M3Books.$start ge 3600s"/>
+      </actions>
+    </library>
+
+    <!-- A station joins at the first clean end point. Do not split a long
+         interval, carry a hidden baseline, or give a new owner old receipts. -->
+    <library name="FinanceStatement" purpose="include_actions">
+      <actions>
+        <do_if value="$M3Reset or $Sample.$boundary or not $Sample.$active or not $Sample.$visible or @$Sample.$flow.$hidden or not $Sample.$coveredSec or $Node.$destroyedAt?">
+          <remove_value name="$Node.$period"/>
+          <remove_value name="$Node.$latest"/>
+        </do_if>
+        <do_if value="$Sample.$active and $Sample.$visible and not $Node.$destroyedAt? and not $Sample.$boundary">
+          <set_value name="$M3Line" exact="table[$schema=1,$sites=1,$start=(player.age / 1s)f,$finish=(player.age / 1s)f,$samples=0]"/>
+          <do_if value="$Node.$period? and $M3Books.$start != player.age">
+            <set_value name="$M3Prev" exact="$Node.$period"/>
+            <set_value name="$M3Line.$start" exact="$M3Prev.$start"/>
+            <set_value name="$M3Line.$samples" exact="$M3Prev.$samples + 1"/>
+            <set_value name="$M3To" exact="$M3Line"/>
+            <set_value name="$M3From" exact="$M3Prev"/>
+            <include_actions ref="FinanceAccumulate"/>
+            <set_value name="$M3From" exact="table[$received=$Sample.$flow.$received,$sent=$Sample.$flow.$sent,$unlinked=$Sample.$flow.$unlinked]"/>
+            <include_actions ref="FinanceAccumulate"/>
+            <do_if value="$Sample.$flow.$amounts?">
+              <set_value name="$M3From" exact="$Sample.$flow.$amounts"/>
+              <include_actions ref="FinanceAccumulate"/>
+            </do_if>
+            <do_if value="not $Sample.$residual? or not @$M3Prev.$balanced">
+              <remove_value name="$M3Line.$balanced"/>
+            </do_if>
+          </do_if>
+          <do_elseif value="$Sample.$stock?">
+            <set_value name="$M3Line.$opening" exact="($Sample.$stock)L"/>
+            <set_value name="$M3Line.$balanced" exact="1"/>
+          </do_elseif>
+          <!-- Point-in-time figures replace, never accumulate, last tick's values. -->
+          <do_for_each in="['$closing','$funded','$capitalCt','$valued','$proxyCt']" name="$M3Field">
+            <remove_value name="$M3Line.{$M3Field}"/>
+          </do_for_each>
+          <do_if value="$Sample.$stock?"><set_value name="$M3Line.$closing" exact="($Sample.$stock)L"/></do_if>
+          <do_if value="$Node.$assets.$proxyCt?">
+            <set_value name="$M3Line.$proxyCt" exact="$Node.$assets.$proxyCt"/>
+            <set_value name="$M3Line.$valued" exact="1"/>
+          </do_if>
+          <do_if value="$Sample.$plan? and $Sample.$plan.$capitalCt?">
+            <set_value name="$M3Line.$capitalCt" exact="$Sample.$plan.$capitalCt"/>
+            <set_value name="$M3Line.$funded" exact="1"/>
+          </do_if>
+          <do_if value="@$M3Line.$balanced and not @$M3Line.$invalid">
+            <set_value name="$M3Line.$unexplained" exact="$M3Line.$closing - $M3Line.$opening - (if $M3Line.$received? then $M3Line.$received else 0L) + (if $M3Line.$sent? then $M3Line.$sent else 0L)"/>
+          </do_if>
+          <set_value name="$Node.$period" exact="$M3Line"/>
+        </do_if>
+      </actions>
+    </library>
+
+    <!-- Consolidate only like-for-like, full-window member samples. Internal
+         legs are never included in either side's external consideration. -->
+    <library name="FinanceCombine" purpose="include_actions">
+      <actions>
+        <set_value name="$M3Group" exact="table[$schema=1,$start=($M3Books.$start / 1s)f,$finish=(player.age / 1s)f,$sites=0,$skipped=0]"/>
+        <set_value name="$M3Keys" exact="[]"/>
+        <do_for_each in="$Obs.$sites" name="$M3Site">
+          <do_if value="$M3Site.$issuer == $ObsID and $M3Site.$period?">
+            <set_value name="$M3From" exact="$M3Site.$period"/>
+            <do_if value="$M3From.$start == $M3Group.$start">
+              <set_value name="$M3To" exact="$M3Group"/>
+              <include_actions ref="FinanceAccumulate"/>
+              <set_value name="$M3Group.$sites" operation="add"/>
+              <append_to_list name="$M3Keys" exact="$M3Site.$key"/>
+            </do_if>
+            <do_else><set_value name="$M3Group.$skipped" operation="add"/></do_else>
+            <do_if value="$M3Due">
+              <do_if value="$M3From.$start == $M3Group.$start">
+                <set_value name="$M3From.$publishedAt" exact="$M3Group.$finish"/>
+                <set_value name="$M3Site.$latest" exact="$M3From"/>
+              </do_if>
+              <set_value name="$M3Site.$period" exact="table[$schema=1,$sites=1,$start=$M3Group.$finish,$finish=$M3Group.$finish,$samples=0]"/>
+              <do_if value="$M3From.$closing?">
+                <set_value name="$M3Site.$period.$opening" exact="$M3From.$closing"/>
+                <set_value name="$M3Site.$period.$closing" exact="$M3From.$closing"/>
+                <set_value name="$M3Site.$period.$balanced" exact="1"/>
+              </do_if>
+            </do_if>
+          </do_if>
+        </do_for_each>
+        <do_if value="$M3Group.$sites gt 0">
+          <do_if value="@$M3Group.$balanced == $M3Group.$sites and not @$M3Group.$invalid">
+            <set_value name="$M3Group.$unexplained" exact="$M3Group.$closing - $M3Group.$opening - (if $M3Group.$received? then $M3Group.$received else 0L) + (if $M3Group.$sent? then $M3Group.$sent else 0L)"/>
+          </do_if>
+          <set_value name="$Cohort.$statement" exact="table[$members=$M3Keys,$data=$M3Group]"/>
+          <do_if value="$M3Due">
+            <do_if value="not $M3Books.$archive.{$ObsID}?"><set_value name="$M3Books.$archive.{$ObsID}" exact="[]"/></do_if>
+            <set_value name="$M3History" exact="$M3Books.$archive.{$ObsID}"/>
+            <set_value name="$M3Group.$publishedAt" exact="(player.age / 1s)f"/>
+            <append_to_list name="$M3History" exact="$Cohort.$statement"/>
+            <do_if value="$M3History.count gt 24"><remove_value name="$M3History.{1}"/></do_if>
+          </do_if>
+        </do_if>
+      </actions>
+    </library>
+
+    <!-- Revalidate every contributing member on read. Never export identities. -->
+    <library name="FinanceDisclosure" purpose="include_actions">
+      <actions>
+        <set_value name="$M3Allowed" exact="[]"/>
+        <do_for_each in="$Obs.$sites" name="$M3Site">
+          <do_if value="$M3Site.$issuer == Exchange.$Pick and $M3Site.$last.$visible and @$M3Site.$ref.exists and @$M3Site.$ref.isknown and not @$M3Site.$ref.coverowner and not $M3Site.$leftAt? and not $M3Site.$ownerChangedAt? and not $M3Site.$destroyedAt? and $M3Site.$owner == $M3Site.$ref.trueowner and $M3Site.$ware == $M3Site.$ref.originalproduct">
+            <append_to_list name="$M3Allowed" exact="$M3Site.$key"/>
+          </do_if>
+        </do_for_each>
+        <set_value name="$M3History" exact="@$Obs.$statements.$archive.{Exchange.$Pick}"/>
+        <do_for_each in="['$current','$latest']" name="$M3Stage">
+          <set_value name="$M3Record" exact="if $M3Stage == '$current' then @$Obs.$firms.{Exchange.$Pick}.$statement else if @$M3History.count gt 0 then $M3History.{$M3History.count} else null"/>
+          <do_if value="$M3Record != null">
+            <set_value name="$M3Permit" exact="true"/>
+            <do_for_each in="$M3Record.$members" name="$M3Key">
+              <do_if value="not $M3Allowed.indexof.{$M3Key}"><set_value name="$M3Permit" exact="false"/></do_if>
+            </do_for_each>
+            <do_if value="$M3Permit">
+              <do_if value="not $Packet.$financial?"><set_value name="$Packet.$financial" exact="table[]"/></do_if>
+              <set_value name="$Packet.$financial.{$M3Stage}" exact="$M3Record.$data"/>
+            </do_if>
+          </do_if>
+        </do_for_each>
+      </actions>
+    </library>
+
+
     <library name="FinanceSummary" purpose="include_actions">
       <actions>
         <set_value name="$CapacityM2" exact="table[$matched=0,$unknown=0,$base=0L,$potential=0.0,$used=0.0,$sites=0]"/>
@@ -6085,6 +6320,7 @@
         <set_value name="$Summary.$used" exact="$CapacityM2.$used"/>
         <set_value name="$Summary.$potential" exact="$CapacityM2.$potential"/>
         <set_value name="$Packet.$observation" exact="$Summary"/>
+        <include_actions ref="FinanceDisclosure"/>
       </actions>
     </library>
   </cues>

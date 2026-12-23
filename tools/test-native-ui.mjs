@@ -444,6 +444,16 @@ do
       assert(pages<10);pages=pages+1;click("2/下一页")
     end
     assert(includes("86.11%") and not ui.drawFailure)
+    receive("statement")
+    for _,tab in ipairs({"本站报表","企业合并表"}) do
+      click(tab)
+      assert(includes("无独立收付款依据") and not ui.drawFailure)
+      local count=1
+      while not includes("908,281.60") and clicks["2/下一页"] do
+        assert(count<12);count=count+1;click("2/下一页")
+      end
+      assert(includes("908,281.60") and not ui.drawFailure)
+    end
     click("库存与报价")
     receive("observation")
     click("返回资料");assert(request.cmd=="scope" and request.value==0)

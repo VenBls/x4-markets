@@ -176,10 +176,19 @@ function parity(){
     // A real recipe path must be as inert as unmatched tape modules.
     const measured=next.makeWorld(null,false,111,c=>plant(c));
     const control=next.makeWorld(null,false,111,c=>{plant(c);c.Exchange.$FinanceOff=true});
-    for(let i=0;i<5;i++){
+    for(let i=0;i<62;i++){
+      if(i===2){
+        for(const w of [measured,control]){
+          const site=w.book()[0].$sites[0];
+          const param=w.tradeOrder(site,w.world.yards[1],w.ware.hullparts,{unitprice:19539,transferredamount:294});
+          w.emit('event_trade_completed',{param});
+        }
+      }
       measured.step();control.step();
       measured.cmd('scope',1);control.cmd('scope',1);
       assert.equal(measured.packet().$survey.$observation.$plan.$base,4704);
+      if(i>=59)assert.equal(measured.packet().$financial.$latest.$soldCt,5744466);
+      assert.equal(control.packet().$financial,undefined);
       assert.deepEqual(account(measured),account(control));
       assert.equal(measured.world.draw(),control.world.draw());
     }

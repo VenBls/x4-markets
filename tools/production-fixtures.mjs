@@ -40,3 +40,24 @@ export function plant(c,indices=[0,0,0,0]){
   a.productions=indices.map(i=>line(ware,i));
   return a;
 }
+
+// Synthetic M3 hour. Price changes after delivery must not reprice old fills.
+export function reportExample(makeWorld){
+  const w=makeWorld(null,false,111,c=>plant(c)),[a,b]=w.book()[0].$sites;
+  const good=w.ware.hullparts,yard=w.world.yards[1];
+  const fill=(from,to,qty,price)=>{
+    const param=w.tradeOrder(from,to,good,{unitprice:price,transferredamount:qty});
+    w.emit('event_trade_completed',{param});
+    return param;
+  };
+  const order=fill(a,yard,294,19539);
+  w.emit('event_trade_completed',{param:order});
+  fill(a,b,100,1500);
+  fill(a,yard,10,0);
+  fill(yard,a,3,1000);
+  a.cargo.hullparts.count-=401;b.cargo.hullparts.count+=100;
+  a.sellprice.hullparts=20000;
+  good.averageprice=22500;
+  w.step(60);w.cmd('scope',1);
+  return w;
+}

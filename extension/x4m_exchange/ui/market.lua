@@ -354,7 +354,7 @@ local function board(d,region,seat)
 end
 local function header(t,d)
   local r=row(t,true,shade.low)
-  text(r,1,2,L("星海交易所  1.23"),shade.aqua,"center",nil,true)
+  text(r,1,2,L("星海交易所  1.24"),shade.aqua,"center",nil,true)
   for i,label in ipairs(tabs) do
     local index=i
     local x=3+(i-1)*2
@@ -1347,6 +1347,61 @@ end
 local function observed(n) return tonumber(n) and group(tonumber(n)) or L("—") end
 local function pieces(n) return (tonumber(n) or 0)>0 and group(n) or L("—") end
 -- Station-only details. Paging and switching do not request a fresh sample.
+-- Only scalar summaries and a single visible station reach this renderer.
+function menu.statementRows(add,r,company)
+  if not r or r.schema~=1 then return end
+  local function amount(ct) return ct and cash(ct) or L("—") end
+  local elapsed=max(0,r.finish-r.start)
+  local label=r.publishedAt and L("已披露") or L("本期累计")
+  add(fmt(L("%s    %s 至 %s    可见样本 %s 站"),label,stamp(floor(r.start/60)),stamp(floor(r.finish/60)),observed(r.sites)),shade.aqua)
+  if yes(r.invalid) then add(L("超出核算范围，本期金额和数量暂停披露。"),shade.gold);return end
+  if (r.skipped or 0)>0 then add(fmt(L("另有 %s 站观测不连续，本期合并暂不计入。"),observed(r.skipped)),shade.gold) end
+  if elapsed==0 then add(L("正在建立期初库存，等待下一次采样。"),shade.soft);return end
+  local sold,priced,est=r.sold or 0,r.sellPriced or 0,r.sellEstimated or 0
+  local full=sold>0 and sold==priced+est
+  local revenue=full and ((r.soldCt or 0)+(r.sellEstCt or 0))
+  local margin=full and sold==r.costed and r.materialsCt and revenue-r.materialsCt
+  if sold>0 then
+    add(fmt(L("主营外销 %s 件    有价 %s 件    目录补估 %s 件    缺价 %s 件"),
+      observed(sold),observed(priced),observed(est),observed(sold-priced-est)))
+    add(fmt(L("外销名义额 %s Cr    补估 %s Cr    合计含估算 %s Cr"),amount(r.soldCt),amount(r.sellEstCt),amount(revenue)))
+    if margin then
+      add(fmt(L("按交付前配方估计    材料费 %s Cr    材料贡献 %s Cr"),amount(r.materialsCt),amount(margin)),shade.soft)
+    else add(L("价格或同口径配方成本不全，材料贡献待核。"),shade.gold) end
+  else add(L("没有可核对的外销交付，有价覆盖率未知。"),shade.soft) end
+  if (r.purchased or 0)>0 then
+    add(fmt(L("主营外购 %s 件    有价 %s 件    名义额 %s Cr    补估 %s Cr"),
+      observed(r.purchased),observed(r.buyPriced or 0),amount(r.buyCt),amount(r.buyEstCt)))
+  end
+  local incoming,outgoing=r.transferIn or 0,r.transferOut or 0
+  if company then
+    if incoming==outgoing and outgoing==(r.paired or 0) then
+      add(fmt(L("内部调拨抵销 %s 件    不计入外销和外购。"),observed(incoming)),shade.soft)
+    else add(L("内部收发未完整配对，已排除在外销和外购之外。"),shade.gold) end
+  else add(fmt(L("内部调入 %s 件    调出 %s 件"),observed(incoming),observed(outgoing)),shade.soft) end
+  if r.balanced==r.sites and r.opening and r.closing and r.unexplained then
+    local residual=r.unexplained
+    add(fmt(L("库存 %s 至 %s 件    总收 %s    总发 %s    未解释变动 %s 件"),
+      observed(r.opening),observed(r.closing),observed(r.received or 0),observed(r.sent or 0),observed(residual)),residual~=0 and shade.gold or shade.soft)
+  else add(L("库存端点不完整，无法核对收发差额。"),shade.gold) end
+  if (r.unlinked or 0)>0 then add(fmt(L("待核通知 %s 条，未计入交付金额。"),observed(r.unlinked)),shade.gold) end
+  add(fmt(L("营运资金参考 %s Cr（%s 站）    经营资产参考 %s Cr（%s 站）"),
+    amount(r.capitalCt),observed(r.funded or 0),amount(r.proxyCt),observed(r.valued or 0)),shade.aqua)
+end
+function menu.reportPanel(t,o,h,financial)
+  local rows={}
+  local function add(s,c) rows[#rows+1]={s,c or shade.normal} end
+  local company=menu.showAssets=="issuer"
+  local current,latest=o.statement,o.latest
+  if company then current=financial and financial.current;latest=financial and financial.latest end
+  add(L("每游戏小时披露。营运资金按可核算产线满产一小时的外购材料费估计。"),shade.soft)
+  add(L("无独立收付款依据。现金、应收、负债及净利润未知，不分红。"),shade.gold)
+  if latest then menu.statementRows(add,latest,company)
+  else add(L("尚无可披露的上期报表。"),shade.soft) end
+  if current and not current.publishedAt then menu.statementRows(add,current,company) end
+  local first,last=pager(t,"assetPage",#rows,max(1,floor((h-t:getFullHeight())/menu.step)-2))
+  for i=first,last do line(t,rows[i][1],rows[i][2]) end
+end
 function menu.assetPanel(t,o,h)
   local a,p=o.assets,o.plan
   local rows={}
@@ -1430,11 +1485,15 @@ local function placePanel(t,d,s,h)
         line(t,fmt(L("主营实物对照 · 采样 %s/%s 秒    收 %s    发 %s    重复通知 %s    待核 %s    库存变动扣除收发后 %s 件"),
           observed(o.covered),observed(o.seconds),pieces(o.received),pieces(o.sent),observed(o.duplicates),observed(o.unlinked),observed(o.residual)),shade.aqua)
     end
-    if o and (o.assets or o.plan) then
+    if o and (o.assets or o.plan or o.statement) then
       r=row(t,true)
-      button(r,1,6,L("库存与报价"),function() menu.showAssets=false;rerender() end,true,not menu.showAssets)
-      button(r,7,6,L("资产与配方"),function() menu.showAssets=true;menu.assetPage=1;rerender() end,true,menu.showAssets)
-      if menu.showAssets then return menu.assetPanel(t,o,h) end
+      local function tab(kind) return function() menu.showAssets=kind;menu.assetPage=1;rerender() end end
+      button(r,1,3,L("库存与报价"),tab(false),true,not menu.showAssets)
+      button(r,4,3,L("资产与配方"),tab(true),true,menu.showAssets==true)
+      button(r,7,3,L("本站报表"),tab("site"),o.statement~=nil,menu.showAssets=="site")
+      button(r,10,3,L("企业合并表"),tab("issuer"),d.financial~=nil,menu.showAssets=="issuer")
+      if menu.showAssets==true then return menu.assetPanel(t,o,h) end
+      if menu.showAssets then return menu.reportPanel(t,o,h,d.financial) end
     end
     line(t,L("挂买、挂卖为当下可交易的物资量。表内实收、实发沿用行情统计，上个 ")..(a.span or 0)..L(" 游戏分钟的通知可能重复或缺失。"),shade.gold)
     local lines=a.rows or {}
@@ -1516,7 +1575,7 @@ local function showFactors(rows,s,d)
     rows[#rows+1]={cells=cells}
   end
 end
-local function observationFacts(rows,o)
+local function observationFacts(rows,o,financial)
   fact(rows,fmt(L("实物观测 · 已发现的试点站    截至 %s 秒    窗口 %s 秒"),observed(o.asOf),observed(o.seconds)),shade.aqua,shade.low)
   if (o.sites or 0)==0 then
     fact(rows,L("—  暂无可见的试点样本。"),shade.soft)
@@ -1540,6 +1599,14 @@ local function observationFacts(rows,o)
       fact(rows,fmt(L("按产能加权开工 %.1f%%    本窗口折算 %.2f 件    仅连续观测的产线"),100*o.used/o.potential,o.used/3600),shade.soft)
     end
     fact(rows,L("在逐站账本中选择「资产与配方」查看成本与缺料估计。"),shade.soft)
+  end
+  if financial then
+    local last=financial.latest
+    if last and not yes(last.invalid) then
+      fact(rows,fmt(L("最近披露 %s    外销 %s 件    有价名义额 %s Cr    目录补估 %s Cr"),
+        stamp(floor(last.finish/60)),pieces(last.sold),last.soldCt and cash(last.soldCt) or L("—"),last.sellEstCt and cash(last.sellEstCt) or L("—")),shade.aqua)
+    end
+    fact(rows,L("每游戏小时出表，详见逐站账本中的「本站报表」和「企业合并表」。"),shade.soft)
   end
   if (o.seconds or 0)==0 then
     fact(rows,L("首次采样，等待下一次观察收发。"),shade.soft)
@@ -1590,7 +1657,7 @@ local function issuerFacts(rows,s,d,region)
   end
   local fg=(s.ratio or -1)>=0 and fmt("%.1f%%",s.ratio*100) or L("未取得")
   fact(rows,L("物资目标水位 ")..fg..L("    在岗 ")..observed(s.staff)..L("    床位 ")..observed(s.homes)..L("    满产需 ")..observed(s.ideal),shade.soft)
-  if type(d.observation)=="table" and d.observation.schema==1 then observationFacts(rows,d.observation)
+  if type(d.observation)=="table" and d.observation.schema==1 then observationFacts(rows,d.observation,d.financial)
   elseif (d.span or 0)>0 then fact(rows,L("主营物资 · 上个 ")..d.span..L(" 游戏分钟窗口监测    实收 ")..observed(s.bought)..L("    实发 ")..observed(s.sold),shade.soft) end
   local y=s.yardInput
   if type(y)=="table" then
