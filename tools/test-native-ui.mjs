@@ -444,6 +444,10 @@ do
       assert(pages<10);pages=pages+1;click("2/下一页")
     end
     assert(includes("86.11%") and not ui.drawFailure)
+    click("本地船厂")
+    receive("supply")
+    assert(includes("账面缺口 60,000") and includes("仍缺 25,000") and includes("0 跳") and not ui.drawFailure)
+    click("公司基地")
     receive("statement")
     for _,tab in ipairs({"本站报表","企业合并表"}) do
       click(tab)

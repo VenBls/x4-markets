@@ -134,6 +134,13 @@ function run(nodes,ctx){
         store(lo+Math.floor(ctx.world.draw()*(hi-lo+1)));
       }
       else if(n.tag==='set_value')store(n.exact==null?1:value('exact'));
+      else if(n.tag==='sort_list'){
+        const list=value('list');
+        assert.ok(Array.isArray(list)&&!n.sortdescending);
+        const criterion=n.sortbyvalue?expression(n.sortbyvalue):null;
+        const by=element=>criterion?criterion({...ctx,loop:{element}}):element;
+        list.sort((a,b)=>by(a)<by(b)?-1:by(a)>by(b)?1:0);
+      }
       else if(n.tag==='append_to_list')value('name').push(value('exact'));
       else if(n.tag==='remove_value'){
         const [o,k]=expression(n.name).location(ctx);

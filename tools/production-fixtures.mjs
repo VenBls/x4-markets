@@ -61,3 +61,26 @@ export function reportExample(makeWorld){
   w.step(60);w.cmd('scope',1);
   return w;
 }
+
+// M4 synthetic backlog. An inbound reservation is deliberately NOT an ETA.
+export function yardFixture(c){
+  const a=plant(c,[0,1]),good=c.ware.hullparts;
+  const y=c.world.yards.find(v=>v.trueowner===c.faction.argon);
+  const job={id:'job1',exists:true,isshipbuild:true,iscancelled:false,faction:c.faction.argon};
+  y.builds={inprogress:[job],queued:[job]};
+  y.buildresources={job1:{hullparts:{count:80000},energycells:{count:0}}};
+  y.neededbuildresources={job1:{hullparts:{count:60000}}};
+  y.cargo={list:[good],hullparts:{count:20000,target:90000},energycells:{count:0,target:0}};
+  y.reservations={hullparts:{buy:8000}};
+  y.buyOffers=[{ware:good,amount:70000,unitprice:22000,cantradewith:{[a.id]:true}}];
+  a.cargo.hullparts.count=40000;
+  a.reservations={hullparts:{sell:5000}};
+  a.sellOffers=[{ware:good,amount:35000,unitprice:19539,cantradewith:{[y.id]:true}}];
+  a.gatedistance={[y.id]:0};
+  return {a,y,job,good};
+}
+export function supplyExample(makeWorld){
+  const w=makeWorld(null,false,111,yardFixture);
+  w.step();w.cmd('scope',2);
+  return w;
+}

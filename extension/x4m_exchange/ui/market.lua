@@ -354,7 +354,7 @@ local function board(d,region,seat)
 end
 local function header(t,d)
   local r=row(t,true,shade.low)
-  text(r,1,2,L("星海交易所  1.24"),shade.aqua,"center",nil,true)
+  text(r,1,2,L("星海交易所  1.25"),shade.aqua,"center",nil,true)
   for i,label in ipairs(tabs) do
     local index=i
     local x=3+(i-1)*2
@@ -1443,6 +1443,9 @@ function menu.assetPanel(t,o,h)
           local source=m.source=="bid" and L("本站挂买") or m.source=="catalog" and L("目录均价") or L("缺价")
           add(fmt(L("%s    主产品用 %s 件    全轮用 %s 件    %s    %s Cr    成本占比 %s"),
             m.name,observed(m.n),observed(m.queue),source,money(m.ct),weight),shade.soft)
+          if m.sensitivity then
+            add(fmt(L("满产一小时，%s 补货价每涨 1 Cr，主产品单位成本约增 %.3f Cr。"),m.name,m.sensitivity),shade.soft)
+          end
         end
       end
     end
@@ -1479,6 +1482,27 @@ local function placePanel(t,d,s,h)
         local list={}
         for _,race in ipairs(a.crew) do list[#list+1]=(race.name or L("其他")).." "..group(race.n).." / "..group(race.cap) end
         line(t,L("各族在岗 / 床位    ")..table.concat(list,"    "),shade.soft)
+    end
+    if a.pilot then
+      local v=a.supply
+      if v and yes(v.valid) then
+        line(t,fmt(L("%s · 造舰队列 %s 单    剩余用料 %s    共享库存 %s    账面缺口 %s"),
+          a.pilot,observed(v.jobs),observed(v.required),observed(v.stock),observed(v.gap)),shade.aqua)
+        line(t,fmt(L("到货预约 %s，时点未核。若全部按时入库，缺口约 %s。"),
+          observed(v.reserved),observed(v.reserved and max(0,v.gap-v.reserved))),shade.soft)
+        if v.candidates>0 then
+          line(t,fmt(L("按账面缺口 · 挂买封顶 %s    候选 %s 站    可覆盖 %s    仍缺 %s"),
+            observed(v.cap),observed(v.candidates),observed(v.matched),observed(v.gap-v.matched)),shade.gold)
+          if v.top then
+            line(t,fmt(L("主要供方 %s · %s 跳 · 约 %s 件    按出厂价、履约中性试算，未计成交。"),
+              v.code,observed(v.hops),observed(v.top)),shade.soft)
+          end
+        elseif v.gap>0 then
+          line(t,L("缺少可核验的双边报价或可达供方，仅列用料缺口。"),shade.gold)
+        end
+      else
+        line(t,L("造舰队列或库存资料不全，暂不估算缺口。"),shade.gold)
+      end
     end
     local o=a.observation
     if type(o)=="table" and o.schema==1 then

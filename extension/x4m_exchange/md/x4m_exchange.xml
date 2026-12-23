@@ -4647,6 +4647,10 @@
           <set_value name="$Survey.$yard" exact="$At.isshipyard or $At.iswharf"/>
           <set_value name="$Survey.$head" exact="$At == $Asset.$hq"/>
           <set_value name="$LastSite" exact="@$Obs.$bySite.{$At}.$last"/>
+          <do_if value="$Scope == 2 and $ZoneID == 1 and $Asset.$kind == 1 and ($Asset.$ware == ware.hullparts or $Asset.$ware == ware.energycells) and $At.trueowner == faction.argon">
+            <set_value name="$Survey.$pilot" exact="$Asset.$ware.name"/>
+            <do_if value="@$Obs.$network.{$Asset.$ware}.{$At} != null"><set_value name="$Survey.$supply" exact="$Obs.$network.{$Asset.$ware}.{$At}"/></do_if>
+          </do_if>
           <do_if value="$Scope == 1 and @$LastSite.$visible and $LastSite.$active and not $LastSite.$boundary and not $Obs.$bySite.{$At}.$ownerChangedAt? and not @$LastSite.$flow.$hidden and $LastSite.$issuer == $Asset.$id and $LastSite.$owner == $At.trueowner and $LastSite.$ware == $At.originalproduct">
             <set_value name="$Survey.$observation" exact="table[$schema=$Obs.$schema,$seconds=(($LastSite.$end - $LastSite.$start) / 1s)f,$covered=(if $LastSite.$previousVisible then $LastSite.$coveredSec else 0.0),$received=$LastSite.$flow.$received,$sent=$LastSite.$flow.$sent,$duplicates=$LastSite.$flow.$duplicates,$unlinked=$LastSite.$flow.$unlinked]"/>
             <do_if value="$LastSite.$residual? and $LastSite.$previousVisible"><set_value name="$Survey.$observation.$residual" exact="$LastSite.$residual"/></do_if>
@@ -4967,7 +4971,7 @@
         <include_actions ref="Targets"/>
         <include_actions ref="ProcessTick"/>
         <set_value name="Exchange.$Quotes113" exact="true"/>
-        <debug_text filter="general" chance="100" context="false" text="'X4M|READY|game=%s|assets=%s|version=124'.[player.age,Exchange.$Book.count]"/>
+        <debug_text filter="general" chance="100" context="false" text="'X4M|READY|game=%s|assets=%s|version=125'.[player.age,Exchange.$Book.count]"/>
       </actions>
       <cues>
         <cue name="Observers" namespace="this" checktime="1s" checkinterval="5s">
@@ -5669,6 +5673,18 @@
               <set_value name="$M2Plan.$bottleneck" exact="$M2Feed.$name"/>
             </do_if>
           </do_for_each>
+          <!-- One simultaneous hour. Same replacement share for every
+               route using the same pool, including alternating outputs. -->
+          <do_for_each in="$M2Recipes" name="$M2Recipe" counter="$M2RecipeNumber">
+            <set_value name="$M2Route" exact="$M2RoutesHere.{$M2RecipeNumber}"/>
+            <do_if value="$M2Route.$lines gt 0">
+              <do_for_each in="$M2Recipe.$inputs" name="$M2Part" counter="$M4Idx">
+                <set_value name="$M4Pool" exact="$M2InputPool.{$M2Part.$w}"/>
+                <set_value name="$M4Buy" exact="[0L,$M4Pool.$demand - $M4Pool.$stock].max"/>
+                <set_value name="$M2Route.$inputs.{$M4Idx}.$sensitivity" exact="($M4Buy)f / $M4Pool.$demand * $M2Part.$n / $M2Recipe.$out"/>
+              </do_for_each>
+            </do_if>
+          </do_for_each>
           <!-- Round down a simultaneous run to the first constraint, then
                allocate spare stock in catalogue order. Bounded by route count. -->
           <do_for_each in="[1,2]" name="$M2Pass">
@@ -5781,6 +5797,187 @@
       </actions>
     </library>
 
+    <!-- M4. One snapshot, one hop. The current ship backlog is a scenario,
+         not a dated production forecast. No unverified ETA or future output.
+         Only this minute's compact scalar results survive in the observer. -->
+    <library name="FinanceNetwork" purpose="include_actions">
+      <actions>
+        <set_value name="$Obs.$network" exact="table[]"/>
+        <do_for_each in="[ware.hullparts,ware.energycells]" name="$M4Ware">
+          <set_value name="$M4" exact="table[$yards=[],$sellers=[],$links=[],$seen=[],$views=table[]]"/>
+          <set_value name="$Obs.$network.{$M4Ware}" exact="$M4.$views"/>
+          <do_for_each in="Exchange.$Regions.{1}.$yards" name="$M4Y">
+            <do_if value="@$M4Y.exists and $M4Y.isoperational and $M4Y.isknown and not @$M4Y.coverowner and $M4Y.trueowner == faction.argon and not $M4.$views.{$M4Y}?">
+              <include_actions ref="FinanceYardPool"/>
+            </do_if>
+          </do_for_each>
+          <do_if value="$M4.$yards.count">
+            <do_for_each in="$Obs.$sites" name="$M4Node">
+              <set_value name="$M4S" exact="$M4Node.$ref"/>
+              <set_value name="$M4Last" exact="$M4Node.$last"/>
+              <!-- A mixed plant consuming its own product needs an internal
+                   priority ledger. Omit rather than offer that stock twice. -->
+              <do_if value="$M4Node.$ware == $M4Ware and $M4Last.$visible and $M4Last.$active and not $M4Last.$boundary and $M4S.trueowner == faction.argon and not $M4S.resources.list.indexof.{$M4Ware} and @$M4Last.$stock gt 0 and @$M4Last.$askFree gt 0 and not $M4.$seen.indexof.{$M4S}">
+                <append_to_list name="$M4.$seen" exact="$M4S"/>
+                <find_sell_offer seller="$M4S" wares="[$M4Ware]" multiple="true" result="$M4Asks"/>
+                <do_if value="$M4Asks.count == 1 and $M4Asks.{1}.ware == $M4Ware and @$M4Asks.{1}.unitprice gt 0Cr and $M4Asks.{1}.amount gt 0">
+                  <set_value name="$M4Free" exact="[$M4Last.$stock,$M4Last.$askFree,$M4Asks.{1}.amount].min"/>
+                  <append_to_list name="$M4.$sellers" exact="table[$ref=$M4S,$offer=$M4Asks.{1},$price=($M4Asks.{1}.unitprice)L,$free=$M4Free]"/>
+                </do_if>
+              </do_if>
+            </do_for_each>
+            <!-- Never take a traversal-dependent subset if the pilot grows. -->
+            <do_if value="$M4.$yards.count * $M4.$sellers.count le 128">
+              <sort_list list="$M4.$yards" sortbyvalue="loop.element.$ref.idcode"/>
+              <sort_list list="$M4.$sellers" sortbyvalue="loop.element.$ref.idcode"/>
+              <do_for_each in="$M4.$yards" name="$M4Buyer"><include_actions ref="FinanceRoutes"/></do_for_each>
+              <do_if value="$M4.$links.count"><include_actions ref="FinanceAllocate"/></do_if>
+            </do_if>
+          </do_if>
+        </do_for_each>
+        <remove_value name="$M4"/>
+        <remove_value name="$M4Asks"/>
+        <remove_value name="$M4Bids"/>
+        <remove_value name="$M4Jobs"/>
+        <remove_value name="$M4Build"/>
+        <remove_value name="$M4Buyer"/>
+        <remove_value name="$M4Seller"/>
+        <remove_value name="$M4Edge"/>
+        <remove_value name="$M4Best"/>
+        <remove_value name="$M4Node"/>
+        <remove_value name="$M4Last"/>
+      </actions>
+    </library>
+    <library name="FinanceYardPool" purpose="include_actions">
+      <actions>
+        <set_value name="$M4View" exact="table[$jobs=0,$required=0L,$valid=true,$matched=0L,$candidates=0]"/>
+        <set_value name="$M4.$views.{$M4Y}" exact="$M4View"/>
+        <set_value name="$M4Stock" exact="@$M4Y.cargo.{$M4Ware}.count"/>
+        <do_if value="(typeof $M4Stock).isnumeric and $M4Stock ge 0"><set_value name="$M4View.$stock" exact="$M4Stock"/></do_if>
+        <do_else><set_value name="$M4View.$valid" exact="false"/></do_else>
+        <get_ware_reservation object="$M4Y" ware="$M4Ware" type="buy" result="$M4View.$reserved"/>
+        <set_value name="$M4Jobs" exact="[]"/>
+        <do_for_each in="[$M4Y.builds.inprogress,$M4Y.builds.queued]" name="$M4Queue">
+          <do_if value="$M4Queue.count gt 256"><set_value name="$M4View.$valid" exact="false"/></do_if>
+          <do_elseif value="$M4View.$valid">
+            <do_for_each in="$M4Queue" name="$M4Build">
+              <do_if value="@$M4Build.exists and $M4Build.isshipbuild and not $M4Build.iscancelled and not $M4Jobs.indexof.{$M4Build}">
+                <append_to_list name="$M4Jobs" exact="$M4Build"/>
+                <set_value name="$M4Qty" exact="@$M4Y.buildresources.{$M4Build}.{$M4Ware}.count"/>
+                <do_if value="(typeof $M4Qty).isnumeric and $M4Qty ge 0">
+                  <set_value name="$M4View.$jobs" operation="add"/>
+                  <set_value name="$M4View.$required" operation="add" exact="$M4Qty"/>
+                </do_if>
+                <do_else><set_value name="$M4View.$valid" exact="false"/></do_else>
+              </do_if>
+            </do_for_each>
+          </do_elseif>
+        </do_for_each>
+        <do_if value="$M4View.$valid">
+          <set_value name="$M4View.$gap" exact="[0L,$M4View.$required - $M4View.$stock].max"/>
+          <find_buy_offer buyer="$M4Y" wares="[$M4Ware]" multiple="true" result="$M4Bids"/>
+          <do_if value="$M4Bids.count == 1 and $M4Bids.{1}.ware == $M4Ware and @$M4Bids.{1}.unitprice gt 0Cr and $M4Bids.{1}.amount gt 0">
+            <set_value name="$M4View.$cap" exact="[$M4View.$gap,$M4Bids.{1}.amount].min"/>
+            <do_if value="$M4View.$cap gt 0">
+              <append_to_list name="$M4.$yards" exact="table[$ref=$M4Y,$view=$M4View,$offer=$M4Bids.{1},$prices=[],$edges=[]]"/>
+            </do_if>
+          </do_if>
+        </do_if>
+        <remove_value name="$M4Queue"/>
+      </actions>
+    </library>
+    <library name="FinanceRoutes" purpose="include_actions">
+      <actions>
+        <do_for_each in="$M4.$sellers" name="$M4Seller">
+          <set_value name="$M4Hops" exact="@$M4Seller.$ref.gatedistance.{$M4Buyer.$ref}"/>
+          <!-- Both parties already passed the same-owner ARG filter. Require
+               permission on both offers as well, even at zero gates. -->
+          <do_if value="$M4Seller.$ref != $M4Buyer.$ref and (typeof $M4Hops).isnumeric and $M4Hops ge 0 and $M4Seller.$price le ($M4Buyer.$offer.unitprice)L and @$M4Buyer.$offer.cantradewith.{$M4Seller.$ref} and @$M4Seller.$offer.cantradewith.{$M4Buyer.$ref}">
+            <append_to_list name="$M4Buyer.$prices" exact="$M4Seller.$price"/>
+            <set_value name="$M4Edge" exact="table[$seller=$M4Seller,$hops=$M4Hops,$units=0L]"/>
+            <append_to_list name="$M4Buyer.$edges" exact="$M4Edge"/>
+          </do_if>
+        </do_for_each>
+        <set_value name="$M4Count" exact="$M4Buyer.$prices.count"/>
+        <do_if value="$M4Count">
+          <sort_list list="$M4Buyer.$prices"/>
+          <set_value name="$M4Lo" exact="(($M4Count + 1) / 2)i"/>
+          <set_value name="$M4Hi" exact="($M4Count / 2)i + 1"/>
+          <set_value name="$M4Median" exact="0.5 * ($M4Buyer.$prices.{$M4Lo} + $M4Buyer.$prices.{$M4Hi})"/>
+          <set_value name="$M4Buyer.$view.$candidates" exact="$M4Count"/>
+          <do_for_each in="$M4Buyer.$edges" name="$M4Edge">
+            <!-- exp(-ln(2)*hops/3 - 2*relative premium), neutral reliability.
+                 Pade [2/2] on a reduced interval, then five squarings. -->
+            <set_value name="$M4Z" exact="(0.23104906 * $M4Edge.$hops + 2.0 * ($M4Edge.$seller.$price / $M4Median - 1.0)) / 32.0"/>
+            <set_value name="$M4P" exact="12.0 + $M4Z * $M4Z"/>
+            <set_value name="$M4Edge.$weight" exact="if $M4Z gt 1.0 then 0.0 else ($M4P - 6.0 * $M4Z) / ($M4P + 6.0 * $M4Z)"/>
+            <do_all exact="5"><set_value name="$M4Edge.$weight" exact="$M4Edge.$weight * $M4Edge.$weight"/></do_all>
+            <set_value name="$M4Edge.$view" exact="$M4Buyer.$view"/>
+            <append_to_list name="$M4.$links" exact="$M4Edge"/>
+          </do_for_each>
+        </do_if>
+      </actions>
+    </library>
+    <library name="FinanceAllocate" purpose="include_actions">
+      <actions>
+        <do_all exact="3" counter="$M4Round">
+          <do_for_each in="$M4.$sellers" name="$M4Seller">
+            <set_value name="$M4Seller.$requested" exact="0.0"/>
+            <set_value name="$M4Seller.$before" exact="$M4Seller.$free"/>
+          </do_for_each>
+          <do_for_each in="$M4.$yards" name="$M4Buyer">
+            <set_value name="$M4Sum" exact="0.0"/>
+            <do_for_each in="$M4Buyer.$edges" name="$M4Edge">
+              <set_value name="$M4Edge.$score" exact="$M4Edge.$seller.$free * $M4Edge.$weight"/>
+              <set_value name="$M4Sum" operation="add" exact="$M4Edge.$score"/>
+            </do_for_each>
+            <do_for_each in="$M4Buyer.$edges" name="$M4Edge">
+              <set_value name="$M4Edge.$x" exact="if $M4Sum gt 0.0 then ($M4Buyer.$view.$cap - $M4Buyer.$view.$matched) * $M4Edge.$score / $M4Sum else 0.0"/>
+              <set_value name="$M4Edge.$seller.$requested" operation="add" exact="$M4Edge.$x"/>
+            </do_for_each>
+          </do_for_each>
+          <do_for_each in="$M4.$links" name="$M4Edge">
+            <set_value name="$M4Seller" exact="$M4Edge.$seller"/>
+            <set_value name="$M4View" exact="$M4Edge.$view"/>
+            <set_value name="$M4YQty" exact="if $M4Seller.$requested gt $M4Seller.$before then $M4Edge.$x * $M4Seller.$before / $M4Seller.$requested else $M4Edge.$x"/>
+            <set_value name="$M4Take" exact="[($M4YQty)L,$M4Seller.$free,$M4View.$cap - $M4View.$matched].min"/>
+            <set_value name="$M4Seller.$free" operation="subtract" exact="$M4Take"/>
+            <set_value name="$M4View.$matched" operation="add" exact="$M4Take"/>
+            <set_value name="$M4Edge.$units" operation="add" exact="$M4Take"/>
+            <set_value name="$M4Edge.$fraction" exact="$M4YQty - ($M4YQty)L"/>
+          </do_for_each>
+          <!-- Largest remainder, stable yard and seller ID codes for ties.
+               Each edge can receive at most one extra piece per round. -->
+          <set_value name="$M4More" exact="true"/>
+          <do_all exact="$M4.$links.count">
+            <do_if value="$M4More">
+              <set_value name="$M4Max" exact="0.0"/>
+              <do_for_each in="$M4.$links" name="$M4Edge">
+                <do_if value="$M4Edge.$fraction gt $M4Max and $M4Edge.$seller.$free gt 0 and $M4Edge.$view.$matched lt $M4Edge.$view.$cap">
+                  <set_value name="$M4Best" exact="$M4Edge"/>
+                  <set_value name="$M4Max" exact="$M4Edge.$fraction"/>
+                </do_if>
+              </do_for_each>
+              <do_if value="$M4Max gt 0.0">
+                <set_value name="$M4Best.$units" operation="add" exact="1L"/>
+                <set_value name="$M4Best.$fraction" exact="0.0"/>
+                <set_value name="$M4Best.$seller.$free" operation="subtract" exact="1L"/>
+                <set_value name="$M4Best.$view.$matched" operation="add" exact="1L"/>
+              </do_if>
+              <do_else><set_value name="$M4More" exact="false"/></do_else>
+            </do_if>
+          </do_all>
+        </do_all>
+        <do_for_each in="$M4.$links" name="$M4Edge">
+          <set_value name="$M4View" exact="$M4Edge.$view"/>
+          <do_if value="$M4Edge.$units gt 0 and (not $M4View.$top? or $M4Edge.$units gt $M4View.$top)">
+            <set_value name="$M4View.$top" exact="$M4Edge.$units"/>
+            <set_value name="$M4View.$code" exact="$M4Edge.$seller.$ref.idcode"/>
+            <set_value name="$M4View.$hops" exact="$M4Edge.$hops"/>
+          </do_if>
+        </do_for_each>
+      </actions>
+    </library>
     <library name="FinanceClose" purpose="include_actions">
       <actions>
         <set_value name="$KeepSites" exact="[]"/>
@@ -5890,6 +6087,7 @@
           </do_for_each>
           <set_value name="$Cohort.$memberVersion" exact="if $Prior == null then 1 else $Prior.$memberVersion + (if $Cohort.$same.$members and not @$Cohort.$changed then 0 else 1)"/>
         </do_for_each>
+        <include_actions ref="FinanceNetwork"/>
         <remove_value name="$PriorFirms"/>
         <do_if value="$M3Due"><set_value name="$M3Books.$start" exact="player.age"/></do_if>
       </actions>

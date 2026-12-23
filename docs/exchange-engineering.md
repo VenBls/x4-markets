@@ -1,8 +1,15 @@
 # 游戏内交易所 · 实现、证据和验收
 
-> [企业财务与产业链估值交接计划书](finance-handoff.md)以 1.21 为基线。1.24 开发版实现了 M1 经济观测、[M2 试点测算](finance-validation.md#m2) 和 [M3 观测报表](finance-validation.md#m3)。见[五步进度和接手位置](finance-handoff.md#m1)、[金融模型](finance-model.md)及[离线结果和实机待测项](finance-validation.md#m1)。M1～M9 使用默认游戏包验收，网页表现迁移排在 M9 之后。
+> [企业财务与产业链估值交接计划书](finance-handoff.md)以 1.21 为基线。1.25 开发版实现了 M1 经济观测、[M2 试点测算](finance-validation.md#m2)、[M3 观测报表](finance-validation.md#m3) 和 [M4 供应网络](finance-validation.md#m4)。见[五步进度和接手位置](finance-handoff.md#m1)、[金融模型](finance-model.md)及[离线结果和实机待测项](finance-validation.md#m1)。M1～M9 使用默认游戏包验收，网页表现迁移排在 M9 之后。
 
 [玩法设计](player-exchange.md) · [扩展说明](../extension/README.md) · [打包脚本](../tools/package-exchange.ps1) · [本机基础证据](evidence.md) · [v1.11 数据、定价与信用口径](market-111.md)
+
+## v1.25 开发版 · M4 船厂物料池
+
+- 在每分钟的 `FinanceClose` 内调用 `FinanceNetwork`。按货种重建 `Exchange.$Finance.$network`，不保留上分钟供给。保存每座已知船厂的结果，临时边和订单引用不发往 Lua。未生成该字段的旧档等下一次采样。
+- `FinanceYardPool` 跨在建和排队按任务去重。单列超过 256 项或缺关键读数则停止估算。只对当前发现、正常营业且无伪装的试点站取数。每种货超过 128 对潜在买卖双方时只展示缺口，避免截取前几站产生偏差。
+- `FinanceRoutes` 使用同一目的地的合格报价中位数，按站号确定余数同分顺序。MD 用 [2/2] Padé 近似并平方五次计算权重，指数低于 −32 时取零。`FinanceAllocate` 同步缩放、按件分余数，最多三轮。每轮共享同一库存。试算不发下单、成交、新闻或资金事件。
+- 以 `node tools/test-supply.mjs` 核对脚本和独立算例。双语与原版 Helper 走本地船厂入口。实际权限、订单领料时点和原生加载仍需单独验证。详见 [N01～N05](finance-validation.md#m4)。
 
 ## v1.24 开发版 · M3 企业报表
 

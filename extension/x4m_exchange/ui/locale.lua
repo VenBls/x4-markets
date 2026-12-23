@@ -852,6 +852,13 @@ local data={
 -- Zekton and Zekton Bold lack arrows, stars, long dashes and bullets.
 -- These fragments are also used outside translated sentences.
 local labels={
+  ["满产一小时，%s 补货价每涨 1 Cr，主产品单位成本约增 %.3f Cr。"]="One hour at capacity: +1 Cr on %s replenishment adds about %.3f Cr per primary unit.",
+  ["%s · 造舰队列 %s 单    剩余用料 %s    共享库存 %s    账面缺口 %s"]="%s · Ship builds %s    Still required %s    Shared stock %s    Gap before arrivals %s",
+  ["到货预约 %s，时点未核。若全部按时入库，缺口约 %s。"]="Inbound reservations %s (ETA unknown). Gap if all arrive in time: %s.",
+  ["按账面缺口 · 挂买封顶 %s    候选 %s 站    可覆盖 %s    仍缺 %s"]="Before arrivals · Bid cap %s    Eligible sites %s    Potential cover %s    Uncovered %s",
+  ["主要供方 %s · %s 跳 · 约 %s 件    按出厂价、履约中性试算，未计成交。"]="Lead site %s · %s gates · About %s units at factory prices, neutral reliability. No sale booked.",
+  ["缺少可核验的双边报价或可达供方，仅列用料缺口。"]="No verified quote pair or reachable source. Material gap only.",
+  ["造舰队列或库存资料不全，暂不估算缺口。"]="Incomplete ship queue or stock data. No gap estimate.",
   ["已披露"]="Published",
   ["本期累计"]="Period to date",
   ["%s    %s 至 %s    可见样本 %s 站"]="%s    %s to %s    %s visible sites",
@@ -1326,7 +1333,7 @@ local labels={
   ["03    在本局授权"]="03    Authorise this session",
   ["恢复游戏时间，完成待确认操作，再点「网页交易」。助手收到行情后会自动打开已授权的浏览器标签页。"]="Resume the game and finish pending actions. Click Web trading. The assistant opens a browser tab once quotes arrive.",
   ["网页和游戏共用持仓。点「断开网页」可停止共享。钱包划转、借贷和上市只能在游戏内办理。"]="Both desks share positions. Disconnect ends sharing. Only the in-game desk handles transfers, loans and listings.",
-  ["星海交易所  1.24"]="X4 Markets  1.24",
+  ["星海交易所  1.25"]="X4 Markets  1.25",
   ["说明"]="Help",
   ["关闭"]="Exit",
   ["账户净值  "]="Equity   ",

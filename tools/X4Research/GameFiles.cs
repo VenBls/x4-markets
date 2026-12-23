@@ -208,10 +208,15 @@ internal static class GameFiles
         if(libs.Distinct().Count()!=libs.Length||md.Descendants("include_actions").Any(x=>!libs.Contains((string?)x.Attribute("ref"))))
             throw new InvalidDataException("重复或缺失的脚本库。");
         string[] allowed=["mdscript","cues","cue","library","conditions","actions","delay","cue_is_complete",
-            "check_value","do_if","do_elseif","do_else","do_all","do_for_each","include_actions","debug_text","event_game_loaded",
+            "check_value","do_if","do_elseif","do_else","do_all","do_for_each","sort_list","include_actions","debug_text","event_game_loaded",
             "event_ui_triggered","find_sector","find_station_by_true_owner","set_value","remove_value","append_to_list","raise_lua_event","reset_cue","transfer_money","find_ship","event_trade_completed","find_buy_offer","find_sell_offer","event_object_destroyed","event_object_attacked","event_object_launched_distressdrone","event_object_abandoned","event_object_changed_true_owner","event_build_finished","create_group","add_to_group","clear_group",
             "event_trade_cancelled","event_object_production_started","event_object_production_finished","event_object_production_cancelled","get_ware_reservation"];
         var extra=md.Root!.DescendantsAndSelf().Select(x=>x.Name.LocalName).Except(allowed).ToArray();
+        foreach(var sort in md.Descendants("sort_list")){
+            if(sort.Attribute("list")?.Value is not ("$M4.$yards" or "$M4.$sellers" or "$M4Buyer.$prices")
+                || sort.Ancestors("library").FirstOrDefault()?.Attribute("name")?.Value is not ("FinanceNetwork" or "FinanceRoutes"))
+                throw new InvalidDataException("排序只允许在供应网络临时列表内执行。");
+        }
         if(extra.Length!=0)throw new InvalidDataException("未审查的脚本指令 "+string.Join(", ",extra));
         // Allow the two bank transfers only in the confirmed UI path. Clock,
         // listings, debt service and the optional test panel cannot move game money.

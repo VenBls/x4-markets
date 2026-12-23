@@ -68,6 +68,11 @@ local function scan()
 end
 scan()
 do
+  loadPacket("supply")
+  click("3/"..L("公司详情"));click("6/"..L("展开资料"))
+  click("2/"..L("本地船厂"),"scope");scan()
+  for _,v in ipairs({"60,000","52,000","35,000","25,000",language==44 and "0 gates" or "0 跳"})do assert(has(v),v) end
+  click(L("返回资料"),"scope");click(L("返回交易台"))
   loadPacket("statement")
   click("3/"..L("公司详情"));click("6/"..L("展开资料"))
   click("2/"..L("逐站账本"),"scope")
