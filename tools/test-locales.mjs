@@ -18,13 +18,17 @@ const dictionary=part=>{
   return entries;
 };
 const [data,labels]=ui.split('local labels={').map(dictionary);
+// Zekton and Zekton Bold both have these Latin-1 symbols. Unicode arrows,
+// em dashes, bullets and stars must have a localised alternative.
+const supported=s=>assert.doesNotMatch(s,/[^\x00-\x7f·×±]/u,'Check X4 English font coverage: '+s);
+for(const dict of [data,labels])for(const english of dict.values())supported(english);
 const han=/[\u3400-\u9fff]/;
 for(const [q,z] of md.matchAll(/'([^'\n]*)'/g))if(han.test(z)) assert.ok(data.has(z),'missing MD text '+q);
 for(const name of process.argv.includes('--game-only')?['market']:['market','live']){
   const body=read(mod+'ui/'+name+'.lua');
   for(const a of body.matchAll(/"((?:[^"\\\n]|\\.)*)"/g)){
-    if(!han.test(a[1])||['X族','X组'].includes(a[1]))continue;
-    assert.equal(body.slice(a.index-2,a.index),'L(','not localised: '+a[1]);
+    if(['X族','X组'].includes(a[1]))continue; // search aliases, never drawn
+    if(body.slice(a.index-2,a.index)!=='L('){supported(a[1]);continue;}
     assert.ok(labels.has(a[1])||data.has(a[1]),'missing label '+a[1]);
   }
 }

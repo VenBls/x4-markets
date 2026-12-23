@@ -32,6 +32,12 @@ local function check(s,want)
   local actual=locale.display(s)
   assert(actual==want,s.." -> "..actual.." != "..want)
 end
+check("ARG 华星昇腾基板",language==44 and "ARG HuaWarp Ascend" or "ARG 华星升腾基板")
+if language==44 then
+  assert(L("—")=="--" and L("★")=="*" and L("☆")=="+")
+  assert(L("降序 ↓")=="Descending" and L(" ↓")==" DESC" and L(" ↑")==" ASC")
+  assert(L("涨至 ≥")=="Rise >=" and L("跌至 ≤")=="Fall <=")
+end
 -- Apply format cases
 if language==44 then
   check("ARG 在岗 20 人，模块开工 4/8。交付同类船 3 艘。","ARG has 20 workers, 4/8 modules running. Same-class deliveries 3.")
@@ -47,7 +53,14 @@ assert(not ui.live and not buttons[L("网页交易")])
 assert(ui.data.regions[1].lens.note and ui.data.mapstate=="known")
 assert(ui.data.items[ui.data.selected].code==packet["$items"][packet["$selected"]]["$code"])
 local function englishOnly(s)
-  if language==44 then assert(not s:find("[\228-\233]"),"untranslated: "..s) end
+  if language==44 then
+    assert(not s:find("[\228-\233]"),"untranslated: "..s)
+    -- The English font includes the Latin-1 middle dot and multiplication
+    -- sign, but not Unicode arrows, em dashes, stars or CJK punctuation.
+    assert(not s:find("[\226-\244]"),"missing English glyph: "..s)
+  else
+    assert(not s:find("昇",1,true),"missing Chinese glyph: "..s)
+  end
 end
 local function scan()
   for _,s in ipairs(labels)do englishOnly(s) end
@@ -92,7 +105,12 @@ for _,size in ipairs({{1920,1080,1},{1280,720,1.1}})do
   for _,tab in ipairs({"新手入门","看盘与消息","买卖与持仓","合约与风控","银行与上市","交易时段"})do
     click(L(tab));assert(#labels>8);scan()
   end
-  click(L("银行上市"));click(L("交易员等级"))
+  click(L("银行上市"));scan()
+  click(L("信用报告"));scan()
+  assert(has(L("授信依据    /    自 ")) and has(L(" / 15。")))
+  click(L("星海信贷"));scan()
+  click(L("申购与上市"));scan()
+  click(L("交易员等级"))
   assert(next(drop)==nil and has("1,000") or (next(drop)==nil and has("1000")));scan()
   click(L("交易台"))
   click(L("资金排行"));assert(has(L("资金排行   ")));scan()
@@ -105,7 +123,7 @@ for _,size in ipairs({{1920,1080,1},{1280,720,1.1}})do
   end
   assert(ui.metric=="nav" and not ui.lowFirst)
   click(L("富豪榜"));assert(ui.rankGroup==6 and ui.rankFocus==0 and has(L("累计交易损益 ")));scan()
-  click(L("净值 Cr").." ↓");assert(ui.metric=="nav" and ui.lowFirst)
+  click(L("净值 Cr")..L(" ↓"));assert(ui.metric=="nav" and ui.lowFirst)
   click(L("升序 ↑"));assert(not ui.lowFirst)
   click(L("星海新闻"))
   for _,section in ipairs({"星闻总汇","实锤财经","各执一舰","舱位告急","钱包有话说","谣言粉碎舰","星门联播","造舰有财","舰闻前线","道听途赚","股海名舰"}) do

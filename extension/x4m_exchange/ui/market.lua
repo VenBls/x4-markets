@@ -90,7 +90,7 @@ local function rate(s)
 end
 local function change(s)
   local pct=rate(s)
-  return pct and fmt("%+.2f%%",pct) or "—"
+  return pct and fmt("%+.2f%%",pct) or L("—")
 end
 local function roi(p) return fmt("%+.2f%%",100*p.pnl/max(p.margin,1)) end
 local function stamp(m) return fmt("%02d:%02d",floor(m/60),m%60) end
@@ -487,7 +487,7 @@ local function leftPanel(t,d,height)
   end
   r=row(t,true)
   local function sort(key) menu.sort=menu.sort==key and -key or key;filter() end
-  local function marker(key) return menu.sort==key and "↓" or menu.sort==-key and "↑" or "" end
+  local function marker(key) return menu.sort==key and L("↓") or menu.sort==-key and L("↑") or "" end
   button(r,1,6,L("名称 · ")..#rows,function() menu.sort=0;filter() end,true,false,L("恢复挂牌顺序。点星号加入自选"),shade.soft,"left")
   button(r,7,3,L("现价")..marker(2),function() sort(2) end,true,abs(menu.sort)==2,L("按现价排序"))
   button(r,10,3,L("涨跌")..marker(1),function() sort(1) end,true,abs(menu.sort)==1,L("股票与派系指数相对前收，其他品种相对上一笔报价"))
@@ -512,10 +512,10 @@ local function leftPanel(t,d,height)
       title=(menu.venue==0 and (d.regions[s.region].code.." ") or "")..s.good
     end
     r=row(t,true,bg)
-    button(r,1,1,fav and "★" or "☆",function() send("fav",id) end,true,bg,fav and L("移出自选") or L("加入自选"),fav and shade.gold or shade.soft)
+    button(r,1,1,fav and L("★") or L("☆"),function() send("fav",id) end,true,bg,fav and L("移出自选") or L("加入自选"),fav and shade.gold or shade.soft)
     local function open() choose(id) end
     button(r,2,5,title,open,true,bg,hint,s.qty+s.lots>0 and shade.gold or chosen and shade.aqua or shade.normal,"left")
-    button(r,7,3,yes(s.valid) and price(s,s.price) or "—",open,true,bg,hint,col,"right")
+    button(r,7,3,yes(s.valid) and price(s,s.price) or L("—"),open,true,bg,hint,col,"right")
     button(r,10,3,yes(s.open) and (s.band or 0)==0 and change(s) or state(s,d),open,true,bg,hint,yes(s.open) and col or shade.soft,"right")
   end
   if #rows==0 then
@@ -736,11 +736,11 @@ local function chartPositions(t,s,d,bars)
   for _,b in ipairs(bars) do lo=min(lo,b.l);hi=max(hi,b.h) end
   local slack=max(2,(hi-lo)*0.6,mark*0.002)
   local function level(label,value,color)
-    if not value or value<=0 then return label.." —" end
+    if not value or value<=0 then return label.." "..L("—") end
     local tag=label.." "..price(s,value)
     if not menu.macd and #bars>=2 then
-      if value<lo-slack then return tag.." ↓" end
-      if value>hi+slack then return tag.." ↑" end
+      if value<lo-slack then return tag.." "..L("↓") end
+      if value>hi+slack then return tag.." "..L("↑") end
       levels[#levels+1]={value=value,label=tag,color=color}
     end
     return tag
@@ -749,7 +749,7 @@ local function chartPositions(t,s,d,bars)
     local r=row(t,#all>1,shade.low)
     local name="#"..p.ticket.."  "..sideName(p)
     if #all>1 then
-      button(r,1,4,name.." · "..index.."/"..#all.." ›",function()
+      button(r,1,4,name.." · "..index.."/"..#all.." "..L("›"),function()
         menu.draft.ticket=all[index%#all+1].ticket
         menu.draft.mode="new";menu.draft.error=nil;touch()
       end,true,shade.focus,L("切换本标的下一笔持仓，与右侧操作同步"),shade.aqua)
@@ -833,12 +833,12 @@ local function chartPanel(t,s,d,height)
   local r=row(t,s.kind==1,shade.low)
   text(r,1,6,s.name.."  "..s.code,shade.normal,"left",tipName(s,d),true)
   if s.kind==1 then hqButton(r,7,2,d) end
-  text(r,s.kind==1 and 9 or 7,s.kind==1 and 2 or 3,yes(s.valid) and price(s,s.price) or "—",col,"right",nil,true)
+  text(r,s.kind==1 and 9 or 7,s.kind==1 and 2 or 3,yes(s.valid) and price(s,s.price) or L("—"),col,"right",nil,true)
   text(r,s.kind==1 and 11 or 10,s.kind==1 and 2 or 3,change(s),col,"right",nil,true)
   r=row(t,true)
   local sub = (region and region.venue or L("星海交易所")).."  /  "..(s.industry or kinds[s.kind])
   if s.kind==1 and region then
-    local size=s.network=="haul" and ((region.tradeCount or "—")..L(" 艘矿运船")) or ((s.plants or "—")..L(" 座基地"))
+    local size=s.network=="haul" and ((region.tradeCount or L("—"))..L(" 艘矿运船")) or ((s.plants or L("—"))..L(" 座基地"))
     sub=region.code.." · "..size.." · "..(s.good or L("主营待采样"))
   end
   text(r,1,4,sub,shade.aqua,"left",sub.."  "..tipName(s,d))
@@ -874,7 +874,7 @@ local function chartPanel(t,s,d,height)
   local last=bars[n]
   local low,high=last.l,last.h
   for _,b in ipairs(bars) do low=min(low,b.l);high=max(high,b.h) end
-  local span=stamp(bars[1].t).." — "..stamp(last.t)..L("    高 ")..price(s,high)..L("    低 ")..price(s,low).."    "..n..L(" 个报价")
+  local span=stamp(bars[1].t)..L(" — ")..stamp(last.t)..L("    高 ")..price(s,high)..L("    低 ")..price(s,low).."    "..n..L(" 个报价")
   local function reading()
     local b=bars[p.index or n]
     if menu.kline then return barTip(s,b) end
@@ -898,7 +898,7 @@ local function chartPanel(t,s,d,height)
       return prefix..fmt("   DIF %+.4f   DEA %+.4f   MACD %+.4f",b.dif/div,b.dea/div,b.macd/div)
     end
     if menu.ma then
-      label=label.."   MA5 "..(b.ma5 and price(s,b.ma5) or "—").."   MA20 "..(b.ma20 and price(s,b.ma20) or "—")
+      label=label.."   MA5 "..(b.ma5 and price(s,b.ma5) or L("—")).."   MA20 "..(b.ma20 and price(s,b.ma20) or L("—"))
     end
     return label
   end
@@ -922,7 +922,7 @@ local function liquidation(side,lev,basis,qty,extra)
   return ceil((basis+loss)/qty)
 end
 local function liqText(s,n)
-  return n>0 and price(s,n) or "—"
+  return n>0 and price(s,n) or L("—")
 end
 local function freeStock(s) return max(0,s.qty-(s.order==-1 and s.size or 0)) end
 local function budget(cashAvailable,cap,cost)
@@ -1109,9 +1109,9 @@ local function positionCard(t,s,d,p,picks,index)
       local target=picks[(index+delta-1)%#picks+1]
       q.ticket=target.ticket;q.mode="new";q.error=nil;touch()
     end
-    button(r,8,1,"‹",function() switch(-1) end,true,false,L("上一笔"))
+    button(r,8,1,L("‹"),function() switch(-1) end,true,false,L("上一笔"))
     text(r,9,3,index.."/"..#picks,shade.soft,"center")
-    button(r,12,1,"›",function() switch(1) end,true,false,L("下一笔"))
+    button(r,12,1,L("›"),function() switch(1) end,true,false,L("下一笔"))
   else text(r,8,5,L("1 笔"),shade.soft,"right") end
   r=row(t)
   text(r,1,7,L("浮盈  ")..cash(p.pnl,true),paint(p.pnl,d),"left",L("未扣平仓费"),true)
@@ -1219,11 +1219,11 @@ local function ticketPanel(t,s,d)
       field(t,L("手续费 0.1%"),cash(e.fee).." Cr",shade.soft)
     end
     if not e.error then
-      if op~="fund" then field(t,L("持有数量"),group(p.qty).." → "..group(e.left),shade.aqua) end
-      if e.avg and op=="increase" then field(t,L("持仓均价"),price(s,p.entry).." → "..price(s,e.avg),shade.aqua) end
+      if op~="fund" then field(t,L("持有数量"),group(p.qty)..L(" → ")..group(e.left),shade.aqua) end
+      if e.avg and op=="increase" then field(t,L("持仓均价"),price(s,p.entry)..L(" → ")..price(s,e.avg),shade.aqua) end
       if p.side~=0 and e.left>0 then
-        field(t,L("保证金"),cash(p.margin).." → "..cash(e.margin))
-        field(t,L("强平价"),liqText(s,p.liq).." → "..liqText(s,e.liq),shade.gold)
+        field(t,L("保证金"),cash(p.margin)..L(" → ")..cash(e.margin))
+        field(t,L("强平价"),liqText(s,p.liq)..L(" → ")..liqText(s,e.liq),shade.gold)
       end
       if e.credit then
         field(t,L("释放资金"),cash(e.release).." Cr")
@@ -1344,8 +1344,8 @@ local function readPlaces(scope)
 end
 -- With no independently verified delivery feed, a silent window has no
 -- quantity estimate. A measured stock or inventory residual can still be zero.
-local function observed(n) return tonumber(n) and group(tonumber(n)) or "—" end
-local function pieces(n) return (tonumber(n) or 0)>0 and group(n) or "—" end
+local function observed(n) return tonumber(n) and group(tonumber(n)) or L("—") end
+local function pieces(n) return (tonumber(n) or 0)>0 and group(n) or L("—") end
 local function placePanel(t,d,s,h)
     local a=d.survey
     local r=row(t,true)
@@ -1404,15 +1404,15 @@ local function placePanel(t,d,s,h)
         local fill=target>0 and v.count and v.count/target or nil
         r=row(t,false,(i%2==0) and shade.paper or shade.panel)
         text(r,1,2,v.name)
-        text(r,3,2,observed(v.count).." / "..(target>0 and group(target) or "—"),shade.normal,"right")
-        text(r,5,1,fill and fmt("%.1f%%",100*fill) or "—",fill and fill<0.2 and shade.alert or shade.soft,"right")
+        text(r,3,2,observed(v.count).." / "..(target>0 and group(target) or L("—")),shade.normal,"right")
+        text(r,5,1,fill and fmt("%.1f%%",100*fill) or L("—"),fill and fill<0.2 and shade.alert or shade.soft,"right")
         text(r,6,1,group(q.bid),shade.aqua,"right")
-        text(r,7,1,(q.bp or 0)>0 and cash(q.bp) or "—",shade.normal,"right")
+        text(r,7,1,(q.bp or 0)>0 and cash(q.bp) or L("—"),shade.normal,"right")
         text(r,8,1,group(q.ask),shade.gold,"right")
-        text(r,9,1,(q.ap or 0)>0 and cash(q.ap) or "—",shade.normal,"right")
-        text(r,10,1,(a.span or 0)>0 and group(f.bought) or "—",shade.aqua,"right")
-        text(r,11,1,(a.span or 0)>0 and group(f.sold) or "—",shade.gold,"right")
-        text(r,12,1,fill and group(max(0,target-v.count)) or "—",shade.soft,"right")
+        text(r,9,1,(q.ap or 0)>0 and cash(q.ap) or L("—"),shade.normal,"right")
+        text(r,10,1,(a.span or 0)>0 and group(f.bought) or L("—"),shade.aqua,"right")
+        text(r,11,1,(a.span or 0)>0 and group(f.sold) or L("—"),shade.gold,"right")
+        text(r,12,1,fill and group(max(0,target-v.count)) or L("—"),shade.soft,"right")
     end
 end
 -- Build the complete set of observations before touching the native table.
@@ -1426,9 +1426,9 @@ local function sovereign(rows,r)
   fact(rows,(r.title or L("派系待确认")).."  /  "..(r.venue or L("交易所待确认")).."  ·  "..(r.currency or "Cr"),shade.aqua,shade.low)
   fact(rows,L("控制星区 ")..observed(r.land)..L("    在航主力舰 ")..observed(r.military)..L("    船厂 ")..observed(r.yards)..L(" 座    在建 / 排队 ")..observed(r.building).." / "..observed(r.queued))
   fact(rows,L("上市基地 ")..observed(r.plants)..L("    开工 ")..observed(r.running).." / "..observed(r.capacity)..L(" 模块    在岗 ")..observed(r.staff)..L(" 人    满产需 ")..observed(r.ideal)..L(" 人"))
-  fact(rows,L("原料目标覆盖 ")..((r.links or 0)>0 and r.buffer and fmt("%.1f%%",r.buffer*100) or "—")..L("    造船物资缺口 ")..((r.parts or 0)>0 and r.shortage and fmt("%.1f%%",r.shortage*100) or "—")..L("    战事烈度 ")..(r.intensity and fmt("%.1f%%",r.intensity*100) or "—"),shade.soft)
+  fact(rows,L("原料目标覆盖 ")..((r.links or 0)>0 and r.buffer and fmt("%.1f%%",r.buffer*100) or L("—"))..L("    造船物资缺口 ")..((r.parts or 0)>0 and r.shortage and fmt("%.1f%%",r.shortage*100) or L("—"))..L("    战事烈度 ")..(r.intensity and fmt("%.1f%%",r.intensity*100) or L("—")),shade.soft)
   fact(rows,L("近一游戏小时主力舰被毁 ")..observed(r.warLost)..L("    运输及采矿船被毁 ")..observed(r.tradeLost)..L("    同类新造 ")..observed(r.deliveries)..L("    损失 / 交付估值 ")..((r.replacement or -1)>=0 and fmt("%.2f×",r.replacement) or L("无交付样本")),shade.soft)
-  fact(rows,L("监测样本中对外来承运商净售出估值 ")..(r.flow and cash(r.flow,true) or "—")..L(" Cr。非完整进出口额。"),shade.soft)
+  fact(rows,L("监测样本中对外来承运商净售出估值 ")..(r.flow and cash(r.flow,true) or L("—"))..L(" Cr。非完整进出口额。"),shade.soft)
   fact(rows,r.fxnote,shade.gold)
 end
 
@@ -1468,7 +1468,7 @@ local function observationFacts(rows,o)
     return
   end
   fact(rows,fmt(L("运营 %s/%s 站    有卖价 %s    实存 %s 件（%s 站）    有目标 %s 站"),
-    observed(o.active),observed(o.sites),observed(o.quoted),(o.stored or 0)>0 and observed(o.stock) or "—",observed(o.stored),observed(o.targets)))
+    observed(o.active),observed(o.sites),observed(o.quoted),(o.stored or 0)>0 and observed(o.stock) or L("—"),observed(o.stored),observed(o.targets)))
   if (o.production or 0)>0 then
     local other=(o.modules or 0)-(o.running or 0)-(o.waiting or 0)-(o.full or 0)-(o.paused or 0)
     fact(rows,fmt(L("运行模块 %s/%s    等原料 %s    等仓位 %s    暂停 %s    其他或未知 %s    有读数 %s 站"),
@@ -1504,7 +1504,7 @@ local function issuerFacts(rows,s,d,region)
     fact(rows,L("上市地  ")..(region and region.title or L("待核实"))..L("    模拟股本 ")..observed(s.shares)..L(" 股"),shade.aqua)
     fact(rows,s.detail,shade.aqua)
   else
-    fact(rows,L("主营  ")..(s.good or L("待采样")).."   ·   "..observed(s.samples)..L(" 座报价站   ·   工厂均价 ")..(quoted and s.ask and cash(s.ask) or "—")..L(" Cr   ·   库存 ")..(quoted and observed(s.stock) or "—"))
+    fact(rows,L("主营  ")..(s.good or L("待采样")).."   ·   "..observed(s.samples)..L(" 座报价站   ·   工厂均价 ")..(quoted and s.ask and cash(s.ask) or L("—"))..L(" Cr   ·   库存 ")..(quoted and observed(s.stock) or L("—")))
     fact(rows,L("上市地  ")..(region and region.title or L("待核实"))..L("    基地 ")..observed(s.plants)..L(" 座    模拟股本 ")..observed(s.shares)..L(" 股"),shade.aqua)
   end
   fact(rows,s.hq and s.hq~="" and s.hq or L("总部待核实，暂用汇总数据。"),(s.stress or 0)>0 and shade.alert or shade.soft)
@@ -1517,7 +1517,7 @@ local function issuerFacts(rows,s,d,region)
   if yes(s.small) then fact(rows,L("小盘板  /  样本较少，单站停产可能直接停牌。"),shade.alert) end
   local v=s.valuation
   if type(v)=="table" and v.fair and v.target then
-    fact(rows,L("经营估值 ")..cash(v.fair)..L("    预期溢价 ")..(v.premium and fmt("%+.2f%%",v.premium/100) or "—")..L("    预期价 ")..cash(v.target)..L("    虚拟深度 ")..observed(v.depth),shade.gold)
+    fact(rows,L("经营估值 ")..cash(v.fair)..L("    预期溢价 ")..(v.premium and fmt("%+.2f%%",v.premium/100) or L("—"))..L("    预期价 ")..cash(v.target)..L("    虚拟深度 ")..observed(v.depth),shade.gold)
     fact(rows,L("按产能、开工与供需平滑估算。资金池依据估值差与均线调节。"),shade.soft)
   else fact(rows,L("经营估值  —  等待有效的生产与供需样本。"),shade.soft) end
   if s.network then
@@ -2098,7 +2098,7 @@ local function researchPanel(t,s,d,h)
   end
   r=row(t,false,shade.low)
   text(r,1,5,s.code,shade.aqua,"left",tipName(s,d),true)
-  local signal=s.kind==1 and ((s.network and L("运营样本") or (s.samples or "—")..L(" 站")).." · "..(s.good or L("主营待采样"))) or kinds[s.kind]
+  local signal=s.kind==1 and ((s.network and L("运营样本") or (s.samples or L("—"))..L(" 站")).." · "..(s.good or L("主营待采样"))) or kinds[s.kind]
   text(r,6,7,signal,shade.soft,"right")
   line(t,s.why or L("等待该品种的报价依据。"),shade.normal)
   local available=floor((h-t:getFullHeight())/menu.step)
@@ -2221,8 +2221,8 @@ local function wireReceipt(t,w)
   line(t,L("上笔回执  ")..stamp(v.t).."  "..(yes(v.incoming) and L("入金") or L("出金")).."  ·  "..status..
     L("    申请 ")..cash(v.requested)..L(" Cr    实际记账 ")..cash(v.amount).." Cr",col,shade.low)
   local r=row(t)
-  text(r,1,6,L("游戏钱包  ")..cash(v.before).." → "..cash(v.balance).." Cr",shade.aqua)
-  text(r,7,6,L("股票可用  ")..cash(v.cashBefore).." → "..cash(v.cash).." Cr",shade.aqua)
+  text(r,1,6,L("游戏钱包  ")..cash(v.before)..L(" → ")..cash(v.balance).." Cr",shade.aqua)
+  text(r,7,6,L("股票可用  ")..cash(v.cashBefore)..L(" → ")..cash(v.cash).." Cr",shade.aqua)
 end
 local function wirePanel(t,d)
   local w,q=d.wallet,menu.wire
@@ -2343,7 +2343,7 @@ local function reportCard(t,d)
   creditStatus(t,d)
   local a=b.profile
 if a then
-line(t,L("授信依据    /    自 ")..stamp(a.from)..L(" 开始记录，按游戏分钟更新。已采样 ")..a.observed.." / 15。",shade.aqua,shade.low)
+line(t,L("授信依据    /    自 ")..stamp(a.from)..L(" 开始记录，按游戏分钟更新。已采样 ")..a.observed..L(" / 15。"),shade.aqua,shade.low)
 line(t,L("历史资金规模  ")..cash(a.high)..L(" Cr    当前净资金  ")..cash(a.now)..L("    当前认可  ")..cash(a.accepted)..L("    资金基础  ")..cash(a.base))
 line(t,L("连续 15 分钟都达到的最高金额才计入历史。资金基础按历史与当前较高者的 60% 加当前认可的 40% 计算。"),shade.soft)
 line(t,L("新户无本金时授信为 0。首次入金按实际净资金计算，最多认可 10 万 Cr，历史规模上升后放宽。"),shade.soft)
@@ -2642,7 +2642,7 @@ local function comparisonPanel(t,d,h,options,left)
   end
   local function value(i,j)
     local n=raw[i][j]
-    if not n then return "—" end
+    if not n then return L("—") end
     return monetary[j] and (group(floor(n/100)).." Cr") or group(n)
   end
   r=row(t,true,shade.panel)
@@ -2858,7 +2858,7 @@ local function boardPanel(t,d,h)
     local code=d.regions[v.home] and d.regions[v.home].code or "?"
     local alias=named(v) or (v.role==11 and founders[code]) or seats[v.role]
     if code=="XEN" then alias=({L("矩阵资本"),L("冗余节点"),L("算力储备")})[v.role] or alias end
-    return code.." · "..(alias or "—")
+    return code.." · "..(alias or L("—"))
   end
   local me,people=nil,{}
   for _,v in ipairs(reports) do
@@ -2951,7 +2951,7 @@ local function boardPanel(t,d,h)
   for j,k in ipairs({"nav","size","float","pct"}) do
     local metric=k
     local label=({L("净值 Cr"),L("持仓规模 Cr"),L("浮盈亏 Cr"),L("累计收益率")})[j]
-    button(r,3+2*j,2,label..(metric==sort and (menu.lowFirst and " ↑" or " ↓") or ""),function()
+    button(r,3+2*j,2,label..(metric==sort and (menu.lowFirst and L(" ↑") or L(" ↓")) or ""),function()
       if menu.metric==metric then menu.lowFirst=not menu.lowFirst else menu.lowFirst=false end
       menu.metric=metric;menu.rankPage=1;menu.rankFocus=nil;rerender()
     end,true,metric==sort)
@@ -2970,16 +2970,16 @@ local function boardPanel(t,d,h)
     local key=seatKey(q)
     local col=q.role==0 and shade.gold or shade.normal
     r=row(t,true,j==index and shade.focus or (j%2==0 and shade.low or nil))
-    text(r,1,1,ranks[q] and tostring(ranks[q]) or "—",col,"center")
+    text(r,1,1,ranks[q] and tostring(ranks[q]) or L("—"),col,"center")
     button(r,2,3,title(q),function() menu.rankFocus=key;rerender() end,true,j==index,title(q),col,"left")
     text(r,5,2,cash(q.nav),col,"right")
     text(r,7,2,cash(q.size),col,"right")
     text(r,9,2,cash(q.float,true),paint(q.float or 0,d),"right")
-    text(r,11,2,yes(q.rated) and fmt("%+.2f%%",q.pct or 0) or "—",paint(q.pct or 0,d),"right")
+    text(r,11,2,yes(q.rated) and fmt("%+.2f%%",q.pct or 0) or L("—"),paint(q.pct or 0,d),"right")
   end
   local v=rows[index]
   local s=d.items[v.id]
-  local profession=yes(v.patrol) and L("巡警") or roles[v.role] or "—"
+  local profession=yes(v.patrol) and L("巡警") or roles[v.role] or L("—")
   if v.role==5 and yes(v.expert) and named(v) then profession=L("工厂工程师") end
   local who=v.role==0 and L("本人") or yes(v.expert) and named(v) and (seats[v.role].."  "..L("角色映射 ")..(v.post or "")) or L("模拟席位")
   local level=v.role==0 and "" or ("  ·  "..profession.."  ·  "..who.."  ·  "..L("研判 ")..(v.skill or 0).."/100")
@@ -3256,7 +3256,7 @@ local function cleanSeries(rows,ohlc)
   return out
 end
 local function packetValues(raw,inGame)
-  local d=normalize(raw,inGame and locale and locale.english)
+  local d=normalize(raw,inGame and locale~=nil)
   if type(d)~="table" or type(d.items)~="table" then return nil end
   for _,s in ipairs(d.items) do
     local mark,delta,ref=finite(s.price),finite(s.delta),finite(s.ref)
