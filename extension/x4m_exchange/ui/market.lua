@@ -354,7 +354,7 @@ local function board(d,region,seat)
 end
 local function header(t,d)
   local r=row(t,true,shade.low)
-  text(r,1,2,L("星海交易所  1.25"),shade.aqua,"center",nil,true)
+  text(r,1,2,L("星海交易所  1.26"),shade.aqua,"center",nil,true)
   for i,label in ipairs(tabs) do
     local index=i
     local x=3+(i-1)*2
@@ -1388,6 +1388,37 @@ function menu.statementRows(add,r,company)
   add(fmt(L("营运资金参考 %s Cr（%s 站）    经营资产参考 %s Cr（%s 站）"),
     amount(r.capitalCt),observed(r.funded or 0),amount(r.proxyCt),observed(r.valued or 0)),shade.aqua)
 end
+function menu.forecastPanel(t,f,h)
+  local rows={}
+  local function add(s,c) rows[#rows+1]={s,c or shade.normal} end
+  local function qty(n) return n and fmt("%.1f",n) or L("—") end
+  local function amount(ct) return ct and cash(ct) or L("—") end
+  if not f or f.schema~=1 then line(t,L("等待试点站采样。"),shade.soft);return end
+  add(fmt(L("未来一游戏小时 · 试算    截至 %s    连续样本 %.1f / %s 分钟    同工艺参照 %s 站"),
+    stamp(floor(f.asOf/60)),(f.seconds or 0)/60,observed(f.window and f.window/60),observed(f.peers)),shade.aqua)
+  if f.status=="ready" then
+    add(fmt(L("本站延续（件/时）    产出 %s    外销 %s    可持续交付 %s"),qty(f.p),qty(f.sales),qty(f.q)))
+    add(fmt(L("受限情景（件/时）    产出 %s    可持续交付 %s    材料贡献 %s Cr/时"),
+      qty(f.pHat),qty(f.qCore),amount(f.marginCt)),shade.gold)
+    local source=({fills=L("外销加权价"),ask=L("本站挂卖"),catalog=L("目录均价")})[f.source] or L("缺价")
+    add(fmt(L("%s %s Cr    单位材料费 %s Cr    成本按当前配方估算。"),source,amount(f.priceCt),amount(f.unitCt)))
+  else
+    local reason=({method=L("缺少单一、完整的生产配方。"),gap=L("正在建立连续样本，缺测或产线变动会重计。"),
+      balance=L("库存收发与完工批量不符，暂停外推。"),cycles=L("开工期间未取得配对的完工通知。")})[f.status]
+    add(reason or L("样本不足，暂不外推本站产销。"),shade.gold)
+  end
+  if f.capacity then
+    add(fmt(L("基础配方与原料上限 %s 件/时    成品空位 %s 件    现货可售 %s 件"),
+      observed(f.capacity),observed(f.space),observed(f.onOffer)),shade.soft)
+    if f.space==nil then add(L("成品空间未知，未施加仓储上限。"),shade.soft) end
+    if f.peerP then add(fmt(L("按本站规模折算同行中位数    产出 %s    持续交付 %s 件/时"),qty(f.peerP),qty(f.peerQ)),shade.soft) end
+  end
+  if f.yard then add(fmt(L("船厂分配情景 %s 件    与常规外销可能重合，未另加到预测。"),observed(f.yard)),shade.aqua) end
+  add(L("完工批量按基础配方与收发核对。可持续交付取产出与外销较小值。"),shade.soft)
+  add(L("仅供比较。清库存不持续计入，材料贡献未扣其他费用，不影响股价或钱包。"),shade.soft)
+  local first,last=pager(t,"assetPage",#rows,max(1,floor((h-t:getFullHeight())/menu.step)-2))
+  for i=first,last do line(t,rows[i][1],rows[i][2]) end
+end
 function menu.reportPanel(t,o,h,financial)
   local rows={}
   local function add(s,c) rows[#rows+1]={s,c or shade.normal} end
@@ -1512,10 +1543,12 @@ local function placePanel(t,d,s,h)
     if o and (o.assets or o.plan or o.statement) then
       r=row(t,true)
       local function tab(kind) return function() menu.showAssets=kind;menu.assetPage=1;rerender() end end
-      button(r,1,3,L("库存与报价"),tab(false),true,not menu.showAssets)
-      button(r,4,3,L("资产与配方"),tab(true),true,menu.showAssets==true)
-      button(r,7,3,L("本站报表"),tab("site"),o.statement~=nil,menu.showAssets=="site")
-      button(r,10,3,L("企业合并表"),tab("issuer"),d.financial~=nil,menu.showAssets=="issuer")
+      button(r,1,2,L("库存与报价"),tab(false),true,not menu.showAssets)
+      button(r,3,3,L("资产与配方"),tab(true),true,menu.showAssets==true)
+      button(r,6,2,L("本站报表"),tab("site"),o.statement~=nil,menu.showAssets=="site")
+      button(r,8,3,L("企业合并表"),tab("issuer"),d.financial~=nil,menu.showAssets=="issuer")
+      button(r,11,2,L("经营预测"),tab("forecast"),o.forecast~=nil,menu.showAssets=="forecast")
+      if menu.showAssets=="forecast" then return menu.forecastPanel(t,o.forecast,h) end
       if menu.showAssets==true then return menu.assetPanel(t,o,h) end
       if menu.showAssets then return menu.reportPanel(t,o,h,d.financial) end
     end

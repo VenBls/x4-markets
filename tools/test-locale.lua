@@ -68,6 +68,11 @@ local function scan()
 end
 scan()
 do
+  loadPacket("forecast")
+  click("3/"..L("公司详情"));click("6/"..L("展开资料"))
+  click("2/"..L("逐站账本"),"scope");click(L("经营预测"));scan()
+  for _,v in ipairs({"1102.5","750.0","-12,815.31","35,000",language==44 and "Weighted external" or "外销加权价"})do assert(has(v),v) end
+  click(L("返回资料"),"scope");click(L("返回交易台"))
   loadPacket("supply")
   click("3/"..L("公司详情"));click("6/"..L("展开资料"))
   click("2/"..L("本地船厂"),"scope");scan()

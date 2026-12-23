@@ -84,3 +84,29 @@ export function supplyExample(makeWorld){
   w.step();w.cmd('scope',2);
   return w;
 }
+
+// Controlled M5 walk. No extrapolation from the trade offer: five paired
+// cycles and separate priced external sales, with physical cargo updates.
+export function forecastExample(makeWorld,disabled=false){
+  const w=makeWorld(null,false,111,c=>{
+    const {a}=yardFixture(c);
+    a.productions=[line(c.ware,0)];
+    a.cargo.hullparts.free=20000;
+    if(disabled)c.Exchange.$FinanceOff=true;
+  });
+  const a=w.book()[0].$sites[0],good=w.ware.hullparts;
+  const event={object:a,param:a.productions[0],param2:good,param3:false};
+  for(let i=0;i<5;i++){
+    w.emit('event_object_production_started',event);
+    w.step(14);
+    w.player.age+=60;
+    w.emit('event_object_production_finished',event);
+    a.cargo.hullparts.count+=294;
+    const param=w.tradeOrder(a,w.world.yards[1],good,{unitprice:i===0?16000:18000,transferredamount:200});
+    w.emit('event_trade_completed',{param});
+    a.cargo.hullparts.count-=200;
+    w.runCue('Clock');
+  }
+  w.step(5);w.cmd('scope',1);
+  return w;
+}

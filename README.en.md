@@ -1,6 +1,6 @@
 # X4 Markets - Exchange
 
-[简体中文](README.md) · **English** · [Steam Workshop 1.22 HF](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=english) · [Source: 1.25 development build](docs/finance-validation.md#m4)
+[简体中文](README.md) · **English** · [Steam Workshop 1.22 HF](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=english) · [Source: 1.26 development build](docs/finance-validation.md#m5)
 
 <!-- workshop:start -->
 A shipyard has twenty hulls on order and no Hull Parts. Do you back the supplier, short the shipyard or deliver the missing cargo yourself?
@@ -48,7 +48,7 @@ As of 1.20, X4’s top menu stays visible on every exchange page. Click Map to c
 
 ![Three-column trading desk in X4 1.17](docs/gallery/trading-117.jpg)
 
-## Testing the 1.25 development build
+## Testing the 1.26 development build
 
 Select an Argon Hull Parts or Energy Cells company, open **Company → Expand** and page through to **Known pilot sites**. Compare production, inventory, missing quotes and deliveries at stations you have discovered. The Energy Cells sample covers one plant. These readings have no effect on prices or settlement. Payments remain unverified. See the [offline results and limitations](docs/finance-validation.md#m1) in Chinese.
 
@@ -58,7 +58,9 @@ Open **Station ledger → Station report / Company report** for the current peri
 
 For an Argon Hull Parts or Energy Cells company, open **Company → Expand → Local yards**. Compare current ship orders, shared stock and inbound reservations. Competing yards draw from one supply pool. The estimate shows potential cover and the remaining gap. It books no sales. See the [M4 checks](docs/finance-validation.md#m4) in Chinese.
 
-**Use a separate test save.** With X4 closed, run `./tools/package-exchange.ps1` in PowerShell 7.2 or later. Unzip `dist/x4m_exchange-research.zip` into the game's `extensions` directory. Check for `extensions/x4m_exchange/content.xml`. Enable just one copy of **X4 Markets - Exchange**, restart X4 and check for **1.25** on the trading desk. To roll back, restore the previous version and the save you made before testing. The diagnostic probe is separate from the exchange.
+Open **Station ledger → Forecast** for a one-game-hour outlook on output, sustainable deliveries and material margin. Allow at least 80 game minutes of continuous observations. The pilot checks base batches against stock flows and lists potential yard purchases separately. See the [M5 checks](docs/finance-validation.md#m5) in Chinese.
+
+**Use a separate test save.** With X4 closed, run `./tools/package-exchange.ps1` in PowerShell 7.2 or later. Unzip `dist/x4m_exchange-research.zip` into the game's `extensions` directory. Check for `extensions/x4m_exchange/content.xml`. Enable just one copy of **X4 Markets - Exchange**, restart X4 and check for **1.26** on the trading desk. To roll back, restore the previous version and the save you made before testing. The diagnostic probe is separate from the exchange.
 
 The [player guide](extension/README.md) and [model notes](docs/market-118.md) cover trading hours, settlement, credit and the simulation in Chinese. [Release preparation](docs/release-workshop.md) explains how the Workshop text is generated from these two READMEs.
 

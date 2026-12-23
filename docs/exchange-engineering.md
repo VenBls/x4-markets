@@ -1,8 +1,15 @@
 # 游戏内交易所 · 实现、证据和验收
 
-> [企业财务与产业链估值交接计划书](finance-handoff.md)以 1.21 为基线。1.25 开发版实现了 M1 经济观测、[M2 试点测算](finance-validation.md#m2)、[M3 观测报表](finance-validation.md#m3) 和 [M4 供应网络](finance-validation.md#m4)。见[五步进度和接手位置](finance-handoff.md#m1)、[金融模型](finance-model.md)及[离线结果和实机待测项](finance-validation.md#m1)。M1～M9 使用默认游戏包验收，网页表现迁移排在 M9 之后。
+> [企业财务与产业链估值交接计划书](finance-handoff.md)以 1.21 为基线。1.26 开发版实现了 M1 经济观测、[M2 试点测算](finance-validation.md#m2)、[M3 观测报表](finance-validation.md#m3)、[M4 供应网络](finance-validation.md#m4) 和 [M5 预测](finance-validation.md#m5)。见[五步进度和接手位置](finance-handoff.md#m1)、[金融模型](finance-model.md)及[离线结果和实机待测项](finance-validation.md#m1)。M1～M9 使用默认游戏包验收，网页表现迁移排在 M9 之后。
 
 [玩法设计](player-exchange.md) · [扩展说明](../extension/README.md) · [打包脚本](../tools/package-exchange.ps1) · [本机基础证据](evidence.md) · [v1.11 数据、定价与信用口径](market-111.md)
+
+## v1.26 开发版 · M5 逐站经营预测
+
+- `FinanceClose` 完成原报表合并和供应分配后，`FinanceForecast` 先冻结全部可见试点站的产销，再按同商品、同工艺的历史样本计算同行中位数。不会用此前遍历站点的预测作为输入。
+- `FinanceHistory` 读取和 M3 相同的去重外销、成交件数与名义金额。每站最多 17 个约五分钟的整桶，按游戏实际秒数合计。M4 的可覆盖件数单独保存在当分钟供方样本。旧档不反推历史。换主、更换模块、失去可见性或对账失败后清空连续历史。
+- `FinanceProjection` 只生成下一小时情景。通过 `Survey` 按需传递所选已发现基地的 `observation.forecast` 标量，旧包没有该字段时禁用页签。游戏界面不载入离线模型，不写入正式价格、订单或资金。
+- 用 `node tools/test-forecast.mjs` 核对实际 MD 树、分组留出和历史样本。`node tools/forecast-report.mjs --grid` 输出所有候选参数的误差。见 [P01～P04](finance-validation.md#m5)。
 
 ## v1.25 开发版 · M4 船厂物料池
 

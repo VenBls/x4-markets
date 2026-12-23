@@ -213,9 +213,11 @@ internal static class GameFiles
             "event_trade_cancelled","event_object_production_started","event_object_production_finished","event_object_production_cancelled","get_ware_reservation"];
         var extra=md.Root!.DescendantsAndSelf().Select(x=>x.Name.LocalName).Except(allowed).ToArray();
         foreach(var sort in md.Descendants("sort_list")){
+            if(sort.Ancestors("library").FirstOrDefault()?.Attribute("name")?.Value=="FinanceProjection"
+                && sort.Attribute("list")?.Value is "$M5P" or "$M5Q") continue;
             if(sort.Attribute("list")?.Value is not ("$M4.$yards" or "$M4.$sellers" or "$M4Buyer.$prices")
                 || sort.Ancestors("library").FirstOrDefault()?.Attribute("name")?.Value is not ("FinanceNetwork" or "FinanceRoutes"))
-                throw new InvalidDataException("排序只允许在供应网络临时列表内执行。");
+                throw new InvalidDataException("排序只允许在供应网络和预测临时列表内执行。");
         }
         if(extra.Length!=0)throw new InvalidDataException("未审查的脚本指令 "+string.Join(", ",extra));
         // Allow the two bank transfers only in the confirmed UI path. Clock,

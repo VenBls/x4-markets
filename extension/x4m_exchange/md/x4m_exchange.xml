@@ -4654,6 +4654,7 @@
           <do_if value="$Scope == 1 and @$LastSite.$visible and $LastSite.$active and not $LastSite.$boundary and not $Obs.$bySite.{$At}.$ownerChangedAt? and not @$LastSite.$flow.$hidden and $LastSite.$issuer == $Asset.$id and $LastSite.$owner == $At.trueowner and $LastSite.$ware == $At.originalproduct">
             <set_value name="$Survey.$observation" exact="table[$schema=$Obs.$schema,$seconds=(($LastSite.$end - $LastSite.$start) / 1s)f,$covered=(if $LastSite.$previousVisible then $LastSite.$coveredSec else 0.0),$received=$LastSite.$flow.$received,$sent=$LastSite.$flow.$sent,$duplicates=$LastSite.$flow.$duplicates,$unlinked=$LastSite.$flow.$unlinked]"/>
             <do_if value="$LastSite.$residual? and $LastSite.$previousVisible"><set_value name="$Survey.$observation.$residual" exact="$LastSite.$residual"/></do_if>
+            <do_if value="$Obs.$bySite.{$At}.$forecast?"><set_value name="$Survey.$observation.$forecast" exact="$Obs.$bySite.{$At}.$forecast"/></do_if>
             <do_if value="$LastSite.$plan?"><set_value name="$Survey.$observation.$plan" exact="$LastSite.$plan"/></do_if>
             <do_if value="$Obs.$bySite.{$At}.$period? and not $Obs.$bySite.{$At}.$destroyedAt?">
               <set_value name="$Survey.$observation.$statement" exact="$Obs.$bySite.{$At}.$period"/>
@@ -4971,7 +4972,7 @@
         <include_actions ref="Targets"/>
         <include_actions ref="ProcessTick"/>
         <set_value name="Exchange.$Quotes113" exact="true"/>
-        <debug_text filter="general" chance="100" context="false" text="'X4M|READY|game=%s|assets=%s|version=125'.[player.age,Exchange.$Book.count]"/>
+        <debug_text filter="general" chance="100" context="false" text="'X4M|READY|game=%s|assets=%s|version=126'.[player.age,Exchange.$Book.count]"/>
       </actions>
       <cues>
         <cue name="Observers" namespace="this" checktime="1s" checkinterval="5s">
@@ -5970,12 +5971,178 @@
         </do_all>
         <do_for_each in="$M4.$links" name="$M4Edge">
           <set_value name="$M4View" exact="$M4Edge.$view"/>
+          <do_if value="$M4Edge.$units gt 0">
+            <set_value name="$M5Source" exact="$Obs.$bySite.{$M4Edge.$seller.$ref}.$last"/>
+            <set_value name="$M5Source.$yardUnits" exact="(if $M5Source.$yardUnits? then $M5Source.$yardUnits else 0L) + $M4Edge.$units"/>
+            <remove_value name="$M5Source"/>
+          </do_if>
           <do_if value="$M4Edge.$units gt 0 and (not $M4View.$top? or $M4Edge.$units gt $M4View.$top)">
             <set_value name="$M4View.$top" exact="$M4Edge.$units"/>
             <set_value name="$M4View.$code" exact="$M4Edge.$seller.$ref.idcode"/>
             <set_value name="$M4View.$hops" exact="$M4Edge.$hops"/>
           </do_if>
         </do_for_each>
+      </actions>
+    </library>
+    <!-- M5 v1. No native production quantity: only a paired nominal batch
+         that agrees with the physical balance qualifies for the scenario.
+         M3's external sales are measured separately from internal transfers. -->
+    <library name="FinanceForecast" purpose="include_actions">
+      <actions>
+        <do_for_each in="$Obs.$sites" name="$M5Site">
+          <set_value name="$M5Sample" exact="$M5Site.$last"/>
+          <remove_value name="$M5Site.$forecast"/>
+          <do_if value="$M5Sample.$active and $M5Sample.$visible and not $M5Sample.$boundary and not @$M5Sample.$flow.$hidden and not $M5Site.$leftAt?">
+            <set_value name="$M5View" exact="table[$schema=1,$asOf=(player.age / 1s)f,$horizon=3600,$status='method']"/>
+            <set_value name="$M5Site.$forecast" exact="$M5View"/>
+            <do_if value="$M5Sample.$yardUnits?"><set_value name="$M5View.$yard" exact="$M5Sample.$yardUnits"/></do_if>
+            <do_if value="@$M5Sample.$plan.$complete and $M5Sample.$plan.$routes.count == 1">
+              <set_value name="$M5Route" exact="$M5Sample.$plan.$routes.{1}"/>
+              <set_value name="$M5View.$method" exact="$M5Route.$method"/>
+              <set_value name="$M5View.$modules" exact="$M5Route.$lines"/>
+              <set_value name="$M5View.$window" exact="[4800,4 * $M5Route.$cycle].max"/>
+              <set_value name="$M5View.$capacity" exact="$M5Route.$base"/>
+              <do_if value="$M5Route.$batches?">
+                <set_value name="$M5View.$capacity" exact="[$M5View.$capacity,$M5Route.$batches * $M5Route.$out].min"/>
+              </do_if>
+              <set_value name="$M5Free" exact="@$M5Site.$ref.cargo.{$M5Site.$ware}.free"/>
+              <do_if value="(typeof $M5Free).isnumeric and $M5Free ge 0"><set_value name="$M5View.$space" exact="$M5Free"/></do_if>
+              <do_if value="$M5Sample.$askFree? and $M5Sample.$stock?">
+                <set_value name="$M5View.$onOffer" exact="[$M5Sample.$askFree,$M5Sample.$stock].min"/>
+              </do_if>
+              <include_actions ref="FinanceHistory"/>
+            </do_if>
+            <do_else><remove_value name="$M5Site.$history"/></do_else>
+          </do_if>
+          <do_else><remove_value name="$M5Site.$history"/></do_else>
+        </do_for_each>
+        <!-- No issuer can consume a peer's prediction. Only immutable input
+             rates at this cut enter the median. -->
+        <do_for_each in="$Obs.$sites" name="$M5Site">
+          <do_if value="$M5Site.$forecast? and $M5Site.$forecast.$method?">
+            <set_value name="$M5View" exact="$M5Site.$forecast"/>
+            <set_value name="$M5Route" exact="$M5Site.$last.$plan.$routes.{1}"/>
+            <include_actions ref="FinanceProjection"/>
+          </do_if>
+        </do_for_each>
+        <remove_value name="$M5Site"/>
+        <remove_value name="$M5Peer"/>
+        <remove_value name="$M5Sample"/>
+        <remove_value name="$M5History"/>
+        <remove_value name="$M5Route"/>
+        <remove_value name="$M5Bin"/>
+        <remove_value name="$M5Amounts"/>
+      </actions>
+    </library>
+    <library name="FinanceHistory" purpose="include_actions">
+      <actions>
+        <set_value name="$M5Flow" exact="$M5Sample.$flow"/>
+        <set_value name="$M5Amounts" exact="@$M5Flow.$amounts"/>
+        <set_value name="$M5Reason" exact="'cold'"/>
+        <do_if value="not $M5Sample.$coveredSec or not $M5Sample.$previousVisible or ($M5Route.$covered - $M5Route.$lines * $M5Sample.$coveredSec) lt -0.1 or @$M5Site.$assets.$removed or @$M5Site.$assets.$added or $M5Flow.$unpaired or $M5Flow.$unlinked or $M5Flow.$unknown or @$M5Amounts.$invalid or not $M5Sample.$residual?">
+          <remove_value name="$M5Site.$history"/>
+          <set_value name="$M5Reason" exact="'gap'"/>
+        </do_if>
+        <do_elseif value="$M5Sample.$residual != ($M5Flow.$finishes)L * $M5Route.$out">
+          <remove_value name="$M5Site.$history"/>
+          <set_value name="$M5Reason" exact="'balance'"/>
+        </do_elseif>
+        <do_else>
+          <do_if value="not $M5Site.$history? or $M5Site.$history.$method != $M5Route.$method or $M5Site.$history.$lines != $M5Route.$lines or $M5Site.$history.$end != $M5Sample.$start">
+            <set_value name="$M5Site.$history" exact="table[$method=$M5Route.$method,$lines=$M5Route.$lines,$bins=[]]"/>
+          </do_if>
+          <set_value name="$M5History" exact="$M5Site.$history"/>
+          <set_value name="$M5History.$end" exact="$M5Sample.$end"/>
+          <set_value name="$M5Bins" exact="$M5History.$bins"/>
+          <do_if value="not $M5Bins.count or $M5Bins.{$M5Bins.count}.$sec ge 300">
+            <append_to_list name="$M5Bins" exact="table[$sec=0.0,$produced=0L,$sold=0L,$priced=0L,$ct=0L,$busy=0.0]"/>
+            <do_if value="$M5Bins.count gt 17"><remove_value name="$M5Bins.{1}"/></do_if>
+          </do_if>
+          <set_value name="$M5Bin" exact="$M5Bins.{$M5Bins.count}"/>
+          <set_value name="$M5Bin.$sec" operation="add" exact="$M5Sample.$coveredSec"/>
+          <set_value name="$M5Bin.$busy" operation="add" exact="$M5Route.$busy"/>
+          <set_value name="$M5Bin.$produced" operation="add" exact="$M5Sample.$residual"/>
+          <do_if value="@$M5Amounts.$sold gt 0">
+            <set_value name="$M5Bin.$sold" operation="add" exact="$M5Amounts.$sold"/>
+            <do_if value="@$M5Amounts.$sellPriced gt 0 and @$M5Amounts.$soldCt gt 0">
+              <set_value name="$M5Bin.$priced" operation="add" exact="$M5Amounts.$sellPriced"/>
+              <set_value name="$M5Bin.$ct" operation="add" exact="$M5Amounts.$soldCt"/>
+            </do_if>
+          </do_if>
+          <!-- Newest whole bins only. Never interpolate a boundary sale. -->
+          <set_value name="$M5Totals" exact="table[$sec=0.0,$produced=0L,$sold=0L,$priced=0L,$ct=0L,$busy=0.0]"/>
+          <do_all exact="$M5Bins.count" counter="$M5Index">
+            <do_if value="$M5Totals.$sec lt $M5View.$window">
+              <set_value name="$M5Bin" exact="$M5Bins.{$M5Bins.count + 1 - $M5Index}"/>
+              <do_for_each in="['$sec','$produced','$sold','$priced','$ct','$busy']" name="$M5Field">
+                <set_value name="$M5Totals.{$M5Field}" operation="add" exact="$M5Bin.{$M5Field}"/>
+              </do_for_each>
+            </do_if>
+          </do_all>
+          <set_value name="$M5View.$seconds" exact="$M5Totals.$sec"/>
+          <do_if value="$M5Totals.$sec ge $M5View.$window">
+            <set_value name="$M5View.$sales" exact="3600.0 * $M5Totals.$sold / $M5Totals.$sec"/>
+            <do_if value="$M5Totals.$priced gt 0">
+              <set_value name="$M5View.$fillCt" exact="($M5Totals.$ct)f / $M5Totals.$priced"/>
+            </do_if>
+            <do_if value="$M5Totals.$produced gt 0 or $M5Totals.$busy == 0">
+              <set_value name="$M5View.$p" exact="3600.0 * $M5Totals.$produced / $M5Totals.$sec"/>
+              <set_value name="$M5View.$q" exact="[$M5View.$p,$M5View.$sales].min"/>
+              <set_value name="$M5Reason" exact="'ready'"/>
+            </do_if>
+            <do_else><set_value name="$M5Reason" exact="'cycles'"/></do_else>
+          </do_if>
+        </do_else>
+        <set_value name="$M5View.$status" exact="$M5Reason"/>
+      </actions>
+    </library>
+    <library name="FinanceProjection" purpose="include_actions">
+      <actions>
+        <set_value name="$M5P" exact="[]"/>
+        <set_value name="$M5Q" exact="[]"/>
+        <do_for_each in="[1,2]" name="$M5Area">
+          <do_if value="not $M5P.count">
+            <do_for_each in="$Obs.$sites" name="$M5Peer">
+              <do_if value="$M5Peer.$key != $M5Site.$key and $M5Peer.$ware == $M5Site.$ware and @$M5Peer.$forecast.$status == 'ready' and $M5Peer.$forecast.$method == $M5View.$method and ($M5Area == 2 or $M5Peer.$sector == $M5Site.$sector)">
+                <append_to_list name="$M5P" exact="$M5Peer.$forecast.$p / $M5Peer.$forecast.$modules"/>
+                <append_to_list name="$M5Q" exact="$M5Peer.$forecast.$q / $M5Peer.$forecast.$modules"/>
+              </do_if>
+            </do_for_each>
+          </do_if>
+        </do_for_each>
+        <set_value name="$M5View.$peers" exact="$M5P.count"/>
+        <do_if value="$M5P.count">
+          <sort_list list="$M5P"/>
+          <sort_list list="$M5Q"/>
+          <set_value name="$M5Lo" exact="(($M5P.count + 1) / 2)i"/>
+          <set_value name="$M5Hi" exact="($M5P.count / 2)i + 1"/>
+          <set_value name="$M5View.$peerP" exact="0.5 * $M5View.$modules * ($M5P.{$M5Lo} + $M5P.{$M5Hi})"/>
+          <set_value name="$M5View.$peerQ" exact="0.5 * $M5View.$modules * ($M5Q.{$M5Lo} + $M5Q.{$M5Hi})"/>
+        </do_if>
+        <do_if value="$M5View.$status == 'ready'">
+          <set_value name="$M5Raw" exact="if $M5P.count then 0.5 * ($M5View.$p + $M5View.$peerP) else $M5View.$p"/>
+          <set_value name="$M5View.$pHat" exact="[$M5Raw,$M5View.$capacity].min"/>
+          <do_if value="$M5View.$space?">
+            <set_value name="$M5View.$pHat" exact="[$M5View.$pHat,$M5View.$space + $M5View.$sales].min"/>
+          </do_if>
+          <set_value name="$M5View.$qCore" exact="[$M5View.$pHat,(if $M5P.count then 0.75 * $M5View.$q + 0.25 * $M5View.$peerQ else $M5View.$q)].min"/>
+          <do_if value="$M5View.$fillCt?">
+            <set_value name="$M5View.$priceCt" exact="$M5View.$fillCt"/>
+            <set_value name="$M5View.$source" exact="'fills'"/>
+          </do_if>
+          <do_elseif value="@$M5Site.$last.$askCt gt 0 and @$M5View.$onOffer gt 0">
+            <set_value name="$M5View.$priceCt" exact="$M5Site.$last.$askCt"/>
+            <set_value name="$M5View.$source" exact="'ask'"/>
+          </do_elseif>
+          <do_elseif value="@$M5Site.$ware.averageprice gt 0Cr">
+            <set_value name="$M5View.$priceCt" exact="($M5Site.$ware.averageprice)L"/>
+            <set_value name="$M5View.$source" exact="'catalog'"/>
+          </do_elseif>
+          <do_if value="$M5View.$priceCt? and $M5Route.$batchCt?">
+            <set_value name="$M5View.$unitCt" exact="($M5Route.$batchCt)f / $M5Route.$out"/>
+            <set_value name="$M5View.$marginCt" exact="$M5View.$qCore * ($M5View.$priceCt - $M5View.$unitCt)"/>
+          </do_if>
+        </do_if>
       </actions>
     </library>
     <library name="FinanceClose" purpose="include_actions">
@@ -6088,6 +6255,7 @@
           <set_value name="$Cohort.$memberVersion" exact="if $Prior == null then 1 else $Prior.$memberVersion + (if $Cohort.$same.$members and not @$Cohort.$changed then 0 else 1)"/>
         </do_for_each>
         <include_actions ref="FinanceNetwork"/>
+        <include_actions ref="FinanceForecast"/>
         <remove_value name="$PriorFirms"/>
         <do_if value="$M3Due"><set_value name="$M3Books.$start" exact="player.age"/></do_if>
       </actions>

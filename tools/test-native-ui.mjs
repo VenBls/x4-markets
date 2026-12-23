@@ -448,6 +448,9 @@ do
     receive("supply")
     assert(includes("账面缺口 60,000") and includes("仍缺 25,000") and includes("0 跳") and not ui.drawFailure)
     click("公司基地")
+    receive("forecast")
+    click("经营预测")
+    assert(includes("-12,815.31") and includes("可持续交付 750.0") and not ui.drawFailure)
     receive("statement")
     for _,tab in ipairs({"本站报表","企业合并表"}) do
       click(tab)
