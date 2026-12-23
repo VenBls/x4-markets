@@ -1,6 +1,6 @@
 # 星海交易所 · X4 Markets
 
-**简体中文** · [English](README.en.md) · [Steam 创意工坊 1.21](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=schinese) · [源码 1.22 开发版](docs/finance-validation.md#m1)
+**简体中文** · [English](README.en.md) · [Steam 创意工坊 1.22 HF](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=schinese) · [源码 1.23 开发版](docs/finance-validation.md#m2)
 
 <!-- workshop:start -->
 船厂排了二十艘船，却买不到船体部件。你会押注上游工厂，做空造船股，还是自己拉一船货过去？
@@ -48,11 +48,13 @@
 
 ![1.17 实机三栏交易台](docs/gallery/trading-117.jpg)
 
-## 从源码试用 1.22 开发版
+## 从源码试用 1.23 开发版
 
 在阿贡船体部件或能量电池公司的 **公司详情 → 展开资料** 中翻到「实物观测」，可对照已发现试点站的开工、库存、缺报价原因和交付。能量电池只抽一站。观测结果不参与定价或结算，收付款尚未核验。详见 [M1 离线结果与限制](docs/finance-validation.md#m1)。
 
-**请用独立测试存档。** 退出 X4，使用 PowerShell 7.2 或更高版本运行 `./tools/package-exchange.ps1`。将 `dist/x4m_exchange-research.zip` 解压到游戏的 `extensions` 目录。确认文件位于 `extensions/x4m_exchange/content.xml`，只启用一个副本，重启游戏后核对交易台左上角的 **1.22**。若需回退，请同时恢复原扩展和试用前的存档。独立诊断探针不随交易所安装。
+在 **逐站账本 → 资产与配方** 查看已发现试点站的设施和库存参考值、原料成本、可开批数与预计先耗尽的原料。回收厂按两种产品轮换计算。缺少可靠配方时只显示已知状态。详见 [M2 离线对照与边界](docs/finance-validation.md#m2)。
+
+**请用独立测试存档。** 退出 X4，使用 PowerShell 7.2 或更高版本运行 `./tools/package-exchange.ps1`。将 `dist/x4m_exchange-research.zip` 解压到游戏的 `extensions` 目录。确认文件位于 `extensions/x4m_exchange/content.xml`，只启用一个副本，重启游戏后核对交易台左上角的 **1.23**。若需回退，请同时恢复原扩展和试用前的存档。独立诊断探针不随交易所安装。
 
 - [完整玩家手册](extension/README.md) · 查交易时段、订单、贷款与转账。用 [1.18 市场说明](docs/market-118.md) 查真实采样、模拟资金和新闻来源。
 - [战局推演室](lab/index.html) · 下载后用浏览器打开，先试「边境摩擦」和「主星突袭」，观察同一产业对两场仗的反应。[三分钟教程](lab/README.md) 使用练习账户，不连接存档。

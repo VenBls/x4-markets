@@ -1,0 +1,46 @@
+[
+  {
+    "macro": "prod_gen_hullparts_macro",
+    "path": "assets/structures/production/macros/prod_gen_hullparts_macro.xml",
+    "queue": [
+      {
+        "ware": "hullparts",
+        "method": "default"
+      }
+    ]
+  },
+  {
+    "macro": "prod_tel_hullparts_macro",
+    "path": "assets/structures/production/macros/prod_tel_hullparts_macro.xml",
+    "queue": [
+      {
+        "ware": "hullparts",
+        "method": "teladi"
+      }
+    ]
+  },
+  {
+    "macro": "prod_gen_scrap_recycler_macro",
+    "path": "assets/structures/production/macros/prod_gen_scrap_recycler_macro.xml",
+    "queue": [
+      {
+        "ware": "claytronics",
+        "method": "recycling"
+      },
+      {
+        "ware": "hullparts",
+        "method": "recycling"
+      }
+    ]
+  },
+  {
+    "macro": "prod_gen_energycells_macro",
+    "path": "assets/structures/production/macros/prod_gen_energycells_macro.xml",
+    "queue": [
+      {
+        "ware": "energycells",
+        "method": "default"
+      }
+    ]
+  }
+]

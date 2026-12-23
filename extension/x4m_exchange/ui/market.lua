@@ -354,7 +354,7 @@ local function board(d,region,seat)
 end
 local function header(t,d)
   local r=row(t,true,shade.low)
-  text(r,1,2,L("星海交易所  1.22"),shade.aqua,"center",nil,true)
+  text(r,1,2,L("星海交易所  1.23"),shade.aqua,"center",nil,true)
   for i,label in ipairs(tabs) do
     local index=i
     local x=3+(i-1)*2
@@ -1338,7 +1338,7 @@ local function sectorStats(entity,survey)
 end
 local function readPlaces(scope)
   if menu.page~=6 then menu.placeReturn=menu.page end
-    menu.placepage=1
+    menu.placepage=1;menu.assetPage=1;menu.showAssets=false
     go(6)
     send("scope",scope)
 end
@@ -1346,6 +1346,55 @@ end
 -- quantity estimate. A measured stock or inventory residual can still be zero.
 local function observed(n) return tonumber(n) and group(tonumber(n)) or L("—") end
 local function pieces(n) return (tonumber(n) or 0)>0 and group(n) or L("—") end
+-- Station-only details. Paging and switching do not request a fresh sample.
+function menu.assetPanel(t,o,h)
+  local a,p=o.assets,o.plan
+  local rows={}
+  local function add(s,c) rows[#rows+1]={s,c or shade.normal} end
+  local function money(ct) return ct and cash(ct) or L("—") end
+  if a then
+    local basis=a.source=="build" and L("建造资源含升级与附属单位") or a.source=="value" and L("对象估价，范围待核") or L("设施估价缺失")
+    add(fmt(L("设施 %s Cr    变动 %s Cr    %s"),money(a.facilityCt),money(a.changeCt),basis),shade.aqua)
+    if (a.added or 0)+(a.removed or 0)>0 then
+      add(fmt(L("主营模块新增 %s    退出 %s    资金来源和退出原因待核。"),observed(a.added),observed(a.removed)),shade.gold)
+    end
+    add(fmt(L("存货目录估价 %s Cr    期初参考 %s Cr    偏差 %s Cr"),money(a.missing==0 and a.inventoryCt),money(a.referenceCt),money(a.deviationCt)))
+    if a.missing>0 then add(L("缺少完整库存或有效价格，暂不合计当期库存。"),shade.gold) end
+    add(fmt(L("经营资产参考 %s Cr    建造资源加期初存货，不含施工仓和现金。"),money(a.proxyCt)),shade.soft)
+  end
+  if not p then add(L("缺少生产模块读数。"),shade.gold)
+  else
+    if yes(p.cycleConflict) then add(L("实测周期与目录不符，暂停该线试算，等待下一次完整周期。"),shade.gold) end
+    add(L("9.00 基础配方试算，不含光照和劳动力修正。实产和收付款未核验。"),shade.soft)
+    if (p.unknown or 0)>0 then add(fmt(L("有 %s 条线的版本、模块或投入不匹配，仅显示开工状态。"),observed(p.unknown)),shade.gold) end
+    if p.hours then
+      add(fmt(L("最先耗尽 %s    满产约 %.2f 游戏小时    按实存估算，未扣待核预留。"),p.bottleneck,p.hours),shade.gold)
+    elseif not yes(p.complete) then
+      add(L("存在其他生产线或缺少库存，无法分配原料。"),shade.gold)
+    end
+    for _,r in ipairs(p.routes or {}) do
+      local name=({default=L("通用"),teladi=L("泰拉迪合金"),recycling=L("回收轮换"),solar=L("太阳能")})[r.method]
+      add(fmt(L("%s × %s 条    每条单产上限 %s 件/时    按队列合计 %s 件/时"),name,observed(r.lines),observed(r.single),observed(r.base)),shade.aqua)
+      if r.spreadCt then
+        add(fmt(L("主产品每批报价减材料费 %s Cr    未扣其他费用，不代表实际利润。"),money(r.spreadCt)),shade.soft)
+      end
+      if r.method=="solar" and r.sunlight then add(fmt(L("星区光照读数 %.2f    劳动力产量系数 %.2f"),r.sunlight,r.work),shade.soft) end
+      if r.method=="solar" then add(L("无主要原料，材料成本为零，不设缺料时限。"))
+      else
+        add(fmt(L("每轮 %s 秒    主产品 %s 件    库存约可开 %s 轮    主产品材料费 %s Cr/批    %s Cr/件"),
+          observed(r.cycle),observed(r.out),observed(r.batches),money(r.batchCt),money(r.batchCt and r.batchCt/r.out)))
+        for _,m in ipairs(r.inputs) do
+          local weight=r.batchCt and r.batchCt>0 and fmt("%.2f%%",100*m.ct/r.batchCt) or L("—")
+          local source=m.source=="bid" and L("本站挂买") or m.source=="catalog" and L("目录均价") or L("缺价")
+          add(fmt(L("%s    主产品用 %s 件    全轮用 %s 件    %s    %s Cr    成本占比 %s"),
+            m.name,observed(m.n),observed(m.queue),source,money(m.ct),weight),shade.soft)
+        end
+      end
+    end
+  end
+  local first,last=pager(t,"assetPage",#rows,max(1,floor((h-t:getFullHeight())/menu.step)-2))
+  for i=first,last do line(t,rows[i][1],rows[i][2]) end
+end
 local function placePanel(t,d,s,h)
     local a=d.survey
     local r=row(t,true)
@@ -1360,7 +1409,7 @@ local function placePanel(t,d,s,h)
     line(t,(area and area.title or "").."  ·  "..s.code..L("   /   仅列出玩家已发现且可运转的站点。公司基地按实体站主取样，船厂按当前上市地取样。"),shade.soft)
     if (a.count or 0)==0 then line(t,L("暂无已发现的同类空间站。可以切换上面的范围。"),shade.gold);return end
     local function jump(v)
-        menu.placepage=1
+        menu.placepage=1;menu.assetPage=1
         send("place",clamp(v,1,a.count))
     end
     r=row(t,true,shade.low)
@@ -1380,6 +1429,12 @@ local function placePanel(t,d,s,h)
     if type(o)=="table" and o.schema==1 then
         line(t,fmt(L("主营实物对照 · 采样 %s/%s 秒    收 %s    发 %s    重复通知 %s    待核 %s    库存变动扣除收发后 %s 件"),
           observed(o.covered),observed(o.seconds),pieces(o.received),pieces(o.sent),observed(o.duplicates),observed(o.unlinked),observed(o.residual)),shade.aqua)
+    end
+    if o and (o.assets or o.plan) then
+      r=row(t,true)
+      button(r,1,6,L("库存与报价"),function() menu.showAssets=false;rerender() end,true,not menu.showAssets)
+      button(r,7,6,L("资产与配方"),function() menu.showAssets=true;menu.assetPage=1;rerender() end,true,menu.showAssets)
+      if menu.showAssets then return menu.assetPanel(t,o,h) end
     end
     line(t,L("挂买、挂卖为当下可交易的物资量。表内实收、实发沿用行情统计，上个 ")..(a.span or 0)..L(" 游戏分钟的通知可能重复或缺失。"),shade.gold)
     local lines=a.rows or {}
@@ -1478,6 +1533,13 @@ local function observationFacts(rows,o)
     local noAsk=o.active-o.quoted-(o.restricted or 0)-(o.unreadable or 0)
     fact(rows,fmt(L("缺报价：无正卖价 %s 站    限贸 %s 站    读数缺失 %s 站"),
       observed(noAsk),observed(o.restricted),observed(o.unreadable)),shade.gold)
+  end
+  if (o.recipeSites or 0)>0 then
+    fact(rows,fmt(L("9.00 配方    匹配 %s 条    未知 %s 条    匹配产能 %s 件/时"),observed(o.matched),observed(o.unmatched),observed(o.matched>0 and o.capacity or nil)),shade.aqua)
+    if (o.potential or 0)>0 then
+      fact(rows,fmt(L("按产能加权开工 %.1f%%    本窗口折算 %.2f 件    仅连续观测的产线"),100*o.used/o.potential,o.used/3600),shade.soft)
+    end
+    fact(rows,L("在逐站账本中选择「资产与配方」查看成本与缺料估计。"),shade.soft)
   end
   if (o.seconds or 0)==0 then
     fact(rows,L("首次采样，等待下一次观察收发。"),shade.soft)

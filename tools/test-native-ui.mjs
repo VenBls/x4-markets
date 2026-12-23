@@ -436,6 +436,16 @@ do
     click("2/逐站账本")
     assert(ui.page==6 and request.cmd=="scope" and request.value==1)
     assert(includes("发 50    重复通知 1") and includes("库存变动扣除收发后 0 件"))
+    receive("production")
+    click("资产与配方")
+    assert(includes("61,066,553.00") and not ui.drawFailure)
+    local pages=1
+    while not includes("86.11%") and clicks["2/下一页"] do
+      assert(pages<10);pages=pages+1;click("2/下一页")
+    end
+    assert(includes("86.11%") and not ui.drawFailure)
+    click("库存与报价")
+    receive("observation")
     click("返回资料");assert(request.cmd=="scope" and request.value==0)
     click("返回交易台")
   end

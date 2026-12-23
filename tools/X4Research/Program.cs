@@ -20,10 +20,11 @@ try
         ["inspect", var game] => GameFiles.Inspect(game),
         ["inspect", var game, var xml] => GameFiles.Inspect(game,xml),
         ["exchange", var game, var extension] => GameFiles.Exchange(game,extension),
+        ["queues", var game] => GameFiles.PilotQueues(game),
         ["products", var game] => GameFiles.ProductLinks(game),
         ["factions", var game] => GameFiles.FactionDefaults(game),
         ["footprint", var f] => MarketContext.Footprint(f),
-        _ => throw new ArgumentException("用法: selftest | inspect <游戏目录> [探针XML] | exchange <游戏目录> <扩展目录> | products <游戏目录> | factions <游戏目录> | footprint <存档> | snapshot <存档> | sample <存档> [站号...] | orders <存档> [站号...] | candidates <存档> | detail <存档> <站号> | compare <早期存档> <晚期存档> [站号...] | context <早期存档> <晚期存档> | value <游戏目录> <9.00存档> [站号...]")
+        _ => throw new ArgumentException("用法: selftest | inspect <游戏目录> [探针XML] | exchange <游戏目录> <扩展目录> | queues <游戏目录> | products <游戏目录> | factions <游戏目录> | footprint <存档> | snapshot <存档> | sample <存档> [站号...] | orders <存档> [站号...] | candidates <存档> | detail <存档> <站号> | compare <早期存档> <晚期存档> [站号...] | context <早期存档> <晚期存档> | value <游戏目录> <9.00存档> [站号...]")
     };
     Console.WriteLine(JsonSerializer.Serialize(result, new JsonSerializerOptions
     {

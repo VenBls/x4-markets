@@ -1,8 +1,15 @@
 # 游戏内交易所 · 实现、证据和验收
 
-> [企业财务与产业链估值交接计划书](finance-handoff.md)以 1.21 为基线。1.22 开发版实现了 M1 经济观测。见[五步进度和接手位置](finance-handoff.md#m1)、[金融模型](finance-model.md)及[离线结果和实机待测项](finance-validation.md#m1)。M1～M9 使用默认游戏包验收，网页表现迁移排在 M9 之后。
+> [企业财务与产业链估值交接计划书](finance-handoff.md)以 1.21 为基线。1.23 开发版实现了 M1 经济观测和 [M2 试点测算](finance-validation.md#m2)。见[五步进度和接手位置](finance-handoff.md#m1)、[金融模型](finance-model.md)及[离线结果和实机待测项](finance-validation.md#m1)。M1～M9 使用默认游戏包验收，网页表现迁移排在 M9 之后。
 
 [玩法设计](player-exchange.md) · [扩展说明](../extension/README.md) · [打包脚本](../tools/package-exchange.ps1) · [本机基础证据](evidence.md) · [v1.11 数据、定价与信用口径](market-111.md)
+
+## v1.23 开发版 · M2 资产与配方
+
+- `X4Research products` 读取生产时间、产出、消耗与作用对象。`X4Research queues` 读取四类试点的模块队列。两份 9.00 目录摘要均纳入 [verify.ps1](../tools/verify.ps1) 的原版文件对照。
+- `FinanceCatalog` 只为当前轮次提供候选，`FinanceMatch` 核对模块和主料。每站 `FinanceCapacity` 在共享实存上分配完整轮次，未知方法不估产。`FinanceAssets` 用单一设施来源，保留首次完整库存参考、当前存货和变化，未验证的资本来源留空。详见[计算边界](finance-model.md#production)。
+- `FinanceSummary` 仅传可见站点的数值汇总。`Survey` 复核可见性和归属后传单站标量及按工艺分组的清单。Lua 的资产翻页和切换只读当前快照。公司、钱包和行情仍走原路径。
+- `node tools/test-production.mjs` 直接执行扩展脚本，检查 A01～A05 和旧档首次观测。使用浅克隆时可能跳过独立的 M1 升级对照。运行环境与剩余检查见[交接记录](finance-handoff.md#m2)。
 
 <a id="m1"></a>
 ## v1.22 开发版 · M1 经济观测
@@ -185,7 +192,7 @@ npm install --prefix .\local\desk-browser --no-save --ignore-scripts --no-audit 
 | 检查 | 已验证 | 仍未验证 |
 |---|---|---|
 | `tools/X4Research` | 读取本机游戏包与存档，核对配方、主产品和活动统计。按 MD 与 UI 的 XSD 验证脚本结构、依赖名称、库引用、账户和钱包写入范围 | XSD 不验证全部表达式和实际引擎调用 |
-| `tools/test-md.mjs` | 123 个场景、3,913 种表达式。含三份企业名册、逐分钟供需回放、报价和交易、强平、到期、增发、转板、授信和条件单。M1 的 15 组用例各跑两种零值规则 | 这是专用的近似执行器，不会复现 X4 调度、全部类型转换、所有权失效、存读档或性能 |
+| `tools/test-md.mjs` | 123 个场景、4,084 种表达式。含三份企业名册、逐分钟供需回放、报价和交易、强平、到期、增发、转板、授信和条件单。M1 的 15 组用例各跑两种零值规则 | 这是专用的近似执行器，不会复现 X4 调度、全部类型转换、所有权失效、存读档或性能 |
 | `tools/test-finance.mjs` | 1.21 反例与升级前后 32 轮行情对照，含两个入口、两次重载、旧物流、委托、持仓、贷款、股本、钱包及随机序列 | 同一种子下的合成输入，原生降级仍须配套存档 |
 | `tools/test-observation.mjs` | 执行探针 XML，复算 4,805 游戏秒内的双路交付、库存差异、生产周期、船厂共用原料和重载。检查匿名输出和日志缺口 | 实机需另备独立收发参照，无法核实的金额留空 |
 | `tools/test-menu.lua` | 用上一步生成的快照调用真实 Lua 菜单脚本。模拟控件检查五页、四组标的、七档视口、计时、筛选、K 线、调整、确认及回退列表 | 无法证明真实 UI 环境会加载、接收事件或正确显示中文 |

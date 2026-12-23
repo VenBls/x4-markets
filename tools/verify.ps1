@@ -36,7 +36,7 @@ if ([bool]$Earlier8 -xor [bool]$Later8) { throw '8.00 比较需同时指定早�
 & dotnet build $project --configuration Release --nologo
 if ($LASTEXITCODE -ne 0) { throw '构建失败。' }
 Test-X4ResearchOutput -Baseline 'checks.json' -Arguments @('selftest')
-$checks = @('test-md.mjs','test-finance.mjs','test-observation.mjs','test-factions.mjs','test-economy.mjs','test-upgrade.mjs')
+$checks = @('test-md.mjs','test-finance.mjs','test-production.mjs','test-observation.mjs','test-factions.mjs','test-economy.mjs','test-upgrade.mjs')
 if (!$GameOnly) {
     if ($IsWindows) {
         & dotnet build (Join-Path $PSScriptRoot 'LiveTests') --configuration Release --nologo
@@ -113,6 +113,7 @@ if (!$GameOnly) {
 if ($GamePath) {
     & dotnet $dll exchange $GamePath (Join-Path $root 'extension/x4m_exchange')
     if ($LASTEXITCODE -ne 0) { throw '交易所结构校验失败。' }
+    Test-X4ResearchOutput -Baseline 'queues-9.json' -Arguments @('queues',$GamePath)
     Test-X4ResearchOutput -Baseline 'products-9.json' -Arguments @('products',$GamePath)
     Test-X4ResearchOutput -Baseline 'factions-9.json' -Arguments @('factions',$GamePath)
     $probe = Join-Path $root 'probe/x4m_observe/md/x4m_observe.xml'

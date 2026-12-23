@@ -54,11 +54,31 @@ internal static class GameFiles
                         .ToDictionary(x=>(string)x.Attribute("ware")!,x=>(long)x.Attribute("amount")!,StringComparer.Ordinal)
                         ?? new Dictionary<string,long>();
                     rows.Add(new {id,source,line=((IXmlLineInfo)p).LineNumber,method=(string?)p.Attribute("method")??"default",
+                        version=900,seconds=(decimal?)p.Attribute("time"),batchOut=(long?)p.Attribute("amount"),
+                        effects=p.Element("effects")?.Elements("effect").Select(effect=>effect.Attributes()
+                            .ToDictionary(a=>a.Name.LocalName,a=>a.Value)).ToArray() ?? [],
                         isShip=selected,owners=selected?def.Elements("owner").Select(o=>(string?)o.Attribute("faction")).ToArray():null,inputs});
                 }
             }
         }
         return rows;
+    }
+
+    // Queue order matters. Recycling two products occupies one physical line.
+    internal static object PilotQueues(string game)
+    {
+        if(File.ReadAllText(Path.Combine(game,"version.dat")).Trim()!="900")
+            throw new InvalidDataException("Pilot queues require X4 9.00.");
+        string[] modules=["prod_gen_hullparts","prod_tel_hullparts","prod_gen_scrap_recycler","prod_gen_energycells"];
+        var paths=modules.Select(m=>$"assets/structures/production/macros/{m}_macro.xml").ToArray();
+        var files=ReadEntries(game,"",paths);
+        return paths.Select(path=>{
+            var macro=Doc(files[path]).Root!.Element("macro")!;
+            var queue=macro.Element("properties")!.Element("production")!.Element("queue")!;
+            return new {macro=(string)macro.Attribute("name")!,path,
+                queue=(queue.Attribute("ware")==null ? queue.Elements("item") : new[]{queue})
+                    .Select(q=>new {ware=(string)q.Attribute("ware")!,method=(string?)q.Attribute("method")??"default"})};
+        });
     }
 
     // Manager defaults describe the faction's starting behaviour, never a profit multiplier.

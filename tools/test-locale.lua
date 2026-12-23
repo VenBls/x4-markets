@@ -68,6 +68,13 @@ local function scan()
 end
 scan()
 do
+  loadPacket("production")
+  click("3/"..L("公司详情"));click("6/"..L("展开资料"))
+  click("2/"..L("逐站账本"),"scope");click(L("资产与配方"));scan()
+  for _,v in ipairs({"61,066,553.00","56,767.60","193.09","677.06","86.11%","22",language==44 and "First shortage" or "最先耗尽"})do
+    assert(has(v),v)
+  end
+  click(L("库存与报价"));click(L("返回资料"),"scope");click(L("返回交易台"))
   loadPacket("observation")
   click("3/"..L("公司详情"));click("6/"..L("展开资料"))
   local pages={}

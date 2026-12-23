@@ -1,6 +1,6 @@
 # X4 Markets - Exchange
 
-[简体中文](README.md) · **English** · [Steam Workshop 1.21](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=english) · [Source: 1.22 development build](docs/finance-validation.md#m1)
+[简体中文](README.md) · **English** · [Steam Workshop 1.22 HF](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=english) · [Source: 1.23 development build](docs/finance-validation.md#m2)
 
 <!-- workshop:start -->
 A shipyard has twenty hulls on order and no Hull Parts. Do you back the supplier, short the shipyard or deliver the missing cargo yourself?
@@ -48,11 +48,13 @@ As of 1.20, X4’s top menu stays visible on every exchange page. Click Map to c
 
 ![Three-column trading desk in X4 1.17](docs/gallery/trading-117.jpg)
 
-## Testing the 1.22 development build
+## Testing the 1.23 development build
 
 Select an Argon Hull Parts or Energy Cells company, open **Company → Expand** and page through to **Known pilot sites**. Compare production, inventory, missing quotes and deliveries at stations you have discovered. The Energy Cells sample covers one plant. These readings have no effect on prices or settlement. Payments remain unverified. See the [offline results and limitations](docs/finance-validation.md#m1) in Chinese.
 
-**Use a separate test save.** With X4 closed, run `./tools/package-exchange.ps1` in PowerShell 7.2 or later. Unzip `dist/x4m_exchange-research.zip` into the game's `extensions` directory. Check for `extensions/x4m_exchange/content.xml`. Enable just one copy of **X4 Markets - Exchange**, restart X4 and check for **1.22** on the trading desk. To roll back, restore the previous version and the save you made before testing. The diagnostic probe is separate from the exchange.
+Open **Station ledger → Assets and recipes** at a known pilot site to see facility and inventory estimates, input costs, possible batches and the first likely shortage. Recyclers share time between two products. Unmatched lines show activity only. See the [M2 checks and limits](docs/finance-validation.md#m2) in Chinese.
+
+**Use a separate test save.** With X4 closed, run `./tools/package-exchange.ps1` in PowerShell 7.2 or later. Unzip `dist/x4m_exchange-research.zip` into the game's `extensions` directory. Check for `extensions/x4m_exchange/content.xml`. Enable just one copy of **X4 Markets - Exchange**, restart X4 and check for **1.23** on the trading desk. To roll back, restore the previous version and the save you made before testing. The diagnostic probe is separate from the exchange.
 
 The [player guide](extension/README.md) and [model notes](docs/market-118.md) cover trading hours, settlement, credit and the simulation in Chinese. [Release preparation](docs/release-workshop.md) explains how the Workshop text is generated from these two READMEs.
 

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readFileSync} from 'node:fs';
+import {plant} from './production-fixtures.mjs';
 import {createSandbox} from './md-sandbox.mjs';
 
 const root=new URL('../',import.meta.url);
@@ -172,6 +173,16 @@ function parity(){
     const old=baseline&&createSandbox(baseline,assert,{zeroEqualsNull});
     const next=createSandbox(current,assert,{zeroEqualsNull});
     checks+=tapeParity(old,next);
+    // A real recipe path must be as inert as unmatched tape modules.
+    const measured=next.makeWorld(null,false,111,c=>plant(c));
+    const control=next.makeWorld(null,false,111,c=>{plant(c);c.Exchange.$FinanceOff=true});
+    for(let i=0;i<5;i++){
+      measured.step();control.step();
+      measured.cmd('scope',1);control.cmd('scope',1);
+      assert.equal(measured.packet().$survey.$observation.$plan.$base,4704);
+      assert.deepEqual(account(measured),account(control));
+      assert.equal(measured.world.draw(),control.world.draw());
+    }
     for(const entry of ['clock','menu']){
       const disabled=replay(next,next,entry,true);
       assert.deepEqual(replay(next,next,entry),disabled);

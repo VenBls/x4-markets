@@ -4,6 +4,15 @@
     "source": "base",
     "line": 34,
     "method": "default",
+    "version": 900,
+    "seconds": 300,
+    "batchOut": 54,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.34"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 50,
@@ -16,6 +25,15 @@
     "source": "base",
     "line": 44,
     "method": "teladi",
+    "version": 900,
+    "seconds": 300,
+    "batchOut": 54,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.34"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 50,
@@ -28,6 +46,15 @@
     "source": "base",
     "line": 58,
     "method": "default",
+    "version": 900,
+    "seconds": 720,
+    "batchOut": 54,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.36"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 60,
@@ -40,6 +67,15 @@
     "source": "base",
     "line": 72,
     "method": "default",
+    "version": 900,
+    "seconds": 120,
+    "batchOut": 99,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.35"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 100,
@@ -51,6 +87,15 @@
     "source": "base",
     "line": 85,
     "method": "default",
+    "version": 900,
+    "seconds": 300,
+    "batchOut": 133,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.39"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "advancedcomposites": 20,
@@ -63,6 +108,15 @@
     "source": "base",
     "line": 129,
     "method": "default",
+    "version": 900,
+    "seconds": 900,
+    "batchOut": 108,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.34"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "antimattercells": 100,
@@ -76,6 +130,15 @@
     "source": "base",
     "line": 140,
     "method": "recycling",
+    "version": 900,
+    "seconds": 300,
+    "batchOut": 60,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.34"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 12000,
@@ -87,6 +150,15 @@
     "source": "base",
     "line": 186,
     "method": "default",
+    "version": 900,
+    "seconds": 1200,
+    "batchOut": 105,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.43"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 60,
@@ -101,6 +173,19 @@
     "source": "base",
     "line": 202,
     "method": "default",
+    "version": 900,
+    "seconds": 60,
+    "batchOut": 175,
+    "effects": [
+      {
+        "type": "sunlight",
+        "product": "1"
+      },
+      {
+        "type": "work",
+        "product": "0.43"
+      }
+    ],
     "isShip": false,
     "inputs": {}
   },
@@ -109,6 +194,15 @@
     "source": "base",
     "line": 212,
     "method": "default",
+    "version": 900,
+    "seconds": 900,
+    "batchOut": 208,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.47"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "antimattercells": 80,
@@ -121,6 +215,15 @@
     "source": "base",
     "line": 222,
     "method": "teladi",
+    "version": 900,
+    "seconds": 900,
+    "batchOut": 208,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.47"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "antimattercells": 80,
@@ -133,6 +236,15 @@
     "source": "base",
     "line": 1606,
     "method": "default",
+    "version": 900,
+    "seconds": 600,
+    "batchOut": 175,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.43"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 60,
@@ -145,6 +257,15 @@
     "source": "base",
     "line": 1620,
     "method": "default",
+    "version": 900,
+    "seconds": 240,
+    "batchOut": 460,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.35"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 100,
@@ -158,6 +279,15 @@
     "source": "base",
     "line": 1635,
     "method": "default",
+    "version": 900,
+    "seconds": 240,
+    "batchOut": 96,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.46"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 80,
@@ -169,6 +299,15 @@
     "source": "base",
     "line": 1653,
     "method": "default",
+    "version": 900,
+    "seconds": 900,
+    "batchOut": 294,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.37"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 80,
@@ -181,6 +320,15 @@
     "source": "base",
     "line": 1663,
     "method": "recycling",
+    "version": 900,
+    "seconds": 300,
+    "batchOut": 200,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.37"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 3500,
@@ -192,6 +340,15 @@
     "source": "base",
     "line": 1672,
     "method": "teladi",
+    "version": 900,
+    "seconds": 900,
+    "batchOut": 294,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.37"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 80,
@@ -204,6 +361,15 @@
     "source": "base",
     "line": 2941,
     "method": "recycling",
+    "version": 900,
+    "seconds": 300,
+    "batchOut": 100,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.37"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 6000,
@@ -216,6 +382,10 @@
     "source": "base",
     "line": 2955,
     "method": "processing",
+    "version": 900,
+    "seconds": 60,
+    "batchOut": 1,
+    "effects": [],
     "isShip": false,
     "inputs": {
       "energycells": 10,
@@ -227,6 +397,15 @@
     "source": "base",
     "line": 2965,
     "method": "default",
+    "version": 900,
+    "seconds": 600,
+    "batchOut": 64,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.75"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 40,
@@ -239,6 +418,15 @@
     "source": "base",
     "line": 2979,
     "method": "default",
+    "version": 900,
+    "seconds": 450,
+    "batchOut": 146,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.59"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 40,
@@ -250,6 +438,15 @@
     "source": "base",
     "line": 2992,
     "method": "default",
+    "version": 900,
+    "seconds": 450,
+    "batchOut": 290,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.33"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 80,
@@ -261,6 +458,15 @@
     "source": "base",
     "line": 3005,
     "method": "default",
+    "version": 900,
+    "seconds": 300,
+    "batchOut": 208,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.28"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 100,
@@ -274,6 +480,15 @@
     "source": "base",
     "line": 3016,
     "method": "paranid",
+    "version": 900,
+    "seconds": 300,
+    "batchOut": 208,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.28"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 100,
@@ -287,6 +502,15 @@
     "source": "base",
     "line": 3027,
     "method": "teladi",
+    "version": 900,
+    "seconds": 300,
+    "batchOut": 208,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.28"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 100,
@@ -300,6 +524,15 @@
     "source": "base",
     "line": 3047,
     "method": "default",
+    "version": 900,
+    "seconds": 600,
+    "batchOut": 72,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.36"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 50,
@@ -311,6 +544,15 @@
     "source": "base",
     "line": 3060,
     "method": "default",
+    "version": 900,
+    "seconds": 900,
+    "batchOut": 281,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.53"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "advancedcomposites": 2,
@@ -323,6 +565,15 @@
     "source": "base",
     "line": 8339,
     "method": "default",
+    "version": 900,
+    "seconds": 300,
+    "batchOut": 500,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.2"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 100,
@@ -336,6 +587,15 @@
     "source": "base",
     "line": 9350,
     "method": "default",
+    "version": 900,
+    "seconds": 900,
+    "batchOut": 44,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.43"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 60,
@@ -348,6 +608,15 @@
     "source": "base",
     "line": 9364,
     "method": "default",
+    "version": 900,
+    "seconds": 720,
+    "batchOut": 94,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.53"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 40,
@@ -360,6 +629,15 @@
     "source": "base",
     "line": 9386,
     "method": "default",
+    "version": 900,
+    "seconds": 150,
+    "batchOut": 88,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.43"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 90,
@@ -371,6 +649,15 @@
     "source": "base",
     "line": 9883,
     "method": "default",
+    "version": 900,
+    "seconds": 600,
+    "batchOut": 36,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.38"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 60,
@@ -383,6 +670,15 @@
     "source": "base",
     "line": 9893,
     "method": "teladi",
+    "version": 900,
+    "seconds": 600,
+    "batchOut": 36,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.38"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 60,
@@ -395,6 +691,10 @@
     "source": "base",
     "line": 9907,
     "method": "processing",
+    "version": 900,
+    "seconds": 60,
+    "batchOut": 1,
+    "effects": [],
     "isShip": false,
     "inputs": {
       "energycells": 10,
@@ -406,6 +706,15 @@
     "source": "base",
     "line": 9917,
     "method": "default",
+    "version": 900,
+    "seconds": 1200,
+    "batchOut": 193,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.43"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 70,
@@ -418,6 +727,10 @@
     "source": "base",
     "line": 10782,
     "method": "default",
+    "version": 900,
+    "seconds": 218,
+    "batchOut": 1,
+    "effects": [],
     "isShip": true,
     "owners": [
       "antigone",
@@ -436,6 +749,10 @@
     "source": "base",
     "line": 11759,
     "method": "default",
+    "version": 900,
+    "seconds": 276,
+    "batchOut": 1,
+    "effects": [],
     "isShip": true,
     "owners": [
       "alliance",
@@ -454,6 +771,10 @@
     "source": "base",
     "line": 12425,
     "method": "default",
+    "version": 900,
+    "seconds": 244,
+    "batchOut": 1,
+    "effects": [],
     "isShip": true,
     "owners": [
       "ministry",
@@ -469,6 +790,10 @@
     "source": "base",
     "line": 13160,
     "method": "default",
+    "version": 900,
+    "seconds": 526,
+    "batchOut": 1,
+    "effects": [],
     "isShip": true,
     "owners": [
       "xenon"
@@ -484,6 +809,15 @@
     "source": "base",
     "line": 13178,
     "method": "default",
+    "version": 900,
+    "seconds": 180,
+    "batchOut": 107,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.37"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 90,
@@ -495,6 +829,15 @@
     "source": "base",
     "line": 13191,
     "method": "default",
+    "version": 900,
+    "seconds": 600,
+    "batchOut": 143,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.37"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 50,
@@ -506,6 +849,15 @@
     "source": "base",
     "line": 13316,
     "method": "default",
+    "version": 900,
+    "seconds": 300,
+    "batchOut": 104,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.48"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 30,
@@ -517,6 +869,15 @@
     "source": "base",
     "line": 13329,
     "method": "default",
+    "version": 900,
+    "seconds": 300,
+    "batchOut": 350,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.37"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 80,
@@ -530,6 +891,15 @@
     "source": "base",
     "line": 13344,
     "method": "default",
+    "version": 900,
+    "seconds": 480,
+    "batchOut": 98,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.69"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 40,
@@ -542,6 +912,15 @@
     "source": "base",
     "line": 13359,
     "method": "default",
+    "version": 900,
+    "seconds": 600,
+    "batchOut": 183,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.7"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 140,
@@ -554,6 +933,15 @@
     "source": "base",
     "line": 13373,
     "method": "default",
+    "version": 900,
+    "seconds": 600,
+    "batchOut": 500,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.4"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 40,
@@ -565,6 +953,15 @@
     "source": "base",
     "line": 13386,
     "method": "default",
+    "version": 900,
+    "seconds": 300,
+    "batchOut": 100,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.28"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 30,
@@ -576,6 +973,15 @@
     "source": "base",
     "line": 13399,
     "method": "default",
+    "version": 900,
+    "seconds": 240,
+    "batchOut": 95,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.49"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 60,
@@ -587,6 +993,15 @@
     "source": "base",
     "line": 13412,
     "method": "default",
+    "version": 900,
+    "seconds": 450,
+    "batchOut": 120,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.59"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 40,
@@ -598,6 +1013,15 @@
     "source": "base",
     "line": 13425,
     "method": "default",
+    "version": 900,
+    "seconds": 120,
+    "batchOut": 70,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.43"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 45,
@@ -609,6 +1033,15 @@
     "source": "base",
     "line": 13780,
     "method": "default",
+    "version": 900,
+    "seconds": 1800,
+    "batchOut": 170,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.53"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 60,
@@ -622,6 +1055,15 @@
     "source": "base",
     "line": 15082,
     "method": "default",
+    "version": 900,
+    "seconds": 120,
+    "batchOut": 193,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.43"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 60,
@@ -633,6 +1075,15 @@
     "source": "base",
     "line": 15113,
     "method": "default",
+    "version": 900,
+    "seconds": 1800,
+    "batchOut": 170,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.53"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 60,
@@ -645,6 +1096,15 @@
     "source": "base",
     "line": 16490,
     "method": "default",
+    "version": 900,
+    "seconds": 300,
+    "batchOut": 310,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.28"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 60,
@@ -656,6 +1116,15 @@
     "source": "ego_dlc_boron",
     "line": 12,
     "method": "default",
+    "version": 900,
+    "seconds": 240,
+    "batchOut": 82,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.38"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "bogas": 40,
@@ -668,6 +1137,15 @@
     "source": "ego_dlc_boron",
     "line": 26,
     "method": "default",
+    "version": 900,
+    "seconds": 150,
+    "batchOut": 110,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.46"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 40,
@@ -679,6 +1157,15 @@
     "source": "ego_dlc_boron",
     "line": 870,
     "method": "default",
+    "version": 900,
+    "seconds": 400,
+    "batchOut": 275,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.4"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 20,
@@ -690,6 +1177,10 @@
     "source": "ego_dlc_boron",
     "line": 1094,
     "method": "default",
+    "version": 900,
+    "seconds": 175,
+    "batchOut": 1,
+    "effects": [],
     "isShip": true,
     "owners": [
       "boron"
@@ -705,6 +1196,15 @@
     "source": "ego_dlc_split",
     "line": 12,
     "method": "default",
+    "version": 900,
+    "seconds": 450,
+    "batchOut": 209,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.6"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 50,
@@ -716,6 +1216,15 @@
     "source": "ego_dlc_split",
     "line": 980,
     "method": "default",
+    "version": 900,
+    "seconds": 300,
+    "batchOut": 255,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.53"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 30,
@@ -727,6 +1236,10 @@
     "source": "ego_dlc_split",
     "line": 1153,
     "method": "default",
+    "version": 900,
+    "seconds": 309,
+    "batchOut": 1,
+    "effects": [],
     "isShip": true,
     "owners": [
       "court",
@@ -743,6 +1256,15 @@
     "source": "ego_dlc_terran",
     "line": 12,
     "method": "default",
+    "version": 900,
+    "seconds": 600,
+    "batchOut": 98,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.1"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 4000,
@@ -756,6 +1278,15 @@
     "source": "ego_dlc_terran",
     "line": 23,
     "method": "recycling",
+    "version": 900,
+    "seconds": 300,
+    "batchOut": 50,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.1"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 12500,
@@ -767,6 +1298,15 @@
     "source": "ego_dlc_terran",
     "line": 411,
     "method": "default",
+    "version": 900,
+    "seconds": 180,
+    "batchOut": 190,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.2"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 50,
@@ -779,6 +1319,15 @@
     "source": "ego_dlc_terran",
     "line": 1225,
     "method": "default",
+    "version": 900,
+    "seconds": 300,
+    "batchOut": 219,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.3"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 80,
@@ -791,6 +1340,10 @@
     "source": "ego_dlc_terran",
     "line": 1508,
     "method": "default",
+    "version": 900,
+    "seconds": 187,
+    "batchOut": 1,
+    "effects": [],
     "isShip": true,
     "owners": [
       "pioneers",
@@ -807,6 +1360,15 @@
     "source": "ego_dlc_terran",
     "line": 1847,
     "method": "default",
+    "version": 900,
+    "seconds": 300,
+    "batchOut": 48,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.2"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 200,
@@ -820,6 +1382,15 @@
     "source": "ego_dlc_terran",
     "line": 1858,
     "method": "recycling",
+    "version": 900,
+    "seconds": 300,
+    "batchOut": 60,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.2"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 4000,
@@ -831,6 +1402,15 @@
     "source": "ego_dlc_terran",
     "line": 1871,
     "method": "default",
+    "version": 900,
+    "seconds": 300,
+    "batchOut": 98,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.65"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 80,
@@ -843,6 +1423,15 @@
     "source": "ego_dlc_terran",
     "line": 1886,
     "method": "default",
+    "version": 900,
+    "seconds": 240,
+    "batchOut": 175,
+    "effects": [
+      {
+        "type": "work",
+        "product": "0.42"
+      }
+    ],
     "isShip": false,
     "inputs": {
       "energycells": 60,

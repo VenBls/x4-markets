@@ -4650,6 +4650,8 @@
           <do_if value="$Scope == 1 and @$LastSite.$visible and $LastSite.$active and not $LastSite.$boundary and not $Obs.$bySite.{$At}.$ownerChangedAt? and not @$LastSite.$flow.$hidden and $LastSite.$issuer == $Asset.$id and $LastSite.$owner == $At.trueowner and $LastSite.$ware == $At.originalproduct">
             <set_value name="$Survey.$observation" exact="table[$schema=$Obs.$schema,$seconds=(($LastSite.$end - $LastSite.$start) / 1s)f,$covered=(if $LastSite.$previousVisible then $LastSite.$coveredSec else 0.0),$received=$LastSite.$flow.$received,$sent=$LastSite.$flow.$sent,$duplicates=$LastSite.$flow.$duplicates,$unlinked=$LastSite.$flow.$unlinked]"/>
             <do_if value="$LastSite.$residual? and $LastSite.$previousVisible"><set_value name="$Survey.$observation.$residual" exact="$LastSite.$residual"/></do_if>
+            <do_if value="$LastSite.$plan?"><set_value name="$Survey.$observation.$plan" exact="$LastSite.$plan"/></do_if>
+            <do_if value="$Obs.$bySite.{$At}.$assets?"><set_value name="$Survey.$observation.$assets" exact="$Obs.$bySite.{$At}.$assets"/></do_if>
           </do_if>
           <set_value name="$Survey.$crew" exact="[]"/>
           <do_for_each in="$At.workforce.races" name="$Race">
@@ -4961,7 +4963,7 @@
         <include_actions ref="Targets"/>
         <include_actions ref="ProcessTick"/>
         <set_value name="Exchange.$Quotes113" exact="true"/>
-        <debug_text filter="general" chance="100" context="false" text="'X4M|READY|game=%s|assets=%s|version=122'.[player.age,Exchange.$Book.count]"/>
+        <debug_text filter="general" chance="100" context="false" text="'X4M|READY|game=%s|assets=%s|version=123'.[player.age,Exchange.$Book.count]"/>
       </actions>
       <cues>
         <cue name="Observers" namespace="this" checktime="1s" checkinterval="5s">
@@ -5353,6 +5355,7 @@
           </do_if>
           <set_value name="$Obs" exact="Exchange.$Finance"/>
           <set_value name="$Obs.$omitted" exact="0"/>
+          <include_actions ref="FinanceCatalog"/>
           <set_value name="$RefreshWatch" exact="not Exchange.$FinanceWatch? or Exchange.$Minute ge Exchange.$Reindex"/>
           <do_if value="not Exchange.$FinanceWatch?"><create_group groupname="Exchange.$FinanceWatch"/></do_if>
           <set_value name="$Obs.$from" exact="$Obs.$through"/>
@@ -5419,6 +5422,7 @@
           <do_if value="(typeof $HullHere).isnumeric and $HullHere ge 0"><set_value name="$Sample.$hull" exact="$HullHere"/></do_if>
           <do_else><set_value name="$Sample.$healthMissing" exact="'unavailable'"/></do_else>
           <include_actions ref="FinanceOffers"/>
+          <include_actions ref="FinanceAssets"/>
           <do_if value="$Sample.$coveredSec gt 0 and $Sample.$stock? and $Node.$last.$stock?">
             <!-- Production, consumption and other changes are still unknown. -->
             <set_value name="$Sample.$residual" exact="($Sample.$stock)L - $Node.$last.$stock - $Sample.$flow.$received + $Sample.$flow.$sent"/>
@@ -5459,6 +5463,223 @@
       </actions>
     </library>
 
+    <!-- X4 9.00 catalogue candidates only. See queues-9 and products-9.
+         Inputs are for one main batch; extra is the other product in the queue. -->
+    <library name="FinanceCatalog" purpose="include_actions">
+      <actions>
+        <set_value name="$M2Recipes" exact="[]"/>
+        <do_if value="@player.gameversion == 900">
+          <set_value name="$M2Recipes" exact="[
+            table[$macro='prod_gen_hullparts_macro',$method='default',$product=ware.hullparts,$seconds=900,$cycle=900,$out=294,$work=0.37,$inputs=[
+              table[$w=ware.energycells,$n=80,$extra=0],table[$w=ware.graphene,$n=40,$extra=0],table[$w=ware.refinedmetals,$n=280,$extra=0]]],
+            table[$macro='prod_tel_hullparts_macro',$method='teladi',$product=ware.hullparts,$seconds=900,$cycle=900,$out=294,$work=0.37,$inputs=[
+              table[$w=ware.energycells,$n=80,$extra=0],table[$w=ware.graphene,$n=40,$extra=0],table[$w=ware.teladianium,$n=204,$extra=0]]],
+            table[$macro='prod_gen_scrap_recycler_macro',$method='recycling',$product=ware.hullparts,$seconds=300,$cycle=600,$out=200,$work=0.37,$inputs=[
+              table[$w=ware.energycells,$n=3500,$extra=12000],table[$w=ware.scrapmetal,$n=75,$extra=300]]],
+            table[$macro='prod_gen_energycells_macro',$method='solar',$product=ware.energycells,$seconds=60,$cycle=60,$out=175,$work=0.43,$sunlight=1,$inputs=[]]]"/>
+        </do_if>
+      </actions>
+    </library>
+
+    <!-- Never infer a recipe from nationality, or force a default on a mod.
+         A recipe change breaks continuity even when the object survives. -->
+    <library name="FinanceMatch" purpose="include_actions">
+      <actions>
+        <set_value name="$M2PriorMethod" exact="@$LineObs.$method"/>
+        <set_value name="$LineObs.$method" exact="'unknown'"/>
+        <set_value name="$LineObs.$why" exact="if not $M2Recipes.count then 'version' else 'macro'"/>
+        <do_for_each in="$M2Recipes" name="$M2Recipe" counter="$M2RecipeNumber">
+          <do_if value="@$Unit.macro.id == $M2Recipe.$macro and $Product == $M2Recipe.$product">
+            <set_value name="$M2MatchRecipe" exact="if $M2Recipe.$method == 'recycling' then @$Unit.products.list.count == 2 and @$Unit.products.{ware.claytronics}.exists else @$Unit.products.list.count == 1"/>
+            <set_value name="$M2PrimaryCount" exact="0"/>
+            <do_if value="@$Unit.resources.list != null">
+              <do_for_each in="$Unit.resources.list" name="$M2Ingredient">
+                <do_if value="@$Unit.resources.{$M2Ingredient}.primary"><set_value name="$M2PrimaryCount" operation="add"/></do_if>
+                <do_elseif value="not @$Unit.resources.{$M2Ingredient}.secondary"><set_value name="$M2MatchRecipe" exact="false"/></do_elseif>
+              </do_for_each>
+            </do_if>
+            <do_else><set_value name="$M2MatchRecipe" exact="false"/></do_else>
+            <do_for_each in="$M2Recipe.$inputs" name="$M2Part">
+              <do_if value="not @$Unit.resources.{$M2Part.$w}.primary"><set_value name="$M2MatchRecipe" exact="false"/></do_if>
+            </do_for_each>
+            <set_value name="$LineObs.$why" exact="'signature'"/>
+            <!-- A paired signal can veto a candidate, never prove an output count.
+                 Pauses can also lengthen a cycle. Wait for a fresh pair. -->
+            <do_if value="$LineObs.$cycleSec? and abs($LineObs.$cycleSec - $M2Recipe.$seconds) gt 2">
+              <set_value name="$LineObs.$why" exact="'cycle'"/>
+              <set_value name="$M2Plan.$cycleConflict" exact="true"/>
+            </do_if>
+            <do_elseif value="$M2MatchRecipe and $M2PrimaryCount == $M2Recipe.$inputs.count">
+              <set_value name="$LineObs.$method" exact="$M2Recipe.$method"/>
+              <remove_value name="$LineObs.$why"/>
+              <set_value name="$M2Route" exact="$M2RoutesHere.{$M2RecipeNumber}"/>
+              <set_value name="$M2Route.$lines" operation="add"/>
+              <do_if value="$PrevLine and $M2PriorMethod == $M2Recipe.$method and @$Node.$last.$production and $Sample.$previousVisible">
+                <set_value name="$M2Route.$covered" operation="add" exact="$Sample.$coveredSec"/>
+                <do_if value="$LineState == '$running'"><set_value name="$M2Route.$busy" operation="add" exact="$Sample.$coveredSec"/></do_if>
+              </do_if>
+            </do_elseif>
+          </do_if>
+        </do_for_each>
+        <do_if value="$LineObs.$why?"><set_value name="$M2Plan.$unknown" operation="add"/></do_if>
+      </actions>
+    </library>
+
+    <!-- Separate book: current construction input value already includes
+         equipment and units. Never add value, hull discounts or building stores. -->
+    <library name="FinanceAssets" purpose="include_actions">
+      <actions>
+        <set_value name="$M2Stock" exact="table[]"/>
+        <set_value name="$M2Assets" exact="table[$at=(player.age / 1s)f,$inventoryCt=0L,$priced=0,$missing=0]"/>
+        <set_value name="$Node.$assets" exact="$M2Assets"/>
+        <do_if value="@$Site.buildresourcevalue gt 0Cr and ($Site.buildresourcevalue)L le 4000000000000000L">
+          <set_value name="$M2Assets.$facilityCt" exact="($Site.buildresourcevalue)L"/>
+          <set_value name="$M2Assets.$source" exact="'build'"/>
+        </do_if>
+        <do_elseif value="@$Site.value gt 0Cr and ($Site.value)L le 4000000000000000L">
+          <set_value name="$M2Assets.$facilityCt" exact="($Site.value)L"/>
+          <set_value name="$M2Assets.$source" exact="'value'"/>
+        </do_elseif>
+        <do_else><set_value name="$M2Assets.$source" exact="'unavailable'"/></do_else>
+        <do_if value="@$Site.cargo.list != null">
+          <do_for_each in="$Site.cargo.list" name="$M2StockWare">
+            <set_value name="$M2StockQty" exact="if $M2StockWare == $Product then @$Sample.$stock else @$Site.cargo.{$M2StockWare}.count"/>
+            <do_if value="(typeof $M2StockQty).isnumeric"><set_value name="$M2Stock.{$M2StockWare}" exact="$M2StockQty"/></do_if>
+            <set_value name="$M2AverageCt" exact="if @$M2StockWare.averageprice gt 0Cr then ($M2StockWare.averageprice)L else 0L"/>
+            <do_if value="(typeof $M2StockQty).isnumeric and $M2StockQty ge 0 and $M2StockQty le 2000000000 and $M2AverageCt gt 0 and $M2AverageCt le 2000000000 and $M2StockQty * $M2AverageCt le 4000000000000000L - $M2Assets.$inventoryCt">
+              <set_value name="$M2Assets.$inventoryCt" operation="add" exact="$M2StockQty * $M2AverageCt"/>
+              <set_value name="$M2Assets.$priced" operation="add"/>
+            </do_if>
+            <do_else><set_value name="$M2Assets.$missing" operation="add"/></do_else>
+          </do_for_each>
+        </do_if>
+        <do_else><set_value name="$M2Assets.$missing" exact="1"/></do_else>
+        <do_if value="$Sample.$boundary">
+          <remove_value name="$Node.$opening"/>
+          <remove_value name="$Node.$lastBuildCt"/>
+        </do_if>
+        <do_if value="not $M2Assets.$missing and (not $Node.$opening? or (not $Node.$opening.$known and $Site.isknown and not @$Site.coverowner))">
+          <set_value name="$Node.$opening" exact="table[$ct=$M2Assets.$inventoryCt,$at=player.age,$known=$Site.isknown and not @$Site.coverowner,$source='firstCompleteSnapshot']"/>
+        </do_if>
+        <do_if value="$M2Assets.$source == 'build'">
+          <do_if value="$Node.$lastBuildCt? and $Sample.$coveredSec gt 0 and $Sample.$previousVisible">
+            <set_value name="$M2Assets.$changeCt" exact="$M2Assets.$facilityCt - $Node.$lastBuildCt"/>
+          </do_if>
+          <set_value name="$Node.$lastBuildCt" exact="$M2Assets.$facilityCt"/>
+        </do_if>
+        <do_else><remove_value name="$Node.$lastBuildCt"/></do_else>
+        <do_if value="$Node.$opening? and $Node.$opening.$known">
+          <set_value name="$M2Assets.$referenceAt" exact="($Node.$opening.$at / 1s)f"/>
+          <set_value name="$M2Assets.$referenceCt" exact="$Node.$opening.$ct"/>
+          <do_if value="$M2Assets.$source == 'build'"><set_value name="$M2Assets.$proxyCt" exact="$M2Assets.$facilityCt + $M2Assets.$referenceCt"/></do_if>
+          <do_if value="not $M2Assets.$missing"><set_value name="$M2Assets.$deviationCt" exact="$M2Assets.$inventoryCt - $M2Assets.$referenceCt"/></do_if>
+        </do_if>
+      </actions>
+    </library>
+
+    <!-- Stock-only scenario at catalogue rates. All lines on this site draw
+         from one pool. Count full queued cycles; never infer realised output. -->
+    <library name="FinanceCapacity" purpose="include_actions">
+      <actions>
+        <set_value name="$M2InputPool" exact="table[]"/>
+        <set_value name="$M2PoolWares" exact="[]"/>
+        <set_value name="$M2Plan.$other" exact="$M2SeenUnits.count - $Sample.$modules"/>
+        <set_value name="$M2Plan.$complete" exact="not $M2Plan.$unknown and not $M2Plan.$other"/>
+        <do_for_each in="$M2Recipes" name="$M2Recipe" counter="$M2RecipeNumber">
+          <set_value name="$M2Route" exact="$M2RoutesHere.{$M2RecipeNumber}"/>
+          <do_if value="$M2Route.$lines gt 0">
+            <append_to_list name="$M2Plan.$routes" exact="$M2Route"/>
+            <set_value name="$M2Route.$method" exact="$M2Recipe.$method"/>
+            <set_value name="$M2Route.$single" exact="3600 * $M2Recipe.$out / $M2Recipe.$seconds"/>
+            <set_value name="$M2Route.$rate" exact="3600 * $M2Recipe.$out / $M2Recipe.$cycle"/>
+            <set_value name="$M2Route.$out" exact="$M2Recipe.$out"/>
+            <set_value name="$M2Route.$cycle" exact="$M2Recipe.$cycle"/>
+            <set_value name="$M2Route.$work" exact="$M2Recipe.$work"/>
+            <do_if value="$M2Recipe.$sunlight? and (typeof @$Site.sector.sunlight).isnumeric">
+              <set_value name="$M2Route.$sunlight" exact="$Site.sector.sunlight"/>
+            </do_if>
+            <set_value name="$M2Route.$base" exact="$M2Route.$rate * $M2Route.$lines"/>
+            <set_value name="$M2Plan.$base" operation="add" exact="$M2Route.$base"/>
+            <set_value name="$M2Plan.$potential" operation="add" exact="$M2Route.$covered * $M2Route.$rate"/>
+            <set_value name="$M2Plan.$used" operation="add" exact="$M2Route.$busy * $M2Route.$rate"/>
+            <set_value name="$M2Route.$batchCt" exact="0L"/>
+            <set_value name="$M2Route.$inputs" exact="[]"/>
+            <do_for_each in="$M2Recipe.$inputs" name="$M2Part">
+              <set_value name="$M2FeedWare" exact="$M2Part.$w"/>
+              <do_if value="not $M2InputPool.{$M2FeedWare}?">
+                <append_to_list name="$M2PoolWares" exact="$M2FeedWare"/>
+                <set_value name="$M2Feed" exact="table[$name=$M2FeedWare.name,$demand=0L,$source='missing']"/>
+                <set_value name="$M2InputPool.{$M2FeedWare}" exact="$M2Feed"/>
+                <set_value name="$M2FeedQty" exact="if $M2Stock.{$M2FeedWare}? then $M2Stock.{$M2FeedWare} else @$Site.cargo.{$M2FeedWare}.count"/>
+                <do_if value="(typeof $M2FeedQty).isnumeric and $M2FeedQty ge 0 and $M2FeedQty le 2000000000">
+                  <set_value name="$M2Feed.$stock" exact="($M2FeedQty)L"/>
+                  <set_value name="$M2Feed.$remaining" exact="$M2Feed.$stock"/>
+                </do_if>
+                <do_else><set_value name="$M2Plan.$complete" exact="false"/></do_else>
+                <set_value name="$M2FeedBid" exact="@$Site.buyprice.{$M2FeedWare}"/>
+                <do_if value="$M2FeedBid gt 0Cr and ($M2FeedBid)L le 2000000000L">
+                  <set_value name="$M2Feed.$ct" exact="($M2FeedBid)L"/>
+                  <set_value name="$M2Feed.$source" exact="'bid'"/>
+                </do_if>
+                <do_elseif value="@$M2FeedWare.averageprice gt 0Cr and ($M2FeedWare.averageprice)L le 2000000000L">
+                  <set_value name="$M2Feed.$ct" exact="($M2FeedWare.averageprice)L"/>
+                  <set_value name="$M2Feed.$source" exact="'catalog'"/>
+                </do_elseif>
+              </do_if>
+              <set_value name="$M2Feed" exact="$M2InputPool.{$M2FeedWare}"/>
+              <set_value name="$M2ComponentCost" exact="table[$name=$M2Feed.$name,$n=$M2Part.$n,$queue=$M2Part.$n + $M2Part.$extra,$source=$M2Feed.$source]"/>
+              <append_to_list name="$M2Route.$inputs" exact="$M2ComponentCost"/>
+              <set_value name="$M2Feed.$demand" operation="add" exact="($M2ComponentCost.$queue)L * $M2Route.$lines * (3600 / $M2Recipe.$cycle)i"/>
+              <do_if value="$M2Feed.$ct?">
+                <set_value name="$M2ComponentCost.$ct" exact="$M2Feed.$ct * $M2Part.$n"/>
+                <set_value name="$M2Route.$batchCt" operation="add" exact="$M2ComponentCost.$ct"/>
+              </do_if>
+              <do_else><set_value name="$M2Route.$unpriced" exact="true"/></do_else>
+            </do_for_each>
+            <do_if value="@$M2Route.$unpriced"><remove_value name="$M2Route.$batchCt"/></do_if>
+            <do_elseif value="$Sample.$askCt? and $Sample.$askCt le 2000000000L">
+              <set_value name="$M2Route.$spreadCt" exact="($Sample.$askCt)L * $M2Recipe.$out - $M2Route.$batchCt"/>
+            </do_elseif>
+          </do_if>
+        </do_for_each>
+        <do_if value="$M2Plan.$potential gt 0">
+          <set_value name="$M2Plan.$utilization" exact="($M2Plan.$used)f / $M2Plan.$potential"/>
+          <set_value name="$M2Plan.$estimated" exact="($M2Plan.$used)f / 3600"/>
+        </do_if>
+        <do_if value="$M2Plan.$complete and $M2PoolWares.count gt 0">
+          <do_for_each in="$M2PoolWares" name="$M2FeedWare">
+            <set_value name="$M2Feed" exact="$M2InputPool.{$M2FeedWare}"/>
+            <set_value name="$M2Hours" exact="($M2Feed.$stock)f / $M2Feed.$demand"/>
+            <do_if value="not $M2Plan.$hours? or $M2Hours lt $M2Plan.$hours">
+              <set_value name="$M2Plan.$hours" exact="$M2Hours"/>
+              <set_value name="$M2Plan.$bottleneck" exact="$M2Feed.$name"/>
+            </do_if>
+          </do_for_each>
+          <!-- Round down a simultaneous run to the first constraint, then
+               allocate spare stock in catalogue order. Bounded by route count. -->
+          <do_for_each in="[1,2]" name="$M2Pass">
+            <do_for_each in="$M2Recipes" name="$M2Recipe" counter="$M2RecipeNumber">
+              <set_value name="$M2Route" exact="$M2RoutesHere.{$M2RecipeNumber}"/>
+              <do_if value="$M2Route.$lines gt 0 and $M2Recipe.$inputs.count gt 0">
+                <do_if value="$M2Pass == 1"><set_value name="$M2Route.$batches" exact="0L"/></do_if>
+                <set_value name="$M2Fit" exact="if $M2Pass == 1 then ($M2Plan.$hours * (3600 / $M2Recipe.$cycle) * $M2Route.$lines)L else 2000000000L"/>
+                <do_for_each in="$M2Recipe.$inputs" name="$M2Part">
+                  <set_value name="$M2UnitsLeft" exact="$M2InputPool.{$M2Part.$w}.$remaining"/>
+                  <set_value name="$M2PerCycle" exact="$M2Part.$n + $M2Part.$extra"/>
+                  <set_value name="$M2Fit" exact="[$M2Fit,(($M2UnitsLeft - ($M2UnitsLeft % $M2PerCycle)) / $M2PerCycle)L].min"/>
+                </do_for_each>
+                <set_value name="$M2Route.$batches" operation="add" exact="$M2Fit"/>
+                <do_for_each in="$M2Recipe.$inputs" name="$M2Part">
+                  <set_value name="$M2InputPool.{$M2Part.$w}.$remaining" operation="subtract" exact="$M2Fit * ($M2Part.$n + $M2Part.$extra)"/>
+                </do_for_each>
+              </do_if>
+            </do_for_each>
+          </do_for_each>
+        </do_if>
+      </actions>
+    </library>
+
+
     <!-- Use component identity, not position in the list or a module macro.
          A multi-product line contributes once. State durations are sampled
          estimates, only between consecutive endpoints of the same line. -->
@@ -5467,7 +5688,15 @@
         <set_value name="$RefsNow" exact="[]"/>
         <set_value name="$LinesNow" exact="[]"/>
         <set_value name="$Sample.$production" exact="true"/>
+        <set_value name="$M2Plan" exact="table[$schema=1,$version=900,$unknown=0,$base=0L,$used=0.0,$potential=0.0,$routes=[]]"/>
+        <set_value name="$Sample.$plan" exact="$M2Plan"/>
+        <set_value name="$M2RoutesHere" exact="[]"/>
+        <do_for_each in="$M2Recipes" name="$M2Recipe">
+          <append_to_list name="$M2RoutesHere" exact="table[$lines=0,$busy=0.0,$covered=0.0]"/>
+        </do_for_each>
+        <set_value name="$M2SeenUnits" exact="[]"/>
         <do_for_each in="$LinesHere" name="$Unit">
+          <do_if value="not $M2SeenUnits.indexof.{$Unit} and (not $Unit.exists? or $Unit.exists)"><append_to_list name="$M2SeenUnits" exact="$Unit"/></do_if>
           <do_if value="@$Unit.products.{$Product}.exists and not $RefsNow.indexof.{$Unit} and (not $Unit.exists? or $Unit.exists)">
             <set_value name="$PrevLine" exact="$Node.$refs.indexof.{$Unit}"/>
             <do_if value="$PrevLine">
@@ -5484,6 +5713,7 @@
             <set_value name="$Flags" exact="$LineObs.$flags"/>
             <set_value name="$LineState" exact="if $Flags.$paused or $Flags.$manual then '$paused' else if $Flags.$waiting then '$waiting' else if $Flags.$full then '$full' else if $Flags.$running then '$running' else '$other'"/>
             <set_value name="$LineObs.$state" exact="$LineState"/>
+            <include_actions ref="FinanceMatch"/>
             <set_value name="$Sample.$modules" operation="add"/>
             <set_value name="$Sample.$states.{$LineState}" operation="add"/>
             <do_if value="$PrevLine and @$Node.$last.$production">
@@ -5491,8 +5721,21 @@
             </do_if>
           </do_if>
         </do_for_each>
+        <!-- Counts are identity changes, not proof of destruction. The net
+             construction delta already includes additions and removals. -->
+        <do_if value="$Sample.$coveredSec gt 0 and @$Node.$last.$production and $Sample.$previousVisible">
+          <set_value name="$M2Assets.$added" exact="0"/>
+          <set_value name="$M2Assets.$removed" exact="0"/>
+          <do_for_each in="$RefsNow" name="$M2Module">
+            <do_if value="not $Node.$refs.indexof.{$M2Module}"><set_value name="$M2Assets.$added" operation="add"/></do_if>
+          </do_for_each>
+          <do_for_each in="$Node.$refs" name="$M2Module">
+            <do_if value="not $RefsNow.indexof.{$M2Module}"><set_value name="$M2Assets.$removed" operation="add"/></do_if>
+          </do_for_each>
+        </do_if>
         <set_value name="$Node.$refs" exact="$RefsNow"/>
         <set_value name="$Node.$lines" exact="$LinesNow"/>
+        <include_actions ref="FinanceCapacity"/>
       </actions>
     </library>
 
@@ -5550,6 +5793,11 @@
           <set_value name="$Node.$last" exact="$Sample"/>
           <remove_value name="$Node.$window"/>
           <do_if value="$Sample.$reason == 'destroyed'">
+            <!-- Retire the last known facility value once. No cargo loss or cash inferred. -->
+            <do_if value="@$Node.$assets.$source == 'build' and not $Sample.$boundary and not $Node.$leftAt?">
+              <set_value name="$Sample.$retiredCt" exact="$Node.$assets.$facilityCt"/>
+              <set_value name="$Sample.$basisAt" exact="$Node.$assets.$at"/>
+            </do_if>
             <append_to_list name="$Obs.$closed" exact="table[$key=$Node.$key,$joinedAt=$Node.$joinedAt,$leftAt=(if $Node.$destroyedAt? then $Node.$destroyedAt else player.age),$last=$Sample,$buckets=$Node.$buckets]"/>
             <do_if value="$Obs.$closed.count gt 24"><remove_value name="$Obs.$closed.{1}"/></do_if>
             <set_value name="$RefreshWatch" exact="true"/>
@@ -5652,6 +5900,7 @@
             </do_if>
             <do_elseif value="@$LineObs.$open and player.age gt $LineObs.$startedAt">
               <set_value name="$LineObs.$open" exact="false"/>
+              <set_value name="$LineObs.$cycleSec" exact="((player.age - $LineObs.$startedAt) / 1s)f"/>
               <set_value name="$Node.$pending.$finishes" operation="add"/>
             </do_elseif>
             <do_else><set_value name="$Node.$pending.$unpaired" operation="add"/></do_else>
@@ -5782,6 +6031,7 @@
          Recheck visibility on read as well as at the observation endpoint. -->
     <library name="FinanceSummary" purpose="include_actions">
       <actions>
+        <set_value name="$CapacityM2" exact="table[$matched=0,$unknown=0,$base=0L,$potential=0.0,$used=0.0,$sites=0]"/>
         <set_value name="$Summary" exact="table[$schema=$Obs.$schema,$parameterVersion=$Obs.$parameterVersion,$asOf=($Obs.$through / 1s)i,$seconds=$Obs.$seconds,$gap=$Obs.$gap,$sites=0,$active=0,$offline=0,$missing=0,$boundary=0,$covered=0.0,$quoted=0,$restricted=0,$unreadable=0,$stored=0,$stock=0L,$targets=0,$production=0,$modules=0,$running=0,$waiting=0,$paused=0,$full=0,$received=0L,$sent=0L,$eligible=0L,$priced=0L,$free=0L,$exchange=0L,$mission=0L,$internal=0L,$unknown=0L,$unlinked=0,$duplicates=0,$finishes=0,$unpaired=0]"/>
         <do_for_each in="$Obs.$sites" name="$Node">
           <set_value name="$Sample" exact="$Node.$last"/>
@@ -5808,6 +6058,16 @@
               <do_if value="$Sample.$target?"><set_value name="$Summary.$targets" operation="add"/></do_if>
               <do_if value="@$Sample.$production">
                 <set_value name="$Summary.$production" operation="add"/>
+                <do_if value="$Sample.$plan? and not $Sample.$boundary and not $Node.$ownerChangedAt? and $Node.$owner == $Node.$ref.trueowner and $Node.$ware == $Node.$ref.originalproduct">
+                  <set_value name="$CapacityM2.$sites" operation="add"/>
+                  <set_value name="$CapacityM2.$matched" operation="add" exact="$Sample.$modules - $Sample.$plan.$unknown"/>
+                  <set_value name="$CapacityM2.$unknown" operation="add" exact="$Sample.$plan.$unknown"/>
+                  <set_value name="$CapacityM2.$base" operation="add" exact="$Sample.$plan.$base"/>
+                  <do_if value="$Sample.$previousVisible">
+                    <set_value name="$CapacityM2.$potential" operation="add" exact="$Sample.$plan.$potential"/>
+                    <set_value name="$CapacityM2.$used" operation="add" exact="$Sample.$plan.$used"/>
+                  </do_if>
+                </do_if>
                 <set_value name="$Summary.$modules" operation="add" exact="$Sample.$modules"/>
                 <do_for_each in="['$running','$waiting','$paused','$full']" name="$Metric">
                   <set_value name="$Summary.{$Metric}" operation="add" exact="$Sample.$states.{$Metric}"/>
@@ -5818,6 +6078,12 @@
             <do_else><set_value name="$Summary.$missing" operation="add"/></do_else>
           </do_if>
         </do_for_each>
+        <set_value name="$Summary.$recipeSites" exact="$CapacityM2.$sites"/>
+        <set_value name="$Summary.$matched" exact="$CapacityM2.$matched"/>
+        <set_value name="$Summary.$unmatched" exact="$CapacityM2.$unknown"/>
+        <set_value name="$Summary.$capacity" exact="$CapacityM2.$base"/>
+        <set_value name="$Summary.$used" exact="$CapacityM2.$used"/>
+        <set_value name="$Summary.$potential" exact="$CapacityM2.$potential"/>
         <set_value name="$Packet.$observation" exact="$Summary"/>
       </actions>
     </library>
