@@ -280,7 +280,7 @@ internal static class GameFiles
             throw new InvalidDataException("每笔游戏钱包转账都需要在同一动作内读取前后余额。");
         foreach(var op in md.Descendants().Where(e=>e.Name.LocalName is "create_group" or "add_to_group" or "clear_group")) {
             var watch=(string?)op.Attribute("groupname")??(string?)op.Attribute("group");
-            if(watch is not ("Exchange.$HullWatch" or "Exchange.$YardWatch" or "Exchange.$FinanceWatch"))throw new InvalidDataException("非观察组 "+watch);
+            if(watch is not ("Exchange.$HullWatch" or "Exchange.$YardWatch" or "Exchange.$FinanceWatch" or "Exchange.$PlantWatch"))throw new InvalidDataException("非观察组 "+watch);
         }
         foreach(var el in md.Descendants().Where(e=>e.Name.LocalName is "set_value" or "remove_value" or "append_to_list")){
             var name=(string?)el.Attribute("name")??"";

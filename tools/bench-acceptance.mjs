@@ -35,7 +35,7 @@ function stats(values){
   values.sort((a,b)=>a-b);
   return [.5,.95,1].map(p=>values[Math.ceil(values.length*p)-1]);
 }
-for(const [version,source] of [['1.21',legacy()],['2.00 RC2',xml]]){
+for(const [version,source] of [['1.21',legacy()],['2.00 RC3',xml]]){
   for(const tape of [null,tapes[0]]){
     const {makeWorld,resumeWorld}=createSandbox(source,assert);
     let w=makeWorld(tape,false,111,tape?c=>c.player.age=0:fixture);

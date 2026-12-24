@@ -3,9 +3,9 @@ import {mirror} from './save-mirror.mjs';
 import assert from 'node:assert/strict';
 const [prefix,strategy='basket',seed='111',offset='0',delay='0',duration='1']=process.argv.slice(2);
 const single=/^(long|short):([A-Z0-9-]+)$/.exec(strategy);
-assert.ok(Number.isInteger(+duration)&&+duration>=1&&+duration<=(single?120:59));
+assert.ok(Number.isInteger(+duration)&&+duration>=1&&+duration<=(single?.[2]==='XSE-ALL'?1440:single?120:59));
 // Optional single-symbol probe, e.g. long:XCF-41 111 0 0 60.
-assert.ok(single||['basket','index','flat'].includes(strategy));
+assert.ok(single||['basket','basketOnce','index','flat'].includes(strategy));
 const {world:w,step,end}=mirror(prefix,'hold',+seed,+delay);
 const x=w.x,start=10000000;
 w.cmd('open');
@@ -60,9 +60,10 @@ if(single){
         assert.ok(x.$Cash<start);
         break;
       }
-      if(strategy==='basket'&&+offset===0)entry=order('long');
+      if(strategy==='basketOnce'||strategy==='basket'&&+offset===0)entry=order('long');
     }else{
       if(entry&&close(entry))entry=null;
+      if(strategy==='basketOnce'&&!entry)break;
       if(short&&!entry)entry=order('short');
     }
     w.cmd('leave');

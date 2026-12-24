@@ -1,6 +1,10 @@
 {
-  "passed": 40,
+  "passed": 44,
   "tests": [
+    "host, owner and lifetime fields stay separate",
+    "late producer with a single observed output",
+    "resale alone is not production",
+    "do not guess among multiple outputs",
     "station remap",
     "exclude ship, aggregate storage",
     "book side and active orders separated",

@@ -354,7 +354,7 @@ local function board(d,region,seat)
 end
 local function header(t,d)
   local r=row(t,true,shade.low)
-  text(r,1,2,L("星海交易所  2.00 RC2"),shade.aqua,"center",nil,true)
+  text(r,1,2,L("星海交易所  2.00 RC3"),shade.aqua,"center",nil,true)
   for i,label in ipairs(tabs) do
     local index=i
     local x=3+(i-1)*2
@@ -1712,6 +1712,21 @@ local function issuerFacts(rows,s,d,region)
   end
   fact(rows,s.hq and s.hq~="" and s.hq or L("总部待核实，暂用汇总数据。"),(s.stress or 0)>0 and shade.alert or shade.soft)
   if not s.network then fact(rows,L("属地 ")..(s.hostName or L("待定"))..L("    站主 ")..(s.ownerName or L("待核实"))..(yes(s.contested) and L("    争夺中") or "")) end
+  if not s.network and s.offshore~=nil then
+    local home=d.regions[s.origin]
+    fact(rows,L("原属 ")..(home and home.title or L("待核实"))..L("    境外站 ")..observed(s.offshore)..L("    敌境站 ")..observed(s.sanctions), (s.sanctions or 0)>0 and shade.alert or shade.soft)
+    if (s.inferred or 0)>0 then fact(rows,L("按实际生产线识别的站点 ")..s.inferred,shade.aqua) end
+    if (s.reviewLeft or -1)>=0 then
+      fact(rows,L("全厂毁损 · 重组复核剩余 ")..s.reviewLeft..L(" 分钟"),shade.alert)
+    elseif yes(s.retired) then
+      fact(rows,L("已按估算残值清算。重建后连续生产报价 ")..(s.proven or 0).." / 30",shade.alert)
+    elseif yes(s.restart) then
+      fact(rows,L("重组中 · 连续生产报价 ")..(s.proven or 0).." / 3",shade.gold)
+    else
+      if (s.impairment or 0)>0 then fact(rows,L("未恢复产能的估值折减 ")..s.impairment.."%",shade.alert) end
+      if yes(s.commissioning) then fact(rows,L("新增产能 · 等待交付核验"),shade.gold) end
+    end
+  end
   if (s.proposed or 0)>0 and d.regions[s.proposed] then
     fact(rows,L("拟转至 ")..(d.regions[s.proposed].venue or L("待确认交易所"))..L("   稳定复核 ")..(s.stable or 0).." / 3",shade.gold)
   else fact(rows,s.transfer,shade.gold) end
@@ -1781,9 +1796,9 @@ local function issuerFacts(rows,s,d,region)
   if type(y)=="table" then
     fact(rows,L("本地船厂采购 ")..(s.good or L("主营物资"))..L("    在库 ")..observed(y.stored).." / "..observed(y.target)..L("    挂买 ")..observed(y.requested)..L("    实收 ")..observed(y.received),shade.aqua)
   end
-  showFactors(rows,s,d)
   fact(rows,L("上游  ")..(s.materials and s.materials~="" and s.materials or L("暂无可识别的模块原料")))
   fact(rows,L("下游  ")..(s.clients and s.clients~="" and (s.clients..L(" 等 ")..observed(s.clientCount)..L(" 家本地企业")) or L("暂无可比的本地上市客户")))
+  showFactors(rows,s,d)
   fact(rows,L("敌方主力覆盖 ")..observed(s.exposure)..L(" 站   停机 ")..observed(s.paused)..L(" 模块   仓满 ")..observed(s.storage)..L(" 模块"),shade.soft)
   fact(rows,s.hint,shade.gold)
 end
@@ -1999,8 +2014,17 @@ do
       end
       return 0,L("传导不明")
     end
-    if e=="damage" or e=="relief" then
-      local loss=e=="damage"
+    if e=="border" or e=="control" or e=="move_hq" or e=="transfer" then
+      return 0,L("经营归属待评估")
+    end
+    if e=="commission" or e=="delivery" or e=="rebuild" then
+      if role=="peer" or role=="output" then return -1,L("新增供给") end
+      if role=="direct" and e=="commission" then return 0,L("交付待核") end
+      if role=="direct" or role=="supplier" or role=="client" then return 1,L("产能改善") end
+      return 0,L("个股消息")
+    end
+    if e=="damage" or e=="relief" or e=="plant_loss" or e=="restructure" then
+      local loss=e~="relief"
       if role=="direct" or role=="component" or role=="sector" then
         return loss and -1 or 1,loss and L("运营受损") or L("风险回落")
       end
@@ -2882,7 +2906,8 @@ local function help(t,d)
     explain(L("开局"),L("集中补库按同期市场校正。单独调价、缺料、停工和战损仍会影响行情。"))
     explain(L("涨跌停"),L("个股每轮最多涨跌 3%，每段相对前收限 ±10%。涨停暂停追多，跌停暂停追空。"))
     explain(L("熔断"),L("派系股指较前收下跌 7% 时，本所股票与股指暂停最多 5 分钟。外汇、期货继续交易。"))
-    explain(L("停复牌"),L("报价中断可导致停牌。连续恢复三次后复牌，缺样一小时撤单并保留持仓。"))
+    explain(L("停复牌"),L("缺报价一小时撤单，持仓保留。确认全厂毁损才进入两小时重组期，期满仍无基地才按估算残值清算。"))
+    explain(L("重组与转板"),L("重组期间恢复生产和报价需连续三分钟，清算后重新挂牌需三十分钟。星区换旗不转板，站主变化另行复核。"))
     local venues={}
     for _,region in ipairs(d and type(d.regions)=="table" and d.regions or {}) do
       if type(region)=="table" and (tonumber(region.count) or 0)>0 and type(region.code)=="string" then

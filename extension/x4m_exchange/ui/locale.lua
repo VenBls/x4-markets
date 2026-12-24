@@ -24,6 +24,17 @@ end
 
 -- Canonical issuer names, market data, parameterised news and ledger records.
 local data={
+  ["%s 总部站主变更 · 属地 %s，站主 %s。复核上市地。"]="%s HQ changed hands. Sector held by %s, station owned by %s. Listing under review.",
+  ["%s 星区换旗 · 属地 %s，站主 %s。上市地不变。"]="%s sector changed hands. Sector held by %s, station owned by %s. Listing unchanged.",
+  ["%s 核实损毁 %s 站，仍运营 %s 站。"]="%s confirmed %s stations destroyed, %s operating.",
+  [" 全厂毁损，进入两小时重组复核。"]=" lost all plants. Two-hour restructuring review started.",
+  [" 恢复生产基地，终止清算复核，等待持续报价。"]=" has a plant again. Liquidation review cancelled pending steady quotes.",
+  ["%s 新纳入 %s 站，新增产能样本 %s 单位，交付待核。"]="%s added %s sites and %s capacity units. Deliveries unconfirmed.",
+  [" 已重选运营总部，迁址费用计入估值。"]=" appointed a new HQ. Valuation includes moving costs.",
+  ["%s 复核期满，按估算残值 %s Cr 退市清算。"]="%s delisted after review. Estimated recovery %s Cr per share.",
+  [" 重建后连续生产并报价三十分钟，重新挂牌，旧仓已结清。"]=" relisted after 30 minutes of production and quotes. Old positions were settled.",
+  [" 重组通过复核，保留原仓恢复交易。"]=" passed restructuring review. Positions carry over.",
+  [" 扩产后企业已有交付记录，尚未分拆新线销量。"]=" recorded deliveries after expansion. New line sales are not yet isolated.",
   ["星际标普综合指"]="Stars & Poor's Composite",
   ["英伟达不到航电"]="NVIDock RTX",
   ["微硬舷窗"]="MicroSoft Landing",
@@ -855,6 +866,21 @@ local data={
 -- Zekton and Zekton Bold lack arrows, stars, long dashes and bullets.
 -- These fragments are also used outside translated sentences.
 local labels={
+  ["原属 "]="Origin ",
+  ["    境外站 "]="    Foreign sites ",
+  ["    敌境站 "]="    Hostile sites ",
+  ["按实际生产线识别的站点 "]="Plants identified by production lines ",
+  ["全厂毁损 · 重组复核剩余 "]="All sites lost · Review remaining ",
+  ["已按估算残值清算。重建后连续生产报价 "]="Settled. Relisting progress ",
+  ["重组中 · 连续生产报价 "]="Restructuring · Active minutes ",
+  ["未恢复产能的估值折减 "]="Lost capacity discount ",
+  ["新增产能 · 等待交付核验"]="New capacity · Delivery pending",
+  ["经营归属待评估"]="Control under review",
+  ["新增供给"]="Supply expansion",
+  ["交付待核"]="Delivery pending",
+  ["缺报价一小时撤单，持仓保留。确认全厂毁损才进入两小时重组期，期满仍无基地才按估算残值清算。"]="Missing quotes cancel orders after 1h. Confirmed total destruction starts a 2h review. No plant by then means liquidation at estimated recovery.",
+  ["重组与转板"]="Restructuring",
+  ["重组期间恢复生产和报价需连续三分钟，清算后重新挂牌需三十分钟。星区换旗不转板，站主变化另行复核。"]="Production and quotes must resume for 3 minutes, or 30 after liquidation. A change of station owner triggers listing review. Sector control alone does not.",
   ["源初节点"]="Prime Node",
   ["阿尔托·新星"]="Alto Nova",
   ["伊诺·铁卫"]="Eno Ward",
@@ -1531,7 +1557,7 @@ local labels={
   ["03    在本局授权"]="03    Authorise this session",
   ["恢复游戏时间，完成待确认操作，再点「网页交易」。助手收到行情后会自动打开已授权的浏览器标签页。"]="Resume the game and finish pending actions. Click Web trading. The assistant opens a browser tab once quotes arrive.",
   ["网页和游戏共用持仓。点「断开网页」可停止共享。钱包划转、借贷和上市只能在游戏内办理。"]="Both desks share positions. Disconnect ends sharing. Only the in-game desk handles transfers, loans and listings.",
-  ["星海交易所  2.00 RC2"]="X4 Markets  2.00 RC2",
+  ["星海交易所  2.00 RC3"]="X4 Markets  2.00 RC3",
   ["说明"]="Help",
   ["关闭"]="Exit",
   ["账户净值  "]="Equity   ",

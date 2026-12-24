@@ -299,7 +299,7 @@ for(const zeroEqualsNull of [false,true]){
     assert.equal(w.packet().$audit.$longest,600);
     assert.equal(w.packet().$distribution?.$per,undefined);
     assert.equal(w.world.transfers.length,1);
-    console.log('2.00 RC2: R4, deterministic issue, 4h production and dividend gate, reload, gap and visibility passed.');
+    console.log('2.00 RC3: R4, deterministic issue, 4h production and dividend gate, reload, gap and visibility passed.');
   }
   let old;
   try{old=createSandbox(legacy(),assert,{zeroEqualsNull})}catch(err){

@@ -24,7 +24,7 @@ let site;
 for(let m=1;m<=Math.min(end,from+65);m++){
   const time=start+m*60, price=ask.findLast(p=>p[0]<=time)?.[1]??0;
   if(!site&&m>=from&&price>0){
-    site={...ref,id:code,idcode:code,name:code,sellprice:{},cargo:{list:[ref.originalproduct],[k]:{target:0}},
+    site={...ref,id:code,idcode:code,name:code,originalproduct:null,sellprice:{},cargo:{list:[ref.originalproduct],[k]:{target:0}},
       productions:input.productionStates.map(state=>({...ref.productions[0],
         isproducing:state==='producing',iswaitingforresources:state==='waitingforresources'}))};
     w.world.sites.push(site);

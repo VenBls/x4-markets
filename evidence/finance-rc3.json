@@ -1,0 +1,182 @@
+[
+  {
+    "id": "trade",
+    "name": "站间贸易",
+    "startSites": 850,
+    "endSites": 956,
+    "initial": 231,
+    "assets": 239,
+    "index": 0.318,
+    "drawdown": 0.1578,
+    "basket": -0.821,
+    "basketExit": 60,
+    "indexTrade": 0.467,
+    "dips": {
+      "seed": 111,
+      "minDrop": 0,
+      "count": 286,
+      "wins": 162,
+      "return": 72.65,
+      "drawdown": 17.17
+    },
+    "sharp": {
+      "seed": 813,
+      "minDrop": 0.009,
+      "count": 65,
+      "wins": 49,
+      "return": 95.584,
+      "drawdown": 3.113
+    },
+    "earlier": {
+      "seed": 2917,
+      "count": 16,
+      "wins": 13,
+      "return": 32.799,
+      "drawdown": 2.464
+    }
+  },
+  {
+    "id": "ter",
+    "name": "地球工业",
+    "startSites": 1008,
+    "endSites": 1204,
+    "initial": 237,
+    "assets": 255,
+    "index": 0.7338,
+    "drawdown": 0.1552,
+    "basket": -0.789,
+    "basketExit": 60,
+    "indexTrade": 2.119,
+    "dips": {
+      "seed": 111,
+      "minDrop": 0,
+      "count": 286,
+      "wins": 173,
+      "return": 190.343,
+      "drawdown": 13.009
+    },
+    "sharp": {
+      "seed": 813,
+      "minDrop": 0.009,
+      "count": 104,
+      "wins": 70,
+      "return": 134.086,
+      "drawdown": 11.305
+    },
+    "earlier": {
+      "seed": 2917,
+      "count": 3,
+      "wins": 3,
+      "return": 8.421,
+      "drawdown": 0.4
+    }
+  },
+  {
+    "id": "pirate",
+    "name": "海盗",
+    "startSites": 772,
+    "endSites": 875,
+    "initial": 186,
+    "assets": 191,
+    "index": 0.259,
+    "drawdown": 0.3472,
+    "basket": -0.793,
+    "basketExit": 61,
+    "indexTrade": 0.235,
+    "dips": {
+      "seed": 111,
+      "minDrop": 0,
+      "count": 286,
+      "wins": 145,
+      "return": -24.099,
+      "drawdown": 44.745
+    },
+    "sharp": {
+      "seed": 813,
+      "minDrop": 0.009,
+      "count": 80,
+      "wins": 54,
+      "return": 26.27,
+      "drawdown": 20.608
+    },
+    "earlier": {
+      "seed": 2917,
+      "count": 13,
+      "wins": 7,
+      "return": 5.844,
+      "drawdown": 6.557
+    }
+  },
+  {
+    "id": "legends",
+    "name": "战后重建",
+    "startSites": 1212,
+    "endSites": 1268,
+    "initial": 257,
+    "assets": 258,
+    "index": 0.2679,
+    "drawdown": 0.1545,
+    "basket": -0.767,
+    "basketExit": 62,
+    "indexTrade": 0.269,
+    "dips": {
+      "seed": 111,
+      "minDrop": 0,
+      "count": 286,
+      "wins": 168,
+      "return": 141.212,
+      "drawdown": 15.007
+    },
+    "sharp": {
+      "seed": 813,
+      "minDrop": 0.009,
+      "count": 89,
+      "wins": 63,
+      "return": 103.693,
+      "drawdown": 11.993
+    },
+    "earlier": {
+      "seed": 2917,
+      "count": 8,
+      "wins": 5,
+      "return": -7.849,
+      "drawdown": 11.139
+    }
+  },
+  {
+    "id": "fleet",
+    "name": "舰队博物馆",
+    "startSites": 1086,
+    "endSites": 1145,
+    "initial": 245,
+    "assets": 250,
+    "index": 0.396,
+    "drawdown": 0.1509,
+    "basket": -0.776,
+    "basketExit": 60,
+    "indexTrade": 0.779,
+    "dips": {
+      "seed": 111,
+      "minDrop": 0,
+      "count": 286,
+      "wins": 158,
+      "return": 170.232,
+      "drawdown": 15.103
+    },
+    "sharp": {
+      "seed": 813,
+      "minDrop": 0.009,
+      "count": 93,
+      "wins": 68,
+      "return": 111.321,
+      "drawdown": 8.322
+    },
+    "earlier": {
+      "seed": 2917,
+      "count": 5,
+      "wins": 3,
+      "return": 23.749,
+      "drawdown": 5.755
+    }
+  }
+]

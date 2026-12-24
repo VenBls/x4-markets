@@ -219,7 +219,7 @@ function parity(){
       }
     }
   }
-  console.log(`M1 ${baseline?'1.21 controls + RC2 off / on':'off / on'} · ${checks} symbol checks across 9A, 9B and 8L, including opening quotes, in both null modes.`);
+  console.log(`M1 ${baseline?'1.21 controls + RC3 off / on':'off / on'} · ${checks} symbol checks across 9A, 9B and 8L, including opening quotes, in both null modes.`);
   console.log(`M1 legacy quote-filter parity · on/off${baseline?' and 1.21 upgrades':''}, both null modes and entry paths, two loads, 32 ticks: quotes, logistics, history, orders, portfolio, wallet and RNG agree.`);
 }
 parity();
