@@ -62,6 +62,17 @@ internal static class Checks
         string first=Fixture("x","700",100), second=Fixture("y","3100",113,Entries);
         var a=Read(first);
         var b=Read(second);
+        var late = second.Replace("macro=\"a\"", "macro=\"a\" owner=\"teladi\" contested=\"1\"")
+            .Replace("code=\"XAA-001\"", "code=\"XAA-001\" spawntime=\"10\" attacktime=\"80\"")
+            .Replace(" originalproduct=\"hullparts\"", "");
+        var built = Read(late);
+        Require(built.Stations["y"] is { Host:"teladi", Owner:"argon", Contested:true, SpawnTime:10, AttackTime:80 },
+            "host, owner and lifetime fields stay separate");
+        Require(!built.Candidates.Any() && Report.Unlabelled(built).Count()==1,"late producer with a single observed output");
+        Require(!Report.Unlabelled(Read(late.Replace("type=\"produce\"", "type=\"trade\""))).Any(),
+            "resale alone is not production");
+        Require(!Report.Unlabelled(Read(late.Replace(Entries, Entries + "<log owner=\"y\" ware=\"food\" type=\"produce\" time=\"1100\" v=\"1\"/>"))).Any(),
+            "do not guess among multiple outputs");
         var p=Comparison.Match(a,b).Single();
         Require(p.Start.Id != p.End.Id && p.Start.Code==p.End.Code,"station remap");
         Require(p.Start.Storage["hullparts"]==100 && p.Start.Modules==1,"exclude ship, aggregate storage");

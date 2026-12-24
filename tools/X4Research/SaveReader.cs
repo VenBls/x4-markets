@@ -27,6 +27,10 @@ internal sealed class Station(string id, string code, string owner, string secto
     public string Owner { get; } = owner;
     public string Sector { get; } = sector;
     public string State { get; } = state;
+    public string? Host { get; init; }
+    public bool Contested { get; init; }
+    public double? SpawnTime { get; init; }
+    public double? AttackTime { get; init; }
     public string? Product { get; set; }
     public int Modules { get; set; }
     public List<string> ProductionStates { get; } = [];
@@ -93,6 +97,8 @@ internal sealed class World
         var save = new World();
         int sd = -1, sectorDepth = -1;
         string sector = "", entryType = "";
+        string? host = null;
+        bool contested = false;
         Station? st = null;
         var path = new string[256];
         while (r.Read())
@@ -124,7 +130,7 @@ internal sealed class World
             if (path[1] != "universe") continue;
             context?.Visit(r);
             if (d <= sd) { sd = -1; st = null; }
-            if (d <= sectorDepth) { sectorDepth = -1; sector = ""; }
+            if (d <= sectorDepth) { sectorDepth = -1; sector = ""; host = null; contested = false; }
             if (tag == "component")
             {
                 var cls = r["class"];
@@ -132,13 +138,18 @@ internal sealed class World
                 if (cls == "sector")
                 {
                     sector = r["macro"] ?? "";
+                    host = r["owner"];
+                    contested = r["contested"] is "1" or "true";
                     sectorDepth = d;
                     save.Sectors++;
                 }
                 else if (cls == "station")
                 {
                     if (r["id"] is not string id || id == "") { save.MissingStationId++; continue; }
-                    st = new Station(id, r["code"] ?? "", r["owner"] ?? "", sector, r["state"] ?? "");
+                    st = new Station(id, r["code"] ?? "", r["owner"] ?? "", sector, r["state"] ?? "") {
+                        Host = host, Contested = contested, SpawnTime = Number(r,"spawntime"),
+                        AttackTime = Number(r,"attacktime")
+                    };
                     save.Stations.Add(id, st);
                     sd = d;
                 }

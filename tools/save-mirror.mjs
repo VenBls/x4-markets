@@ -37,7 +37,8 @@ export function mirror(prefix,mode,seed=111,delay=0){
     sites:[r.code],tape:[[0,histories.get(r.code).ask[0],histories.get(r.code).stock[0]]]}));
   const {makeWorld}=createSandbox(xml,assert);
   const world=makeWorld({firms},false,seed,c=>{
-    c.player.age=delay;
+    // Midgame windows must not receive the special new-universe price filter.
+    c.player.age=Math.floor(meta.start??0)+delay;
     for(const s of c.world.sites){
       const template=s.productions[0];
       // Module states are endpoint observations, not minute histories.
@@ -61,7 +62,7 @@ export function mirror(prefix,mode,seed=111,delay=0){
     world.step();
     assert.equal(world.x.$Minute,m);
   }
-  return {world,step,end,sites:feed.length,version:meta.version};
+  return {world,step,end,sites:feed.length,version:meta.version,start:meta.start??0};
 }
 
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
@@ -74,9 +75,9 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
     }
   }else{
     assert.ok(Number.isSafeInteger(+minutes)&&+minutes>0);
-    const start=performance.now(),{world:w,step,end,sites,version}=mirror(prefix,mode,+seed);
+    const start=performance.now(),{world:w,step,end,sites,version,start:origin}=mirror(prefix,mode,+seed);
     const fd=openSync(out,'w'),log=row=>writeSync(fd,JSON.stringify(row)+'\n');
-    const header={mode,end,sites,version,seed:+seed,minutes:+minutes,
+    const header={mode,end,sites,version,origin,seed:+seed,minutes:+minutes,
       assets:w.book().map(s=>[s.$code,s.$kind,s.$ware?.id])};
     log(header);
     for(let m=0;m<=+minutes;m++){

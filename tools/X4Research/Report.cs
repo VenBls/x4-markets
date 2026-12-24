@@ -99,4 +99,33 @@ internal static class Report
         };
     }
     public static object Candidates(World w) => w.Candidates.OrderBy(s=>s.Code, StringComparer.Ordinal).Select(s=>Primary(w,s));
+
+    // End-state attributes only. They do not prove a prior owner or annexation.
+    public static object Footprints(World w) => w.Stations.Values
+        .Where(s=>s.Owner is not ("" or "player" or "ownerless"))
+        .Select(s=>new {s.Code,s.Owner,s.Sector,s.Host,s.Contested,s.SpawnTime,
+            s.AttackTime,s.State,s.Product,s.IsCandidate,s.Modules});
+
+    // Sensitivity analysis only. Do not override vanilla originalproduct.
+    // Restrict inferred products to single-output producers with recorded asks.
+    public static IEnumerable<object> Unlabelled(World w)
+    {
+        var production = w.Cargo.Where(pair=>pair.Value.Any(o=>o.Kind=="produce" && o.Time<=w.Time))
+            .ToLookup(pair=>pair.Key.Owner,pair=>pair.Key.Ware);
+        foreach(var s in w.Stations.Values.OrderBy(s=>s.Code,StringComparer.Ordinal))
+        {
+            if(s.Product is not null || s.Owner is "" or "player" or "ownerless" ||
+               s.State is not ("" or "operational") || s.Modules==0 || s.ProductionStates.Count==0 ||
+               s.Code.Length==0 || !(s.SpawnTime>0)) continue;
+            var products=production[s.Id].ToArray();
+            if(products.Length!=1)continue;
+            var product=products[0];
+            if(!w.Asks.TryGetValue((s.Id,product),out var asks) ||
+               !asks.Any(o=>o.PriceRaw>0 && o.Time<=w.Time))continue;
+            var cargo=w.Cargo[(s.Id,product)];
+            yield return new {s.Code,s.Owner,s.SpawnTime,product,s.Modules,s.ProductionStates,
+                cargoHistory=cargo.OrderBy(o=>o.Time).Select(o=>new {o.Time,o.T2,o.V,o.V2,o.Kind}),
+                askHistory=asks.OrderBy(o=>o.Time).Select(o=>new {o.Time,o.T2,o.PriceRaw,o.Price2Raw})};
+        }
+    }
 }
