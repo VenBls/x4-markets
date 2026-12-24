@@ -1,6 +1,6 @@
 # X4 Markets - Exchange
 
-[简体中文](README.md) · **English** · [Steam Workshop 1.22 HF](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=english) · [Source: 2.00 RC1 development build](docs/finance-rc200.md)
+[简体中文](README.md) · **English** · [Steam Workshop 1.22 HF](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=english) · [2.00 RC5 test status (Chinese)](docs/finance-rc5-status.md)
 
 <!-- workshop:start -->
 A shipyard has twenty hulls on order and no Hull Parts. Do you back the supplier, short the shipyard or deliver the missing cargo yourself?
@@ -48,7 +48,9 @@ As of 1.20, X4’s top menu stays visible on every exchange page. Click Map to c
 
 ![Three-column trading desk in X4 1.17](docs/gallery/trading-117.jpg)
 
-## Testing the 2.00 RC1 development build
+## Testing the 2.00 RC5 development build
+
+RC5 changes how factory quotes affect stocks and futures. Base commission is now 0.05% per side. Futures reversals, small-faction currencies and low index volatility still need testing. See the [status and in-game checklist](docs/finance-rc5-status.md) in Chinese.
 
 **Release candidate for local testing.** Production still counts without a sell offer. Expand Company details to see the trial valuation, a pro forma issue and a four-report dividend estimate. Check the trading hours section in Help for sampling gaps. Trial dividends never credit your balance.
 
@@ -66,7 +68,7 @@ For an Argon Hull Parts or Energy Cells company, open **Company → Expand → L
 
 Open **Station ledger → Forecast** for a one-game-hour outlook on output, sustainable deliveries and material margin. Allow at least 80 game minutes of continuous observations. The pilot checks base batches against stock flows and lists potential yard purchases separately. See the [M5 checks](docs/finance-validation.md#m5) in Chinese.
 
-**Use a separate test save.** With X4 closed, run `./tools/package-exchange.ps1` in PowerShell 7.2 or later. Unzip `dist/x4m_exchange-research.zip` into the game's `extensions` directory. Check for `extensions/x4m_exchange/content.xml`. Enable just one copy of **X4 Markets - Exchange**, restart X4 and check for **2.00 RC1** on the trading desk. To roll back, restore the previous version and the save you made before testing. The diagnostic probe is separate from the exchange.
+**Use a separate test save.** With X4 closed, run `./tools/package-exchange.ps1` in PowerShell 7.2 or later. Unzip `dist/x4m_exchange-research.zip` to a temporary folder. Back up any previous manual installation outside the game. Copy the extracted `x4m_exchange` folder to `extensions/x4m_exchange_rc` to keep Workshop files separate. Enable only the manual copy, restart X4 and check for **2.00 RC5** on the trading desk. To roll back, restore the previous version and the save you made before testing. The diagnostic probe is separate from the exchange.
 
 The [player guide](extension/README.md) and [model notes](docs/market-118.md) cover trading hours, settlement, credit and the simulation in Chinese. [Release preparation](docs/release-workshop.md) explains how the Workshop text is generated from these two READMEs.
 
