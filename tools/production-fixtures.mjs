@@ -110,3 +110,33 @@ export function forecastExample(makeWorld,disabled=false){
   w.step(5);w.cmd('scope',1);
   return w;
 }
+
+// Four hourly reports with actual order prices and observed material quotes.
+// One sale and one matched production completion per hour, no simulated cash.
+export function distributionExample(makeWorld){
+  const w=makeWorld(null,false,111,c=>{
+    const a=plant(c);
+    for(const site of c.world.sites)
+      if(site!==a&&site.trueowner===a.trueowner&&site.originalproduct===a.originalproduct)site.isknown=false;
+  });
+  const a=w.book()[0].$sites[0],good=w.ware.hullparts;
+  w.request('deposit',{$amount:10000000});
+  w.request('confirm',{$confirmop:'deposit',$confirmamount:10000000});
+  w.trade('buy',{$qty:10});
+  for(let i=0;i<4;i++){
+    const event={object:a,param:a.productions[0],param2:good,param3:false};
+    w.emit('event_object_production_started',event);
+    w.step(14);
+    w.player.age+=60;
+    w.emit('event_object_production_finished',event);
+    a.cargo.hullparts.count+=294;
+    w.runCue('Clock');
+    const param=w.tradeOrder(a,w.world.yards[1],good,{unitprice:25000,transferredamount:294});
+    w.emit('event_trade_completed',{param});
+    w.emit('event_trade_completed',{param});
+    a.cargo.hullparts.count-=294;
+    w.step(45);
+  }
+  w.cmd('open');
+  return w;
+}

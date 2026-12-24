@@ -1,5 +1,7 @@
 # 游戏内交易所 · 实现、证据和验收
 
+> 当前候选版见 [2.00 RC1 试验与实机检查表](finance-rc200.md)。下方 1.29 记录保留为基线。
+
 > [开发计划](finance-handoff.md)以 1.21 为基线。1.29 的估值与清算变动、离线证据、待核条件和回退步骤见 [M6～M9 验收记录](finance-acceptance.md)。本阶段只检查默认游戏包，网页迁移排在游戏验收后。
 
 [玩法设计](player-exchange.md) · [扩展说明](../extension/README.md) · [打包脚本](../tools/package-exchange.ps1) · [本机基础证据](evidence.md) · [v1.11 数据、定价与信用口径](market-111.md)

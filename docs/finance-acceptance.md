@@ -15,7 +15,7 @@
 
 ## M6 · 估值证据
 
-[FinanceShadows](../extension/x4m_exchange/md/x4m_exchange.xml#L6195) 只合并试点内可见且有估值资料的站。账面代理 B 取设施价值与期初库存参考额。增量 G 使用相同路线的每小时材料贡献与目录基准之差。暂不把工厂挂价、库存涨落、谣言直接记成净利润。试算权益为 B + 4 × G。同一组站点沿用首个有效正式价与权益之比。样本组成或股本变动时重新锚定，保留最近 120 个同口径配对样本。失联沿用旧值或隐藏，非正权益进入审查，不进行除零运算。
+[FinanceShadows](../extension/x4m_exchange/md/x4m_exchange.xml#L6206) 只合并试点内可见且有估值资料的站。账面代理 B 取设施价值与期初库存参考额。增量 G 使用相同路线的每小时材料贡献与目录基准之差。暂不把工厂挂价、库存涨落、谣言直接记成净利润。试算权益为 B + 4 × G。同一组站点沿用首个有效正式价与权益之比。样本组成或股本变动时重新锚定，保留最近 120 个同口径配对样本。失联沿用旧值或隐藏，非正权益进入审查，不进行除零运算。
 
 | 用例 | 观察到的结果 | 范围 |
 |---|---|---|
@@ -28,7 +28,7 @@
 
 ## M7 · 登记、清算和迁移
 
-[登记与对手账](../extension/x4m_exchange/md/x4m_exchange.xml#L2803) · [成交](../extension/x4m_exchange/md/x4m_exchange.xml#L3085) · [可提额度](../extension/x4m_exchange/md/x4m_exchange.xml#L3697)
+[登记与对手账](../extension/x4m_exchange/md/x4m_exchange.xml#L2806) · [成交](../extension/x4m_exchange/md/x4m_exchange.xml#L3088) · [可提额度](../extension/x4m_exchange/md/x4m_exchange.xml#L3700)
 
 | 用例 | 结果与限制 |
 |---|---|

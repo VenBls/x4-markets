@@ -1,5 +1,7 @@
 # 附录 B · 财务重构的样本、实验与验收手册
 
+> 当前候选版见 [2.00 RC1 试验与实机检查表](finance-rc200.md)。下方 1.29 记录保留为基线。
+
 [交接计划书](finance-handoff.md) · [模型规范](finance-model.md) · [工程验证](exchange-engineering.md) · [研究工具用法](development.md)
 
 **1.29 开发版 · [M6～M9 离线记录、测试步骤与未通过项](finance-acceptance.md)**。历史缺陷使用 1.21 原脚本重现。1.29 单独复核 R1～R3 和试点限制。X4 原生事件与存读档仍需核验。

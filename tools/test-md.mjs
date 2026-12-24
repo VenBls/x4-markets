@@ -4,7 +4,7 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import assert from 'node:assert/strict';
 const target=new URL('../extension/x4m_exchange/md/x4m_exchange.xml',import.meta.url);
 import {createSandbox} from './md-sandbox.mjs';
-import {plant,reportExample,supplyExample,forecastExample} from './production-fixtures.mjs';
+import {plant,reportExample,supplyExample,forecastExample,distributionExample} from './production-fixtures.mjs';
 import {observationTests,observationExample} from './observation-fixtures.mjs';
 import {machineFixture} from './machine-fixture.mjs';
 const {makeWorld,cache}=createSandbox(readFileSync(target,'utf8'),assert);
@@ -1606,6 +1606,7 @@ if(process.argv.includes('--fixture')){
   const emit=(file,w)=>writeFileSync(new URL(file+'.lua',out),'return '+lua(w.packet())+'\n');
   emit('observation',observationExample(makeWorld));
   emit('statement',reportExample(makeWorld));
+  emit('distribution',distributionExample(makeWorld));
   emit('supply',supplyExample(makeWorld));
   emit('forecast',forecastExample(makeWorld));
   const trial=makeWorld(null,false,111,c=>{

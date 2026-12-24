@@ -86,7 +86,12 @@ console.log('1.17 upgrade OK · real previous script, menu-first and timer-first
  // Before that boundary the legacy tape must match. Then verify each cent
  // of the NAV difference at the current price, and repeat the same migration.
 const v118='4dceceb0fe82d5d6e585793246930d18a3ab2627';
-for(const [version,revision] of [[118,v118],[120,"963c35ca2d1fd9f9630f11bab0e2d2367ec52b26"]]){
+for(const [version,revision] of [
+  [118,v118],[120,"963c35ca2d1fd9f9630f11bab0e2d2367ec52b26"],
+  // The 1.22 Workshop font hotfix shipped the unchanged 1.21 MD.
+  ['122 HF',"788f25b6ac57a3a654bfe19db595d01ba0dd76e7"],
+  [129,"2f16dba7880538642f79f1c30c442c333220dc4e"]
+]){
 let last;
 try {
   last=execFileSync('git',['show',revision+':'+file],{cwd:root,encoding:'utf8',stdio:['ignore','pipe','pipe']});
@@ -94,7 +99,7 @@ try {
   console.log('Skipped '+version+' price comparison. Release history unavailable.');
 }
 if(last){
-  assert.ok(last.includes('version='+version));
+  assert.ok(last.includes('version='+(version==='122 HF'?121:version)));
   for(const zeroEqualsNull of [false,true]){
     const old=createSandbox(last,assert,{zeroEqualsNull});
     const current=createSandbox(source,assert,{zeroEqualsNull});

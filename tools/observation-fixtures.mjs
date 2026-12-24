@@ -55,7 +55,7 @@ export function observationTests(test,xml){
       assert.equal(record(w,a).$last.$bidOpenMissing,'noPositiveOffer');
       const view=w.packet().$observation;
       assert.deepEqual([view.$sites,view.$quoted,view.$modules,view.$stock,view.$covered],[3,2,3,1500,180]);
-      assert.equal(s.$modules,2); // 1.21 pricing inputs stay isolated.
+      assert.equal(s.$modules,3); // RC1 counts operating modules even without asks.
       a.sellprice.hullparts=20000;w.step();
       assert.equal(firm(w).$quoted.length,3);
       assert.equal(record(w,a).$buckets[0].$running,180);

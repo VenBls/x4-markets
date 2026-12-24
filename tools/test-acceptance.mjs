@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {createSandbox} from './md-sandbox.mjs';
-import {plant,forecastExample} from './production-fixtures.mjs';
+import {plant,forecastExample,distributionExample} from './production-fixtures.mjs';
 const file='extension/x4m_exchange/md/x4m_exchange.xml';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const xml=read(file), tapes=JSON.parse(read('evidence/desk-replay.json')).tapes;
@@ -246,6 +246,60 @@ for(const zeroEqualsNull of [false,true]){
     assert.equal(v.$raw,v.$book+4*(v.$earn-v.$normal));
     assert.ok(v.$fair<v.$trial&&v.$earnMove<0);
     console.log('V03 minute',v.$minute,'official/trial/fair in ct',v.$official,v.$trial,v.$fair.toFixed(2));
+  }
+  {
+    const prices=[];
+    for(const missing of [true,false]){
+      const w=makeWorld(null,false,111,c=>{
+        for(const s of c.world.sites)if(s.cargo.hullparts)s.cargo.hullparts.target=1000;
+      });
+      w.step();
+      const leg=w.book()[0],site=leg.$sites[1],prior=leg.$price;
+      if(missing)site.sellprice.hullparts=0;
+      else site.isoperational=false;
+      w.step();
+      prices.push([leg.$lastN,leg.$modules,leg.$price-prior]);
+    }
+    assert.deepEqual(prices,[[2,3,0],[2,2,-150]]);
+    const issues=[111,222].map(seed=>{
+      const w=makeWorld(null,false,seed,fixture);
+      w.step();w.cmd('open');
+      const v=w.packet().$shadow;
+      assert.equal(v.$issueUnits,610666);
+      assert.equal(v.$intrinsic,v.$issuePrice);
+      assert.equal(v.$trial,v.$official);
+      return v.$issuePrice;
+    });
+    assert.equal(issues[0],issues[1]);
+  }
+  {
+    let w=distributionExample(makeWorld);
+    const initial=compare(w),audit=structuredClone(w.packet().$audit);
+    assert.equal(audit.$samples,241);assert.equal(audit.$gaps,0);
+    const d=w.packet().$distribution;
+    assert.equal(d.$status,'cash');assert.equal(d.$paid,0);
+    assert.deepEqual([d.$margin,d.$per,d.$amount,d.$mine],[6692960,66,1980000,660]);
+    assert.equal(d.$ex,w.book()[0].$price-66);
+    assert.equal(w.packet().$financial.$latest.$matchedOutput,294);
+    w=resumeWorld(w);w.runCue('WebReload');w.cmd('open');w.cmd('open');
+    assert.deepEqual(w.packet().$distribution,d);assert.deepEqual(compare(w),initial);
+    assert.deepEqual(w.packet().$audit,audit);
+    const archive=w.x.$Finance.$statements.$archive[1];
+    const r=archive.at(-1).$data;
+    for(const [k,n,why] of [['$sellPriced',100,'pricing'],['$unmatchedStock',1,'inventory'],['$start',0,'boundary'],['$materialsCt',50000000,'loss']]){
+      const old=r[k];r[k]=n;w.cmd('open');
+      assert.equal(w.packet().$distribution.$status,why);
+      assert.equal(w.packet().$distribution.$per,undefined);
+      if(old===undefined)delete r[k];else r[k]=old;
+    }
+    const a=w.book()[0].$sites[0];a.isknown=false;w.cmd('open');
+    assert.equal(w.packet().$distribution,undefined);assert.equal(w.packet().$shadow,undefined);
+    a.isknown=true;w.player.age+=600;w.runCue('Clock');w.cmd('open');
+    assert.equal(w.packet().$audit.$gaps,1);
+    assert.equal(w.packet().$audit.$longest,600);
+    assert.equal(w.packet().$distribution?.$per,undefined);
+    assert.equal(w.world.transfers.length,1);
+    console.log('2.00 RC1: R4, deterministic issue, 4h production and dividend gate, reload, gap and visibility passed.');
   }
   let old;
   try{old=createSandbox(legacy(),assert,{zeroEqualsNull})}catch(err){

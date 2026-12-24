@@ -354,7 +354,7 @@ local function board(d,region,seat)
 end
 local function header(t,d)
   local r=row(t,true,shade.low)
-  text(r,1,2,L("星海交易所  1.29"),shade.aqua,"center",nil,true)
+  text(r,1,2,L("星海交易所  2.00 RC1"),shade.aqua,"center",nil,true)
   for i,label in ipairs(tabs) do
     local index=i
     local x=3+(i-1)*2
@@ -1733,10 +1733,38 @@ local function issuerFacts(rows,s,d,region)
     elseif trial.trial then
       local label=trial.status=="stale" and L("沿用上次估值") or trial.status=="assets" and L("仅资产") or L("材料情景")
       fact(rows,label.."  "..L("试算价 ")..cash(trial.trial)..L("   参考值 ")..cash(trial.fair).." Cr",shade.aqua)
+      if trial.minute then
+        local spread=(trial.fair or 0)>0 and fmt("%+.2f%%",100*(s.price/trial.fair-1)) or L("—")
+        fact(rows,L("估值截至 ")..stamp(trial.minute)..L("    市价偏离参考值 ")..spread,shade.soft)
+      end
+      if trial.issueUnits then
+        fact(rows,L("假设新发 ")..group(trial.issueUnits)..L(" 股    发行价 ")..cash(trial.issuePrice).." Cr",shade.soft)
+        fact(rows,L("同股本当前价值 ")..cash(trial.intrinsic)..L(" Cr    仅计已发现样本"),shade.soft)
+      end
       if trial.assetMove then
         fact(rows,L("资产变动 ")..cash(trial.assetMove,true)..L("   经营 ")..cash(trial.earnMove,true)..L("   市场 ")..cash(trial.otherMove,true),shade.soft)
       end
+      if trial.phase=="paused" then
+        fact(rows,L("休市或停牌，参考值更新，试算价不动。"),shade.gold)
+      elseif trial.prior and trial.aim then
+        fact(rows,L("试算变动 ")..cash(trial.trial-trial.prior,true)..L("    其中限幅与取整 ")..cash(trial.limitMove,true),shade.soft)
+      end
       fact(rows,L("试算不参与成交。未计入未核实的事件溢价。"),shade.soft)
+    end
+  end
+  local review=d.distribution
+  if type(review)=="table" then
+    local reasons={boundary=L("成员或时间不连续"),inventory=L("库存或内部交付未核平"),
+      pricing=L("成交价或成本缺失"),loss=L("材料贡献非正"),shares=L("股本待核"),
+      cash=L("净利和现金待核"),rounding=L("每股不足一分"),review=L("除息价格待核")}
+    fact(rows,L("派息试算  ")..group(review.reports).."/4  "..(reasons[review.status] or L("等待连续四份小时报表")),shade.gold)
+    if review.margin then
+      fact(rows,L("四期材料贡献 ")..cash(review.margin,true)..L(" Cr    未扣其他费用"),shade.soft)
+    end
+    if review.ex then
+      fact(rows,L("假设分配贡献的 30%    每股 ")..cash(review.per).." Cr",shade.aqua)
+      fact(rows,L("当前持股试算 ")..cash(review.mine)..L("    理论除息价 ")..cash(review.ex).." Cr",shade.soft)
+      fact(rows,L("仅按可见样本推算，不入账、不调整委托。"),shade.gold)
     end
   end
   if s.network then
@@ -2767,6 +2795,10 @@ local function help(t,d)
     explain(L("玩家上市"),L("维持生产、偿清贷款、积累净值与信用。在「申购与上市」查看具体条件并申请发行。"))
   else
     topic(L("各交易所按游戏时间错峰开市"))
+    if d and type(d.audit)=="table" then
+      local a=d.audit
+      explain(L("采样诊断"),L("累计采样 ")..group(a.samples)..L("    跳时 ")..group(a.gaps)..L("    最近间隔 ")..group(a.last)..L(" 秒    最长 ")..group(a.longest)..L(" 秒"))
+    end
     explain(L("刷新"),L("每 60 个游戏秒采样。暂停时停表，SETA 下加快。每小时开市 45 分钟，休市 15 分钟。"))
     explain(L("开局"),L("前 15 分钟减弱工厂集中铺货的影响，到第 45 分钟逐步恢复。"))
     explain(L("涨跌停"),L("个股每轮最多涨跌 3%，每段相对前收限 ±10%。涨停暂停追多，跌停暂停追空。"))

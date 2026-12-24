@@ -2118,7 +2118,7 @@
                   <set_value name="$Obs.$omitted" operation="add"/>
                 </do_elseif>
               </do_if>
-              <!-- Preserve the 1.21 pricing sample, including its quote filter. -->
+              <!-- RC1: an absent ask is not a loss of productive capacity. -->
               <do_if value="$Offer gt 0Cr">
                 <append_to_list name="$Quoters" exact="$Site"/>
                 <do_if value="not $S.$quoters.indexof.{$Site}"><set_value name="$Comparable" exact="false"/></do_if>
@@ -2141,9 +2141,12 @@
                 </do_if>
                 <do_if value="$Site.hastradesubscription"><set_value name="$Known" operation="add"/></do_if>
                 <include_actions ref="ObserveSite"/>
+              </do_if>
+              <do_if value="$Offer gt 0Cr or not @Exchange.$QuotedOnly">
+                <do_if value="not ($Offer gt 0Cr) and not $ObserveHere"><set_value name="$LinesHere" exact="@$Site.productions"/></do_if>
                 <do_for_each in="if $LinesHere != null then $LinesHere else []" name="$M">
                   <do_if value="@$M.products.{$Product}.exists">
-                    <include_actions ref="ObserveInputs"/>
+                    <do_if value="$Offer gt 0Cr"><include_actions ref="ObserveInputs"/></do_if>
                     <set_value name="$Modules" operation="add"/>
                     <do_if value="$M.isproducing"><set_value name="$Running" operation="add"/></do_if>
                     <do_if value="$M.iswaitingforresources"><set_value name="$Blocked" operation="add"/></do_if>
@@ -4914,6 +4917,9 @@
           <set_value name="$Packet.$clearing" exact="table[$enterprise=Exchange.$Clearing.$enterprise,$due=Exchange.$Clearing.$arrears,$unpaid=Exchange.$Clearing.$unpaid]"/>
         </do_if>
         <set_value name="$Packet.$xen" exact="Exchange.$Xnews"/>
+        <do_if value="Exchange.$Finance.$audit? and not @Exchange.$FinanceOff">
+          <set_value name="$Packet.$audit" exact="Exchange.$Finance.$audit"/>
+        </do_if>
         <set_value name="$Packet.$positions" exact="Exchange.$Positions"/>
         <set_value name="$Packet.$fills" exact="Exchange.$Fills"/>
         <set_value name="$Packet.$float" exact="Exchange.$Float"/>
@@ -5170,7 +5176,7 @@
         <include_actions ref="Targets"/>
         <include_actions ref="ProcessTick"/>
         <set_value name="Exchange.$Quotes113" exact="true"/>
-        <debug_text filter="general" chance="100" context="false" text="'X4M|READY|game=%s|assets=%s|version=129'.[player.age,Exchange.$Book.count]"/>
+        <debug_text filter="general" chance="100" context="false" text="'X4M|READY|game=%s|assets=%s|version=200'.[player.age,Exchange.$Book.count]"/>
       </actions>
       <cues>
         <cue name="Observers" namespace="this" checktime="1s" checkinterval="5s">
@@ -5569,6 +5575,11 @@
           <set_value name="$Obs.$through" exact="player.age"/>
           <set_value name="$Obs.$seconds" exact="((player.age - $Obs.$from) / 1s)f"/>
           <set_value name="$Obs.$gap" exact="$Obs.$seconds gt 0 and (Exchange.$Minute != $Obs.$minute + 1 or $Obs.$seconds gt 65)"/>
+        <do_if value="not $Obs.$audit?"><set_value name="$Obs.$audit" exact="table[$samples=0L,$gaps=0L,$longest=0.0,$last=0.0]"/></do_if>
+        <set_value name="$Obs.$audit.$samples" operation="add"/>
+        <set_value name="$Obs.$audit.$last" exact="$Obs.$seconds"/>
+        <set_value name="$Obs.$audit.$longest" exact="[$Obs.$seconds,$Obs.$audit.$longest].max"/>
+        <do_if value="$Obs.$gap"><set_value name="$Obs.$audit.$gaps" operation="add"/></do_if>
           <set_value name="$Obs.$minute" exact="Exchange.$Minute"/>
           <set_value name="$PriorFirms" exact="$Obs.$firms"/>
           <set_value name="$Obs.$firms" exact="table[]"/>
@@ -6235,6 +6246,7 @@
               <set_value name="$M6Now.$status" exact="if $M6Now.$covered then 'scenario' else 'assets'"/>
               <do_if value="not $M6Same or not $M6Track.$base?">
                 <set_value name="$M6Track.$base" exact="$M6Now.$raw"/>
+                <remove_value name="$M6Track.$session"/>
                 <set_value name="$M6Track.$anchor" exact="$M6Now.$official"/>
                 <set_value name="$M6Track.$keys" exact="$M6Keys"/>
                 <set_value name="$M6Track.$close" exact="$M6Now.$official"/>
@@ -6259,7 +6271,15 @@
         <set_value name="$M6Prior" exact="if $M6Same then $M6Prev.$trial else $M6Now.$official"/>
         <set_value name="$M6Scale" exact="($M6Track.$anchor)f / $M6Track.$base"/>
         <set_value name="$M6Now.$fair" exact="if $M6Same then $M6Now.$raw * $M6Scale else $M6Prior"/>
+        <!-- Parallel, non-tradable new issue at about 100 Cr. Never
+             rewrite outstanding shares or the legacy compatibility scale. -->
+        <set_value name="$IssueUnits" exact="[1L,($M6Track.$base / 10000.0 + 0.5)L].max"/>
+        <set_value name="$M6Now.$issueUnits" exact="$IssueUnits"/>
+        <set_value name="$M6Now.$issuePrice" exact="$M6Track.$base / ($IssueUnits)f"/>
+        <set_value name="$M6Now.$intrinsic" exact="$M6Now.$raw / ($IssueUnits)f"/>
+        <set_value name="$M6Now.$prior" exact="$M6Prior"/>
         <set_value name="$M6Now.$trial" exact="$M6Prior"/>
+        <set_value name="$M6Now.$phase" exact="if not $M6Same then 'anchor' else if not $M6Leg.$active or not Exchange.$Regions.{$M6Leg.$venue}.$open then 'paused' else 'active'"/>
         <set_value name="$M6Now.$assetMove" exact="if $M6Same then ($M6Now.$book - $M6Prev.$book) * $M6Scale else 0.0"/>
         <set_value name="$M6Now.$earnMove" exact="if $M6Same then ($M6Now.$extra - $M6Prev.$extra) * $M6Scale else 0.0"/>
         <do_if value="$M6Same and $M6Leg.$active and Exchange.$Regions.{$M6Leg.$venue}.$open">
@@ -6269,8 +6289,11 @@
           </do_if>
           <set_value name="$M6Aim" exact="$M6Prior + 0.129449437 * ($M6Now.$fair - $M6Prior)"/>
           <set_value name="$M6Bound" exact="[[0.97 * $M6Prior,0.90 * $M6Track.$close,1000.0,$M6Aim].max,1.03 * $M6Prior,1.10 * $M6Track.$close,50000.0].min"/>
+          <set_value name="$M6Now.$aim" exact="$M6Aim"/>
+          <set_value name="$M6Now.$bandMove" exact="$M6Bound - $M6Aim"/>
           <set_value name="$M6Now.$trial" exact="[[($M6Bound + 0.5)L,($M6Prior * 1.03)L,($M6Track.$close * 1.10)L].min,$M6Prior - ($M6Prior * 0.03)L,$M6Track.$close - ($M6Track.$close * 0.10)L].max"/>
         </do_if>
+        <set_value name="$M6Now.$limitMove" exact="if $M6Now.$aim? then $M6Now.$trial - $M6Now.$aim else 0.0"/>
         <set_value name="$M6Now.$otherMove" exact="$M6Now.$trial - $M6Prior - $M6Now.$assetMove - $M6Now.$earnMove"/>
       </actions>
     </library>
@@ -6778,7 +6801,7 @@
 
     <library name="FinanceFields" purpose="include_actions">
       <actions>
-        <set_value name="$M3Fields" exact="['$received','$sent','$transferIn','$transferOut','$paired','$sold','$sellPriced','$sellEstimated','$soldCt','$sellEstCt','$costed','$materialsCt','$purchased','$buyPriced','$buyEstimated','$buyCt','$buyEstCt','$unlinked','$opening','$closing','$balanced','$capitalCt','$funded','$proxyCt','$valued']"/>
+        <set_value name="$M3Fields" exact="['$received','$sent','$matchedOutput','$unmatchedStock','$transferIn','$transferOut','$paired','$sold','$sellPriced','$sellEstimated','$soldCt','$sellEstCt','$costed','$materialsCt','$purchased','$buyPriced','$buyEstimated','$buyCt','$buyEstCt','$unlinked','$opening','$closing','$balanced','$capitalCt','$funded','$proxyCt','$valued']"/>
       </actions>
     </library>
 
@@ -6816,6 +6839,15 @@
             <include_actions ref="FinanceAccumulate"/>
             <do_if value="$Sample.$flow.$amounts?">
               <set_value name="$M3From" exact="$Sample.$flow.$amounts"/>
+              <include_actions ref="FinanceAccumulate"/>
+            </do_if>
+            <!-- Reconcile each sampled interval before grouping. A stock
+                 surplus in one station cannot cancel a shortage elsewhere. -->
+            <do_if value="$Sample.$residual? and ($Sample.$residual != 0 or @$Sample.$flow.$finishes gt 0 or @$Sample.$flow.$unpaired gt 0)">
+              <set_value name="$M3From" exact="table[$unmatchedStock=1]"/>
+              <do_if value="$Sample.$residual gt 0 and @$Sample.$flow.$finishes gt 0 and not @$Sample.$flow.$unpaired and @$Sample.$plan.$routes.count == 1 and not @$Sample.$plan.$unknown and $Sample.$residual == ($Sample.$flow.$finishes)L * $Sample.$plan.$routes.{1}.$out">
+                <set_value name="$M3From" exact="table[$matchedOutput=$Sample.$residual]"/>
+              </do_if>
               <include_actions ref="FinanceAccumulate"/>
             </do_if>
             <do_if value="not $Sample.$residual? or not @$M3Prev.$balanced">
@@ -6893,6 +6925,63 @@
       </actions>
     </library>
 
+    <!-- Read-only distribution stress test. The four most recent completed
+         statements must refer to the same, still-disclosable reporting group.
+         Material contribution is NOT confirmed earnings or distributable cash. -->
+    <library name="FinanceDistribution" purpose="include_actions">
+      <actions>
+        <set_value name="$Review" exact="table[$reports=0,$status='waiting',$sales=0L,$inputs=0L,$paid=0L]"/>
+        <set_value name="$ReviewLeg" exact="Exchange.$Book.{Exchange.$Pick}"/>
+        <set_value name="$ReviewGo" exact="true"/>
+        <set_value name="$ReviewEnd" exact="($Obs.$statements.$start / 1s)f"/>
+        <do_all exact="[$M3History.count,4].min" counter="$HoursBack">
+          <do_if value="$ReviewGo">
+            <set_value name="$Period" exact="$M3History.{$M3History.count + 1 - $HoursBack}"/>
+            <set_value name="$Line" exact="$Period.$data"/>
+            <set_value name="$SameGroup" exact="$Period.$members.count == $M3Allowed.count and not $Line.$skipped"/>
+            <do_for_each in="$Period.$members" name="$Key">
+              <do_if value="not $M3Allowed.indexof.{$Key}"><set_value name="$SameGroup" exact="false"/></do_if>
+            </do_for_each>
+            <do_if value="not $SameGroup or $Line.$finish != $ReviewEnd or $Line.$finish - $Line.$start gt 3665 or $Line.$finish - $Line.$start lt 3600">
+              <set_value name="$Review.$status" exact="'boundary'"/>
+            </do_if>
+            <do_elseif value="@$Line.$invalid or @$Line.$unlinked gt 0 or @$Line.$balanced != $Line.$sites or not $Line.$unexplained? or @$Line.$unmatchedStock gt 0 or $Line.$unexplained != (if $Line.$matchedOutput? then $Line.$matchedOutput else 0L) or (if $Line.$transferIn? then $Line.$transferIn else 0L) != (if $Line.$transferOut? then $Line.$transferOut else 0L)">
+              <set_value name="$Review.$status" exact="'inventory'"/>
+            </do_elseif>
+            <do_elseif value="@$Line.$sold gt 0 and (@$Line.$sellPriced != $Line.$sold or @$Line.$costed != $Line.$sold or not $Line.$soldCt? or not $Line.$materialsCt?)">
+              <set_value name="$Review.$status" exact="'pricing'"/>
+            </do_elseif>
+            <do_else>
+              <set_value name="$Review.$reports" operation="add"/>
+              <set_value name="$ReviewEnd" exact="$Line.$start"/>
+              <do_if value="@$Line.$sold gt 0">
+                <set_value name="$Review.$sales" operation="add" exact="$Line.$soldCt"/>
+                <set_value name="$Review.$inputs" operation="add" exact="$Line.$materialsCt"/>
+              </do_if>
+            </do_else>
+            <set_value name="$ReviewGo" exact="$Review.$status == 'waiting'"/>
+          </do_if>
+        </do_all>
+        <do_if value="$Review.$reports == 4">
+          <set_value name="$Review.$margin" exact="$Review.$sales - $Review.$inputs"/>
+          <do_if value="not $ReviewLeg.$register? or $ReviewLeg.$shares le 0 or $ReviewLeg.$register.$issued != $ReviewLeg.$shares or $ReviewLeg.$register.$funds + $ReviewLeg.$qty gt $ReviewLeg.$shares">
+            <set_value name="$Review.$status" exact="'shares'"/>
+          </do_if>
+          <do_elseif value="$Review.$margin le 0"><set_value name="$Review.$status" exact="'loss'"/></do_elseif>
+          <do_else>
+            <set_value name="$GrossBudget" exact="$Review.$margin * 3L"/>
+            <set_value name="$Budget" exact="(($GrossBudget - ($GrossBudget % 10)) / 10)L"/>
+            <set_value name="$Review.$per" exact="(($Budget - ($Budget % $ReviewLeg.$shares)) / $ReviewLeg.$shares)L"/>
+            <set_value name="$Review.$amount" exact="$Review.$per * $ReviewLeg.$shares"/>
+            <set_value name="$Review.$mine" exact="$Review.$per * $ReviewLeg.$qty"/>
+            <set_value name="$Review.$status" exact="if $Review.$per == 0 then 'rounding' else if $Review.$per ge $ReviewLeg.$price then 'review' else 'cash'"/>
+            <do_if value="$Review.$status == 'cash'"><set_value name="$Review.$ex" exact="$ReviewLeg.$price - $Review.$per"/></do_if>
+          </do_else>
+        </do_if>
+        <set_value name="$Packet.$distribution" exact="$Review"/>
+      </actions>
+    </library>
+
     <!-- Revalidate every contributing member on read. Never export identities. -->
     <library name="FinanceDisclosure" purpose="include_actions">
       <actions>
@@ -6903,6 +6992,9 @@
           </do_if>
         </do_for_each>
         <set_value name="$M3History" exact="@$Obs.$statements.$archive.{Exchange.$Pick}"/>
+        <do_if value="@$M3History.count gt 0 and $M3Allowed.count gt 0 and not $Summary.$boundary">
+          <include_actions ref="FinanceDistribution"/>
+        </do_if>
         <do_for_each in="['$current','$latest']" name="$M3Stage">
           <set_value name="$M3Record" exact="if $M3Stage == '$current' then @$Obs.$firms.{Exchange.$Pick}.$statement else if @$M3History.count gt 0 then $M3History.{$M3History.count} else null"/>
           <do_if value="$M3Record != null">
@@ -6976,11 +7068,11 @@
         <set_value name="$Summary.$used" exact="$CapacityM2.$used"/>
         <set_value name="$Summary.$potential" exact="$CapacityM2.$potential"/>
         <set_value name="$Packet.$observation" exact="$Summary"/>
-        <do_if value="not @Exchange.$ShadowOff and @$Obs.$shadows.{Exchange.$Pick}.$view != null and not $Summary.$boundary">
+        <include_actions ref="FinanceDisclosure"/>
+        <do_if value="not @Exchange.$ShadowOff and @$Obs.$shadows.{Exchange.$Pick}.$view != null and not $Summary.$boundary and $M3Allowed.count == $Summary.$sites">
           <set_value name="$M6Report" exact="$Obs.$shadows.{Exchange.$Pick}.$view"/>
           <do_if value="$M6Report.$sites == $Summary.$sites and $M6Report.$status != 'missing'"><set_value name="$Packet.$shadow" exact="$M6Report"/></do_if>
         </do_if>
-        <include_actions ref="FinanceDisclosure"/>
       </actions>
     </library>
   </cues>

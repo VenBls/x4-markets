@@ -93,7 +93,9 @@ function account(w) {
   };
 }
 function replay(start,after,entry,disabled=false){
-  let w=start.makeWorld(null,false,111,c=>{if(disabled)c.Exchange.$FinanceOff=true});
+  // Replay historical pricing with its quote filter. The changed R4
+  // behavior has its own paired test against the live defaults.
+  let w=start.makeWorld(null,false,111,c=>{c.Exchange.$QuotedOnly=true;if(disabled)c.Exchange.$FinanceOff=true});
   deposit(w);
   w.trade('loan',{$amount:2000000,$term:4});
   w.trade('buy',{$qty:20});
@@ -204,6 +206,6 @@ function parity(){
     }
   }
   console.log(`M1 ${baseline?'1.21 / current':'off / on'} · ${checks} symbol checks across 9A, 9B and 8L, including opening quotes, in both null modes.`);
-  console.log(`M1 parity · on/off${baseline?' and 1.21 upgrades':''}, both null modes and entry paths, two loads, 32 ticks: quotes, logistics, history, orders, portfolio, wallet and RNG agree.`);
+  console.log(`M1 legacy quote-filter parity · on/off${baseline?' and 1.21 upgrades':''}, both null modes and entry paths, two loads, 32 ticks: quotes, logistics, history, orders, portfolio, wallet and RNG agree.`);
 }
 parity();
