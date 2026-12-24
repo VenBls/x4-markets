@@ -6,6 +6,38 @@ const tape=JSON.parse(data('evidence/desk-replay.json')).tapes[0];
 const md=data('extension/x4m_exchange/md/x4m_exchange.xml');
 for(const zeroEqualsNull of [false,true]){
   const {makeWorld,resumeWorld}=createSandbox(md,assert,{zeroEqualsNull});
+  // Hold the commodity average fixed. One repricing and a consensus
+  // repricing are different signals. A stale quote cannot create more P/L.
+  function breadth(all){
+    const sim=makeWorld(tape,false,129,c=>c.player.age=7200);
+    const f=sim.book().find(q=>q.$kind===4&&q.$active&&q.$lastDen>=8&&q.$price>5000);
+    const firms=sim.book().filter(s=>s.$kind===1&&s.$ware===f.$ware);
+    const sites=firms.flatMap(s=>s.$quoters),k=f.$ware.id,base=f.$price;
+    const change=Math.floor(base*.02);
+    assert.equal(sites.length,f.$lastDen);
+    if(all)for(const s of sites)s.sellprice[k]+=change;
+    else sites[0].sellprice[k]+=change*sites.length;
+    sim.step();
+    const jump=f.$price-base,raw=f.$lastRaw;
+    const resumed=resumeWorld(sim);resumed.step(2);
+    const marked=resumed.book()[f.$id-1];
+    assert.equal(marked.$price,base+jump);
+    // Deliberately unwind in different batches. A chain of variable pass-
+    // through multipliers used to manufacture a return on this closed path.
+    const live=resumed.book().filter(s=>s.$kind===1&&s.$ware?.id===k).flatMap(s=>s.$quoters);
+    if(all){
+      live.forEach((s,i)=>{if(i%2)s.sellprice[k]-=change});
+      resumed.step();
+      live.forEach((s,i)=>{if(!(i%2))s.sellprice[k]-=change});
+    }else live[0].sellprice[k]-=change*live.length;
+    resumed.step();
+    assert.equal(marked.$price,base);
+    return {jump,raw};
+  }
+  const isolated=breadth(false),consensus=breadth(true);
+  assert.equal(consensus.raw,isolated.raw);
+  assert.ok(consensus.jump>isolated.jump&&isolated.jump>0);
+  console.log('Equal raw ask, single vs. broad change (ct)',isolated,consensus);
   // Same economy, same supply shock, with and without a mass replenishment.
   // A damaged supplier must still reprice and a withdrawn quote cannot reprice
   // an existing contract just by changing the set of contributors.

@@ -85,7 +85,7 @@ for(const zeroEqualsNull of [false,true]){
     assert.equal(w.x.$Positions.length,0);assert.equal(s.$qty,0);
     assert.equal(s.$price,Math.max(1,Math.trunc(s.$reviewPrice*.05)));
     const net=spot.$qty*s.$price+contract.$margin+(contract.$risk??0)+contract.$side*(contract.$qty*s.$price-contract.$basis)
-      -Math.ceil(spot.$qty*s.$price/1000)-Math.ceil(contract.$qty*s.$price/1000);
+      -Math.ceil(spot.$qty*s.$price/2000)-Math.ceil(contract.$qty*s.$price/2000);
     assert.equal(w.x.$Cash-w.x.$Clearing.$arrears+w.x.$Clearing.$unpaid,cash+net);
     assert.equal(w.player.money,wallet);
     const paid=w.x.$Cash;

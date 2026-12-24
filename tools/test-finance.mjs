@@ -182,6 +182,10 @@ function parity(){
       // Retain the original cross-version parity test with the intentionally
       // changed pricing libraries pinned to the historical model only in this VM.
       let archived=current.replace("10000.0 * ($S.$stock - $Stock) / [$Stock + $S.$stock,200].max","5000.0 * ($S.$stock - $Stock) / [$S.$stock,100].max");
+      // 1.21 charged 10 bp, RC5 charges 5. Match the old rate in the
+      // historical VM only. The current VM is checked separately above.
+      archived=archived.replace(/<set_value name="\$(?:PendingFee|Fee|RemainingCost)"[^>]*% \(?2000[^>]*\/>/g,
+        line=>line.replaceAll('2000','1000'));
       for(const name of ['OpeningDiscovery','OperatingAnchor','PriceBook']){
         const slice=text=>{
           const a=text.indexOf('<library name="'+name+'"'),b=text.indexOf('</library>',a);
@@ -218,13 +222,13 @@ function parity(){
         const expected=replay(old,old,entry);
         assert.deepEqual(replay(historicalPricing,historicalPricing,entry,true),expected);
         assert.deepEqual(replay(old,historicalPricing,entry),expected);
-        // RC4 charges impact on actual fills, so compare upgraded books to
+        // RC5 charges impact on actual fills, so compare upgraded books to
         // each other with the same quotes, not to 1.21 future cash flows.
         assert.deepEqual(replay(old,next,entry),replay(old,next,entry));
       }
     }
   }
-  console.log(`M1 ${baseline?'1.21 controls + RC4 off / on':'off / on'} · ${checks} symbol checks across 9A, 9B and 8L, including opening quotes, in both null modes.`);
+  console.log(`M1 ${baseline?'1.21 controls + RC5 off / on':'off / on'} · ${checks} symbol checks across 9A, 9B and 8L, including opening quotes, in both null modes.`);
   console.log(`M1 legacy quote-filter parity · on/off${baseline?' and 1.21 upgrades':''}, both null modes and entry paths, two loads, 32 ticks: quotes, logistics, history, orders, portfolio, wallet and RNG agree.`);
 }
 parity();

@@ -123,12 +123,12 @@ for(const zeroEqualsNull of [false,true]){
     s.$price+=500;w.trade('bid',{$qty:5,$limit:px});s.$price=px;
     assert.equal(cash(x),total);
     w.step();assert.equal(s.$qty,3);assert.equal(s.$size,2);
-    assert.equal(s.$locked,px*2+Math.ceil(px*2/1000));assert.equal(cash(x),total);
+    assert.equal(s.$locked,px*2+Math.ceil(px*2/2000));assert.equal(cash(x),total);
     w.step();assert.equal(s.$qty,3);assert.equal(s.$order,1);
     w.trade('cancel');const balance=x.$Cash;w.cmd('confirm');
     assert.equal(x.$Cash,balance);assert.equal(x.$Frozen,0);assert.equal(cash(x),total);
     w.trade('sell',{$qty:3});assert.equal(cash(x),total);
-    assert.equal(x.$Cash,10000000-2*Math.ceil(px*3/1000));
+    assert.equal(x.$Cash,10000000-2*Math.ceil(px*3/2000));
   }
   for(const move of [-5,-1,0,1,5]){
     const w=fresh(),x=w.x,s=w.book()[0],price=s.$price,total=cash(x);
@@ -139,7 +139,8 @@ for(const zeroEqualsNull of [false,true]){
     w.trade('short',{$qty:1000,$lev:1000});assert.equal(x.$Positions.length,0);
     for(const site of s.$sites)site.sellprice.hullparts=20000+200*move;
     w.step();assert.equal(x.$Frozen,0);assert.equal(cash(x),total);
-    assert.ok(x.$Wallet.$available<=10000000-2*price);
+    assert.equal(x.$Wallet.$available,10000000-x.$Clearing.$fees);
+    assert.ok(x.$Clearing.$fees>=price);
   }
   for(const side of ['long','short']){
     const w=fresh(),x=w.x,s=w.book()[0],v=x.$Clearing;
@@ -169,14 +170,14 @@ for(const zeroEqualsNull of [false,true]){
     w.request('withdraw',{$amount:amount});w.request('confirm',{$confirmop:'withdraw',$confirmamount:amount});
     assert.equal(w.world.transfers.length,1);assert.equal(cash(x),total);
     const cap=x.$Wallet.$available;
-    assert.equal(cap,10141504); // Includes the adverse sell-side spread after the price shock.
+    assert.equal(cap,10163316); // Includes the adverse sell-side spread after the price shock.
     for(const n of [6000000,cap-6000000]){
       w.request('withdraw',{$amount:n});w.request('confirm',{$confirmop:'withdraw',$confirmamount:n});
       w.cmd('open');
     }
     assert.equal(x.$Wallet.$available,0);
     assert.equal(x.$Personal,0);
-    assert.equal(x.$Cash,35376);
+    assert.equal(x.$Cash,40829);
     assert.equal(cash(x),total-cap);
     deposit(w,10001);assert.equal(x.$Wallet.$available,10001);
     assert.equal(x.$Clearing.$enterprise,2500000);
@@ -299,7 +300,7 @@ for(const zeroEqualsNull of [false,true]){
     assert.equal(w.packet().$audit.$longest,600);
     assert.equal(w.packet().$distribution?.$per,undefined);
     assert.equal(w.world.transfers.length,1);
-    console.log('2.00 RC4: R4, deterministic issue, 4h production and dividend gate, reload, gap and visibility passed.');
+    console.log('2.00 RC5: R4, deterministic issue, 4h production and dividend gate, reload, gap and visibility passed.');
   }
   let old;
   try{old=createSandbox(legacy(),assert,{zeroEqualsNull})}catch(err){

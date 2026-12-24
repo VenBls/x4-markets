@@ -16,7 +16,7 @@ for(const zeroEqualsNull of [false,true]){
   return w;
  };
  // Price 100 Cr. Each bp costs exactly 1 cent per unit.
- const cumulative=n=>14*n+6*Math.max(0,n-100)+16*Math.max(0,n-500)+33*Math.max(0,n-1000);
+ const cumulative=n=>9*n+2*Math.max(0,n-100)+6*Math.max(0,n-500)+12*Math.max(0,n-1000);
  for(const mode of ['buy','long','short']){
   let w=fresh(),s=w.book()[0];
   w.trade(mode,{$qty:1200,$lev:5});
@@ -55,7 +55,7 @@ for(const zeroEqualsNull of [false,true]){
   assert.ok(s);w.cmd('select',s.$id);s.$expiry=w.x.$Minute+1;
   w.step();w.cmd('open');assert.equal(s.$expiring,false);
   s.$spreadBP=10;w.trade('long',{$qty:10,$lev:5});
-  assert.equal(s.$swept,10);assert.ok(w.x.$Positions[0].$paid>=2*Math.ceil(s.$price/100));
+  assert.equal(s.$swept,10);assert.ok(w.x.$Positions[0].$paid>=Math.ceil(s.$price/100)+Math.ceil(s.$price/200));
  }
  function economy(factor){
   const w=makeWorld(tape,false,111,c=>c.player.age=7200);

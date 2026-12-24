@@ -386,10 +386,10 @@ function renderLedger(){
 }
 
 function executionFee(s,price,qty){
-  const base=Math.ceil(price*qty/1000),depth=s.bookDepth||0;
+  const base=Math.ceil(price*qty/2000),depth=s.bookDepth||0;
   if(!depth||s.retired)return base;
   const over=n=>Math.max(0,qty-Math.max(0,Math.floor(n)-(s.swept||0)));
-  return base+Math.ceil(price*(qty*(s.spreadBP||0)+6*over(depth/10)+16*over(depth/2)+33*over(depth))/10000);
+  return base+Math.ceil(price*(qty*(s.spreadBP||0)+2*over(depth/10)+6*over(depth/2)+12*over(depth))/10000);
 }
 function buildOrder(){
   const s=current(),method=$('method').value,limit=method!=='market',selling=!contract&&side===-1;

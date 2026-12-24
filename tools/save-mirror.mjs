@@ -21,7 +21,7 @@ function series(rows,key,key2,end,delay){
     return list[i][0]<=60*m+delay ? (list[i][1]??0) : 0;
   });
 }
-export function mirror(prefix,mode,seed=111,delay=0){
+export function mirror(prefix,mode,seed=111,delay=0,script=xml){
   assert.ok(Number.isInteger(delay)&&delay>=0&&delay<60);
   assert.ok(['hold','cycle','stagger'].includes(mode));
   const meta=load(prefix+'-snapshot'),end=Math.floor((meta.time-delay)/60);
@@ -37,7 +37,7 @@ export function mirror(prefix,mode,seed=111,delay=0){
   assert.equal(histories.size,stations.length);
   const firms=stations.map(r=>({owner:r.owner,product:r.product,good:r.product,
     sites:[r.code],tape:[[0,histories.get(r.code).ask[0],histories.get(r.code).stock[0]]]}));
-  const {makeWorld}=createSandbox(xml,assert);
+  const {makeWorld}=createSandbox(script,assert);
   const world=makeWorld({firms},false,seed,c=>{
     // Midgame windows must not receive the special new-universe price filter.
     c.player.age=Math.floor(meta.start??0)+delay;

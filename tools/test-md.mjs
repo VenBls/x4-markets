@@ -58,12 +58,12 @@ let count=0;
 function charge(s,n,price,used=0){
   const d=s.$bookDepth||0;
   let bp=0,start=0;
-  for(const [end,rate] of [[Math.floor(d/10),0],[Math.floor(d/2),6],[d,22],[Infinity,55]]){
+  for(const [end,rate] of [[Math.floor(d/10),0],[Math.floor(d/2),2],[d,8],[Infinity,20]]){
     bp+=Math.max(0,Math.min(used+n,end)-Math.max(used,start))*rate;
     start=end;
   }
   const impact=d?BigInt(bp+n*s.$spreadBP)*BigInt(price):0n;
-  return Math.ceil(n*price/1000)+Number((impact+9999n)/10000n);
+  return Math.ceil(n*price/2000)+Number((impact+9999n)/10000n);
 }
 const test=(name,fn)=>{fn();count++;console.log('OK',name)};
 test('an explicit zero pricing cursor seeds all nine original companies even under zero/null coercion',()=>{
@@ -270,7 +270,7 @@ test('every rank opens its leverage automatically, all the way to 1000x',()=>{
 test('realized contest records aggregate exits within a minute and account for FIFO sales, partial fees and liquidations',()=>{
   const w=benchmark(),x=w.x,a=x.$Access,s=w.book()[0],cash=x.$Cash;
   w.trade('buy',{$qty:10});w.trade('buy',{$qty:20});s.$price=10200;
-  w.trade('sell',{$qty:15});assert.deepEqual([a.$rounds,a.$wins,a.$net],[1,1,2697]);
+  w.trade('sell',{$qty:15});assert.deepEqual([a.$rounds,a.$wins,a.$net],[1,1,2848]);
   s.$price=9700;w.trade('reduce',{$ticket:x.$Positions[0].$ticket,$qty:15});
   assert.deepEqual([a.$rounds,a.$wins,a.$losses,a.$record],[1,0,1,-1]);
   assert.equal(a.$net,x.$Cash-cash);
@@ -953,9 +953,9 @@ test('wallet boundary: no paper gains, frozen cash, loan proceeds or newly raise
   const w=benchmark(),x=w.x;
   w.trade('long',{$lev:10,$qty:200});w.book()[0].$price=12000;w.cmd('open');
   assert.equal(x.$Float,400000);assert.equal(w.packet().$wallet.$available,0);
-  w.trade('close',{$ticket:1});assert.equal(w.packet().$wallet.$available,395600);
-  w.trade('loan',{$amount:1200000,$term:2});assert.equal(w.packet().$wallet.$available,371600);
-  w.trade('repay');moveMoney(w,'withdraw',371600);
+  w.trade('close',{$ticket:1});assert.equal(w.packet().$wallet.$available,397800);
+  w.trade('loan',{$amount:1200000,$term:2});assert.equal(w.packet().$wallet.$available,373800);
+  w.trade('repay');moveMoney(w,'withdraw',373800);
   w.step(59);w.trade('issue');w.step();
   assert.ok(x.$Wallet.$public>0);assert.equal(x.$Founder,80);assert.equal(w.packet().$wallet.$available,0);
   moveMoney(w,'deposit',120079);assert.equal(w.packet().$wallet.$available,120079);
@@ -989,10 +989,10 @@ test('startup, packet, exact fee roundtrip, stale requests, close and re-open',(
   assert.equal(book().length,29);
   assert.equal(packet().$items.length,29);
   assert.equal(x.$Cash,10000000);
-  execute('buy');assert.equal(x.$Cash,9899900);assert.equal(book()[0].$qty,10);
+  execute('buy');assert.equal(x.$Cash,9899950);assert.equal(book()[0].$qty,10);
   const rev=x.$Revision;cmd('buy');cmd('confirm',0,rev);assert.equal(book()[0].$qty,10);
   cmd('buy');step();cmd('confirm');assert.equal(book()[0].$qty,10);
-  execute('sell');assert.equal(x.$Cash,9999800);
+  execute('sell');assert.equal(x.$Cash,9999900);
   cmd('colors');assert.equal(packet().$red,false);
   cmd('qty',-4);assert.equal(x.$Qty,10);
   cmd('leave');assert.equal(packet(),undefined);step(2);
@@ -1144,7 +1144,7 @@ test('loan, OTC maturity, spot blocked on futures, IPO and rolling chart bound',
   w.execute('short');const f=w.book()[17];assert.equal(f.$entry,20000);
   w.step(60);assert.equal(w.book()[9].$qty,10);assert.equal(w.x.$Reserved,0);
   w.step(60);assert.equal(f.$lots,0);assert.equal(f.$expiry,240);assert.equal(f.$bars.length,32);
-  assert.equal(w.x.$Debt,0);assert.equal(w.x.$Cash,9859600);
+  assert.equal(w.x.$Debt,0);assert.equal(w.x.$Cash,9859800);
   assert.ok(w.x.$History.some(n=>n.$text.includes('期货到期')));
 });
 test('founder issue requires player industry and preserves personal equity',()=>{
@@ -1159,7 +1159,7 @@ test('missing samples suspend trading and release orders without confiscating po
   assert.equal(h.$active,false);assert.equal(h.$qty,10);assert.equal(h.$retired,false);
   w.step(59);assert.equal(h.$retired,false);w.step();assert.equal(h.$retired,false);
   assert.deepEqual([h.$lots,h.$qty,h.$order],[10,10,0]);
-  assert.equal(w.x.$Cash+w.x.$Invested+w.x.$Frozen,9999800);
+  assert.equal(w.x.$Cash+w.x.$Invested+w.x.$Frozen,9999900);
   for(const site of lost)site.isoperational=true;w.step(14);assert.equal(h.$retired,false);
   w.step(2);assert.equal(h.$retired,false);assert.equal(h.$active,true);
 });
@@ -1182,7 +1182,7 @@ test('price conditions choose side independently for spot buy, FIFO sell, long b
   const w=benchmark(),s=w.book()[0],x=w.x;
   const print=px=>{externalPrint(s,px);w.step()};
   w.trade('bid',{$trigger:1,$limit:10100,$qty:10});
-  assert.equal(s.$order,1);assert.equal(s.$trigger,1);assert.equal(s.$locked,101101);
+  assert.equal(s.$order,1);assert.equal(s.$trigger,1);assert.equal(s.$locked,101051);
   assert.equal(w.packet().$items[0].$trigger,1);
   print(10099);assert.equal(x.$Positions.length,0);
   print(10130);assert.equal(x.$Positions.length,1);assert.equal(s.$qty,10);assert.equal(s.$locked,0);
@@ -1325,13 +1325,13 @@ test('cash, quantity and fractional entry basis conserve cents across staggered 
     for(const [units,price] of [[19,8937],[11,9654],[43,9214],[36,9579]]){
       s.$price=price;
       w.trade(qty?'increase':side,{$qty:units,$ticket:qty?1:0,$lev:5});
-      fees+=Math.ceil(units*price/1000);basis+=units*price;qty+=units;
+      fees+=Math.ceil(units*price/2000);basis+=units*price;qty+=units;
       assert.equal(x.$Positions[0].$basis,basis);
     }
     if(side!=='buy')w.trade('fund',{$amount:50889,$ticket:1});
     for(const [cut,price] of [[7,9512],[29,9714],[17,9950],[55,9290],[1,9413]]){
       s.$price=price;w.trade('reduce',{$ticket:1,$qty:cut});
-      realized+=cut*price;fees+=Math.ceil(cut*price/1000);
+      realized+=cut*price;fees+=Math.ceil(cut*price/2000);
     }
     assert.equal(x.$Positions.length,0);assert.equal(x.$Cash,10000000+(side==='short'?-1:1)*(realized-basis)-fees);
   }
@@ -1339,8 +1339,8 @@ test('cash, quantity and fractional entry basis conserve cents across staggered 
 test('parked stock and leveraged limits reserve funds, fill once and release on cancel',()=>{
   const w=benchmark(),s=w.book()[0],x=w.x;
   w.trade('limitlong',{$qty:100,$lev:50,$limit:9500});
-  assert.equal(s.$order,2);assert.equal(x.$Frozen,119700);assert.equal(x.$NAV,10000000);
-  w.trade('bid',{$qty:2,$limit:9000});assert.equal(x.$Frozen,119700);
+  assert.equal(s.$order,2);assert.equal(x.$Frozen,119225);assert.equal(x.$NAV,10000000);
+  w.trade('bid',{$qty:2,$limit:9000});assert.equal(x.$Frozen,119225);
   w.trade('cancel');assert.equal(x.$Cash,10000000);assert.equal(x.$Frozen,0);
   w.trade('limitshort',{$qty:100,$lev:50,$limit:10400});externalPrint(s,10500);w.step(2);
   assert.equal(x.$Positions.length,1);assert.equal(x.$Positions[0].$entry,10500);
@@ -1448,10 +1448,10 @@ function observeTape(tape,opening=false){
         for(const kind of [1,4]){
           const pool=w.book().filter(s=>s.$kind===kind&&s.$active&&initial[s.$id-1]);
           const returns=pool.map(s=>{
-            // At a size of 1000 the per-side 0.1% fee is an exact number
+            // At a size of 2000 the per-side 0.05% fee is an exact number
             // of cents. Equal weight the individual unlevered returns.
             const start=initial[s.$id-1],end=s.$price;
-            return {pct:(end-start)*100/start,cost:(start+end)*0.1/start};
+            return {pct:(end-start)*100/start,cost:(start+end)*0.05/start};
           });
           const mean=f=>returns.reduce((a,b)=>a+f(b),0)/returns.length;
           windows.push({minute,kind,count:pool.length,up:returns.filter(r=>r.pct>0).length,down:returns.filter(r=>r.pct<0).length,
@@ -1507,8 +1507,11 @@ test('opening normalization preserves local price discovery, real damage and a c
   w.step();assert.equal(w.x.$Discovery,0);assert.equal(f.$price,converted);
   const factor=f.$unitFactor;
   for(const s of suppliers)for(const station of s.$sites)station.sellprice[f.$ware.id]=Math.round(station.sellprice[f.$ware.id]*0.95);
-  w.step();assert.equal(f.$unitFactor,factor);
-  assert.equal(f.$price,Math.round(f.$lastRaw*factor));assert.ok(f.$price<converted);
+  w.step();
+  // Even after discovery a single commodity repricing is subject to breadth.
+  assert.ok(f.$unitFactor>factor);
+  assert.equal(f.$price,Math.round(f.$lastRaw*f.$unitFactor));
+  assert.ok(f.$price<converted&&f.$price>Math.round(f.$lastRaw*factor));
 });
 for(const [i,sample] of historicalRuns.entries()){
   const {w,moves,up,down,printed,steps}=sample;
@@ -1548,7 +1551,7 @@ test('expiry cancels a remaining limit and waits for a valid future fixing',()=>
   for(const p of suppliers)p.sellprice.hullparts=20000;
   w.step(1);assert.equal(f.$valid,true);
   assert.equal(w.x.$Holding,0);assert.equal(w.x.$Frozen,0);assert.equal(w.x.$Orders,0);
-  assert.equal(w.x.$Cash,10000000-2*9*20);
+  assert.equal(w.x.$Cash,10000000-2*9*10);
 });
 test('new issuer crosses threshold, obtains stable id, no artificial price move at pool change',()=>{
   const w=benchmark(),s=w.book()[0],n=w.book().length;
@@ -1566,11 +1569,11 @@ test('new issuer crosses threshold, obtains stable id, no artificial price move 
 });
 test('partial closes allocate both fees, and an already settled ticket cannot be sold twice',()=>{
   const w=benchmark();w.trade('buy',{$qty:7});
-  w.trade('reduce',{$ticket:1,$qty:3});assert.match(w.x.$Message,/-0\.60/);
-  assert.equal(w.x.$Positions[0].$paid,40);
-  w.trade('close',{$ticket:1});assert.match(w.x.$Message,/-0\.80/);
+  w.trade('reduce',{$ticket:1,$qty:3});assert.match(w.x.$Message,/-0\.30/);
+  assert.equal(w.x.$Positions[0].$paid,20);
+  w.trade('close',{$ticket:1});assert.match(w.x.$Message,/-0\.40/);
   const cash=w.x.$Cash;w.trade('close',{$ticket:1});
-  assert.equal(w.x.$Cash,cash);assert.equal(cash,10000000-140);
+  assert.equal(w.x.$Cash,cash);assert.equal(cash,10000000-70);
 });
 test('crossing 32-bit amounts, one million units and strict fee ceiling',()=>{
   const w=benchmark(),s=w.book()[0];w.x.$Cash=62000000000;s.$price=49993;

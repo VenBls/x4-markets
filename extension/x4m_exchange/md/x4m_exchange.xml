@@ -2082,22 +2082,21 @@
                  report a fall just because another factory raised its quote. -->
             <set_value name="$Broad" exact="$Broad / [$Requotes,8].max"/>
             <set_value name="$Drawdown" exact="$Drawdown / [$Restocks,8].max"/>
-            <set_value name="$BatchWeight" exact="[Exchange.$Discovery,[1.0,[0.0,($Restocks - 1)f / 7.0].max].min].max"/>
-            <set_value name="$AskWeight" exact="[Exchange.$Discovery,[1.0,[0.0,($Requotes - 1)f / 7.0].max].min].max"/>
+            <!-- Sparse quote changes are still subject to the supply filter. -->
             <do_for_each in="Exchange.$Stocks" name="$DiscoveryID">
               <set_value name="$Firm" exact="Exchange.$Book.{$DiscoveryID}"/>
               <do_if value="$Firm.$comparable and not $Firm.$network?">
                 <set_value name="$Unfiltered" exact="$Firm.$offerMove"/>
-                <set_value name="$Relative" exact="if $Unfiltered == 0 then 0.0 else (0.17 - 0.08 * Exchange.$Discovery) * ($Firm.$quoteCycle - $Broad)"/>
-                <set_value name="$Adjusted" exact="$Unfiltered + $AskWeight * (20000.0 * $Relative / (20000.0 - $Relative) - $Unfiltered)"/>
+                <set_value name="$Relative" exact="if $Unfiltered == 0 then 0.0 else (0.08 + 0.09 * abs($Firm.$offerBreadth) / [$Firm.$lastN,1].max) * (1.0 - 0.5 * Exchange.$Discovery) * ($Firm.$quoteCycle - $Broad)"/>
+                <set_value name="$Adjusted" exact="20000.0 * $Relative / (20000.0 - $Relative)"/>
                 <set_value name="$Replenish" exact="if $Firm.$stockMove == 0 then 0.0 else (if $Unfiltered * $Firm.$stockMove gt 0.0 then 0.015 else 0.045) * ([[$Firm.$stockMove,600.0].min,-600.0].max - $Drawdown)"/>
-                <set_value name="$CargoAdjustment" exact="$BatchWeight * ($Replenish - $Firm.$stockMove)"/>
-                <set_value name="$Firm.$drivers.$opening" exact="($Adjusted - $Unfiltered + $CargoAdjustment - $Adjusted * 0.52 * $AskWeight)i"/>
+                <set_value name="$CargoAdjustment" exact="$Replenish - $Firm.$stockMove"/>
+                <set_value name="$Firm.$drivers.$opening" exact="($Adjusted - $Unfiltered + $CargoAdjustment - $Adjusted * 0.52)i"/>
                 <set_value name="$Firm.$offerMove" exact="$Adjusted"/>
                 <!-- A quote and a delivery into the same warehouse are not two orders.
                    Only the unconfirmed part of a price move enters short-term sentiment.
                    The operating margin already reflects the adjusted output price. -->
-              <set_value name="$Firm.$batch" exact="$Adjusted * 0.52 * $AskWeight"/>
+              <set_value name="$Firm.$batch" exact="$Adjusted * 0.52"/>
               <!-- Only the two noisy inputs above are damped. Production,
                      orders, site damage and geopolitical shocks stay intact. -->
                 <set_value name="$Physical" exact="$Firm.$physical"/>
@@ -2312,6 +2311,11 @@
           <set_value name="$Inputs" exact="0"/>
           <!-- Compare actual participants, even if the number of observations is unchanged. -->
           <set_value name="$Quoters" exact="[]"/>
+          <!-- How many comparable sellers repriced in the same direction? -->
+          <set_value name="$OfferPanel" exact="table[]"/>
+          <set_value name="$ForwardPanel" exact="table[]"/>
+          <set_value name="$ForwardSum" exact="0.0"/>
+          <set_value name="$BreadthNow" exact="0"/>
           <set_value name="$Buyers" exact="[]"/>
           <set_value name="$Comparable" exact="true"/>
           <set_value name="$SameInputs" exact="true"/>
@@ -2348,6 +2352,16 @@
               <!-- RC1: an absent ask is not a loss of productive capacity. -->
               <do_if value="$Offer gt 0Cr">
                 <append_to_list name="$Quoters" exact="$Site"/>
+                <set_value name="$OfferPanel.{$Site}" exact="($Offer)f"/>
+                <!-- Bounded change from a fixed seller reference, not a chain
+                     of asymmetric one-minute returns. Drop absent sellers. -->
+                <set_value name="$OriginAsk" exact="if @$S.$forwardRefs.{$Site} gt 0.0 then $S.$forwardRefs.{$Site} else ($Offer)f"/>
+                <set_value name="$ForwardPanel.{$Site}" exact="$OriginAsk"/>
+                <set_value name="$DistanceAsk" exact="($Offer)f - $OriginAsk"/>
+                <set_value name="$ForwardSum" operation="add" exact="10000.0 * $DistanceAsk / ($OriginAsk + 7.0 * abs($DistanceAsk))"/>
+                <do_if value="$S.$offers? and $S.$offers.{$Site}?">
+                  <set_value name="$BreadthNow" operation="add" exact="if ($Offer)f gt $S.$offers.{$Site} then 1 else if ($Offer)f lt $S.$offers.{$Site} then -1 else 0"/>
+                </do_if>
                 <do_if value="not $S.$quoters.indexof.{$Site}"><set_value name="$Comparable" exact="false"/></do_if>
                 <set_value name="$N" operation="add"/>
                 <set_value name="$Ask" operation="add" exact="($Offer)f"/>
@@ -2402,6 +2416,10 @@
           <set_value name="$S.$ok" exact="$N ge $S.$minimum or $S.$reduced"/>
           <set_value name="$Comparable" exact="$Comparable and $N == $S.$lastN"/>
           <set_value name="$S.$sameQuotes" exact="$Comparable"/>
+          <set_value name="$S.$offerBreadth" exact="if $Comparable then $BreadthNow else 0"/>
+          <set_value name="$S.$offers" exact="$OfferPanel"/>
+          <set_value name="$S.$forwardRefs" exact="$ForwardPanel"/>
+          <set_value name="$S.$forwardSum" exact="$ForwardSum"/>
           <set_value name="$S.$raw" exact="0.0"/>
           <set_value name="$U" exact="($Running - $Blocked)f / [$Modules,1].max"/>
           <set_value name="$Share" exact="($S.$mine)f / [($Modules + $S.$mine),1].max"/>
@@ -2573,7 +2591,7 @@
         <set_value name="$PricePower" exact="if $S.$network? then 0.0 else [[($Spot / [$V.$spot,1.0].max - 1.0),0.8].min,-0.8].max"/>
         <set_value name="$StockChange" exact="$V.$supply - $FillLevel"/>
         <set_value name="$Surplus" exact="if $FillLevel gt 0.85 then 1.6 else if $FillLevel lt 0.20 then 1.4 else 1.0"/>
-        <set_value name="$Income" exact="(0.27 * $PricePower + 0.13 * $StockChange * $Surplus + 0.10 * $SellThrough + 0.12 * ($Pipeline - $V.$yard))"/>
+        <set_value name="$Income" exact="(0.22 * $PricePower + 0.055 * $StockChange * $Surplus + 0.10 * $SellThrough + 0.12 * ($Pipeline - $V.$yard))"/>
         <do_if value="$Income gt 0.0"><set_value name="$Income" exact="$Income * $Making"/></do_if>
         <set_value name="$PlantValue" exact="0.20 * ($RunningRate - $V.$run) + 0.18 * $CapacityShift + 0.085 * $WorkChange - 0.27 * ($Caution - $V.$hazard) - 0.14 * ($S.$share - $V.$empire)"/>
         <!-- Capital damage survives the HQ appointment. Restore only the fraction
@@ -2596,6 +2614,16 @@
         <!-- Common margin conditions affect enterprise earning power, not the
              index divisor. Shut factories cannot collect a positive margin. -->
         <set_value name="$CycleIncome" exact="if $S.$network? or not $R.$cycle? then 0.0 else $R.$cycle * (if $R.$cycle gt 0.0 then $Making else 1.0)"/>
+        <!-- Carry forward a margin estimate on turnover evidence. Changes
+             in stock are a proxy for activity, not proof of sales. -->
+        <do_if value="not $V.$earned?"><set_value name="$V.$earned" exact="0.0"/></do_if>
+        <do_if value="$S.$comparable and not $S.$network? and $S.$cycleSignal? and Exchange.$Discovery == 0.0">
+          <set_value name="$TurnWeight" exact="[0.10,abs($S.$stockMove) / 12000.0 + [1.0,$RatePerMin / [$S.$stock,100.0].max].min * 0.03].min"/>
+          <set_value name="$MarginBP" exact="[[0.65 * $S.$cycleSignal + 0.35 * $CycleIncome + $V.$materials,900.0].min,-900.0].max"/>
+          <do_if value="$MarginBP gt 0.0"><set_value name="$MarginBP" exact="$MarginBP * $Making"/></do_if>
+          <set_value name="$V.$earned" operation="add" exact="$TurnWeight * ($MarginBP - $V.$earned)"/>
+        </do_if>
+        <set_value name="$CycleIncome" exact="0.68 * $CycleIncome + 0.65 * $V.$earned"/>
         <set_value name="$S.$drivers.$cycle" exact="($CycleIncome)i"/>
         <set_value name="$V.$normal" exact="$V.$base * [[1.0 + $PlantValue + $Income + $Margin + $CycleIncome / 10000.0,1.95].min,0.32].max"/>
         <set_value name="$V.$fair" exact="0.85 * $V.$fair + 0.15 * $V.$normal"/>
@@ -2864,11 +2892,12 @@
           <set_value name="$S" exact="Exchange.$Book.{$I}"/>
           <do_if value="not $S.$network?">
             <do_if value="@$Mix.{$S.$ware} == null">
-              <set_value name="$Mix.{$S.$ware}" exact="table[$raw=0.0,$issuers=0,$num=0.0,$den=0]"/>
+              <set_value name="$Mix.{$S.$ware}" exact="table[$raw=0.0,$issuers=0,$num=0.0,$den=0,$termSum=0.0]"/>
             </do_if>
             <set_value name="$Bucket" exact="$Mix.{$S.$ware}"/>
             <do_if value="not @$S.$sameQuotes"><set_value name="$Bucket.$replaced" exact="true"/></do_if>
             <set_value name="$Bucket.$num" operation="add" exact="$S.$ask"/>
+            <set_value name="$Bucket.$termSum" operation="add" exact="$S.$forwardSum"/>
             <set_value name="$Bucket.$den" operation="add" exact="$S.$lastN"/>
             <do_if value="$S.$ok and not $S.$retired">
               <set_value name="$Bucket.$raw" operation="add" exact="$S.$raw"/>
@@ -3001,30 +3030,28 @@
           <set_value name="$FX.$delta" exact="if $FX.$bars.count then $Next - $FX.$price else 0"/>
           <set_value name="$FX.$price" exact="$Next"/>
         </do_all>
-        <!-- Compare only matching baskets with valid quotes on both ticks.
-             The contract conversion carries the opening adjustment forward,
-             so the end of price discovery never releases a catch-up jump. -->
+        <!-- Only a broad, same-direction shift is common repricing. Estimate
+             it from levels so returning to the same panel restores the quote. -->
         <set_value name="$BroadSpot" exact="0.0"/>
         <set_value name="$Observations" exact="0"/>
-        <set_value name="$ChangedPrices" exact="0"/>
-        <do_if value="Exchange.$Futures.count ge 8">
-          <do_for_each in="Exchange.$Futures" name="$ContractID">
-            <set_value name="$Contract" exact="Exchange.$Book.{$ContractID}"/>
-            <set_value name="$Basket" exact="$Mix.{$Contract.$ware}"/>
-            <do_if value="not @$Basket.$replaced and $Basket.$den ge 3 and $Basket.$den == @$Contract.$lastDen and @$Contract.$lastRaw gt 0">
-              <set_value name="$SpotNow" exact="[1,($Basket.$num / $Basket.$den)i].max"/>
-              <set_value name="$Contract.$openingMove" exact="20000.0 * ($SpotNow - $Contract.$lastRaw) / ($Contract.$lastRaw + $SpotNow)"/>
-              <!-- Midpoint returns change sign on reversing the same shipment.
-                   Thin samples have less weight in the common commodity benchmark. -->
-              <set_value name="$Contract.$evidence" exact="[1.0,($Basket.$den)f / 12.0].min * [[$Contract.$openingMove,600.0].min,-600.0].max"/>
-              <set_value name="$BroadSpot" operation="add" exact="$Contract.$evidence"/>
-              <set_value name="$Observations" operation="add"/>
-              <do_if value="$SpotNow != $Contract.$lastRaw"><set_value name="$ChangedPrices" operation="add"/></do_if>
-            </do_if>
-          </do_for_each>
-          <do_if value="$Observations ge 8"><set_value name="$BroadSpot" exact="$BroadSpot / [$ChangedPrices,5].max"/></do_if>
-        </do_if>
-        <set_value name="$CommonCycle" exact="[Exchange.$Discovery,[[($ChangedPrices - 1)f / 4.0,1.0].min,0.0].max].max"/>
+        <set_value name="$Coherence" exact="0.0"/>
+        <set_value name="$OpeningCount" exact="0"/>
+        <do_for_each in="Exchange.$Futures" name="$ContractID">
+          <set_value name="$Contract" exact="Exchange.$Book.{$ContractID}"/>
+          <set_value name="$Basket" exact="$Mix.{$Contract.$ware}"/>
+          <do_if value="$Basket.$den ge 3">
+            <set_value name="$Contract.$term" exact="$Basket.$termSum / $Basket.$den"/>
+            <set_value name="$BroadSpot" operation="add" exact="$Contract.$term"/>
+            <do_if value="$Contract.$term != 0.0"><set_value name="$OpeningCount" operation="add"/></do_if>
+            <set_value name="$Observations" operation="add"/>
+            <set_value name="$Coherence" operation="add" exact="[[$Contract.$term / 80.0,1.0].min,-1.0].max"/>
+          </do_if>
+        </do_for_each>
+        <set_value name="$CommonCycle" exact="if $Observations ge 8 then [[4.0 * abs($Coherence) / $Observations - 3.0,1.0].min,0.0].max else 0.0"/>
+        <!-- New universes have no established production mix. Compare only
+             goods that have been repriced; the transition resets the basis. -->
+        <set_value name="$OpeningMean" exact="if $OpeningCount ge 5 then $BroadSpot / $OpeningCount else 0.0"/>
+        <set_value name="$BroadSpot" exact="$CommonCycle * $BroadSpot / [$Observations,1].max"/>
         <do_for_each in="Exchange.$Futures" name="$FI">
           <set_value name="$Future" exact="Exchange.$Book.{$FI}"/>
           <set_value name="$Bucket" exact="$Mix.{$Future.$ware}"/>
@@ -3037,18 +3064,18 @@
             <do_if value="not $Future.$unitFactor?"><set_value name="$Future.$unitFactor" exact="1.0"/></do_if>
             <!-- A replacement changes the basket, not the value of an existing
                  contract. Rebase even when the number of quoting sites is unchanged. -->
-            <do_if value="@$Future.$lastRaw gt 0 and ($Observations ge 8 or (@$Bucket.$replaced and Exchange.$Futures.count ge 8))">
-              <do_if value="$Den == $Future.$lastDen and not @$Bucket.$replaced">
-                <do_if value="$CommonCycle gt 0.0 and $RawSpot != $Future.$lastRaw">
-                  <set_value name="$Move" exact="$Future.$openingMove"/>
-                  <set_value name="$Relative" exact="(0.32 - 0.24 * Exchange.$Discovery) * ($Future.$evidence - $BroadSpot)"/>
-                  <set_value name="$Filtered" exact="$Move + $CommonCycle * ($Relative - $Move)"/>
-                  <set_value name="$Future.$unitFactor" exact="$Future.$unitFactor * ($Future.$lastRaw / ($RawSpot)f) * (20000.0 + $Filtered) / (20000.0 - $Filtered)"/>
-                </do_if>
+            <do_if value="Exchange.$Futures.count ge 8">
+              <set_value name="$TermBP" exact="0.16 * ($Future.$term - $BroadSpot)"/>
+              <do_if value="Exchange.$Discovery gt 0.0">
+                <set_value name="$TermBP" exact="if $Future.$term == 0.0 then 0.0 else 0.16 * ($Future.$term - $OpeningMean)"/>
               </do_if>
-              <do_else>
-                <set_value name="$Future.$unitFactor" exact="$Future.$unitFactor * $Future.$lastRaw / $RawSpot"/>
-              </do_else>
+              <set_value name="$ForwardFactor" exact="1.0 + $TermBP / 10000.0"/>
+              <do_if value="not $Future.$deliveryBase? or (@$Future.$initialPanel and Exchange.$Discovery == 0.0) or $Den != @$Future.$lastDen or @$Bucket.$replaced">
+                <set_value name="$ForwardMark" exact="if @$Future.$lastRaw gt 0 then $Future.$lastRaw * $Future.$unitFactor else ($RawSpot)f"/>
+                <set_value name="$Future.$deliveryBase" exact="$ForwardMark / $ForwardFactor"/>
+              </do_if>
+              <set_value name="$Future.$initialPanel" exact="Exchange.$Discovery gt 0.0"/>
+              <set_value name="$Future.$unitFactor" exact="$Future.$deliveryBase * $ForwardFactor / $RawSpot"/>
             </do_if>
             <set_value name="$Future.$lastRaw" exact="$RawSpot"/>
             <set_value name="$Next" exact="[1,($RawSpot * $Future.$unitFactor + 0.5)i].max"/>
@@ -3081,7 +3108,7 @@
                    notional of an unfilled order to move the public last price. -->
               <set_value name="$MoveRisk" exact="if $S.$tape.count then [300.0,10000.0 * abs($S.$delta) / [$S.$price - $S.$delta,1].max].min else 0.0"/>
               <set_value name="$S.$moveRisk" exact="0.18 * $MoveRisk + (if $S.$moveRisk? then 0.82 * $S.$moveRisk else 0.0)"/>
-              <set_value name="$S.$spreadBP" exact="([45.0,0.14 * $MoveRisk + 0.20 * $S.$moveRisk].min)i"/>
+              <set_value name="$S.$spreadBP" exact="([20.0,0.06 * $MoveRisk + 0.09 * $S.$moveRisk].min)i"/>
               <do_if value="$S.$kind == 1">
                 <set_value name="$S.$bookDepth" exact="if @$S.$valuation.$depth gt 0 then ($S.$valuation.$depth)i else 0"/>
               </do_if>
@@ -3089,7 +3116,7 @@
                 <!-- Fraction of basket capital that can be hedged in one quote.
                      Thin baskets require more compensation for replication. -->
                 <set_value name="$S.$bookDepth" exact="[[((@$S.$basketCap * 0.018) / $S.$price)i,1000000].min,20].max"/>
-                <set_value name="$S.$spreadBP" operation="add" exact="(2.0 + 11.0 * 10000000.0 / (10000000.0 + $S.$bookDepth * ($S.$price)f))i"/>
+                <set_value name="$S.$spreadBP" operation="add" exact="(1.0 + 3.0 * 10000000.0 / (10000000.0 + $S.$bookDepth * ($S.$price)f))i"/>
               </do_elseif>
               <do_else>
                 <set_value name="$S.$bookDepth" exact="[[((1500000.0 * [$S.$lastDen,1].max) / $S.$price)i,1000000].min,20].max"/>
@@ -3393,9 +3420,9 @@
           <set_value name="$Used" exact="if $Leg.$sweepAt? and $Leg.$sweepAt == Exchange.$Minute then $Leg.$swept else 0L"/>
           <set_value name="$Depth" exact="$Leg.$bookDepth"/>
           <set_value name="$Weighted" exact="($FillQty)L * $Leg.$spreadBP"/>
-          <set_value name="$Weighted" operation="add" exact="6L * [0L,$FillQty - [0L,($Depth / 10)i - $Used].max].max"/>
-          <set_value name="$Weighted" operation="add" exact="16L * [0L,$FillQty - [0L,($Depth / 2)i - $Used].max].max"/>
-          <set_value name="$Weighted" operation="add" exact="33L * [0L,$FillQty - [0L,$Depth - $Used].max].max"/>
+          <set_value name="$Weighted" operation="add" exact="2L * [0L,$FillQty - [0L,($Depth / 10)i - $Used].max].max"/>
+          <set_value name="$Weighted" operation="add" exact="6L * [0L,$FillQty - [0L,($Depth / 2)i - $Used].max].max"/>
+          <set_value name="$Weighted" operation="add" exact="12L * [0L,$FillQty - [0L,$Depth - $Used].max].max"/>
           <set_value name="$BookGross" exact="$Weighted * ($FillPrice)L"/>
           <set_value name="$BookCost" exact="(($BookGross - $BookGross % 10000) / 10000)L + (if $BookGross % 10000 gt 0 then 1 else 0)"/>
         </do_if>
@@ -3412,7 +3439,7 @@
     <library name="CloseUnits" purpose="include_actions">
       <actions>
         <set_value name="$Gross" exact="($Leg.$price)L * $Cut"/>
-        <set_value name="$Fee" exact="((($Gross) - (($Gross) % (1000))) / (1000))L + (if (($Gross) % (1000)) gt 0 then 1 else 0)"/>
+        <set_value name="$Fee" exact="((($Gross) - (($Gross) % (2000))) / (2000))L + (if (($Gross) % (2000)) gt 0 then 1 else 0)"/>
         <set_value name="$FillQty" exact="$Cut"/>
         <set_value name="$FillPrice" exact="$Leg.$price"/>
         <include_actions ref="ExecutionCost"/>
@@ -3454,7 +3481,7 @@
           <include_actions ref="NetOpposite"/>
         </do_if>
         <set_value name="$Gross" exact="($Leg.$price)L * $Units"/>
-        <set_value name="$Fee" exact="((($Gross) - (($Gross) % (1000))) / (1000))L + (if (($Gross) % (1000)) gt 0 then 1 else 0)"/>
+        <set_value name="$Fee" exact="((($Gross) - (($Gross) % (2000))) / (2000))L + (if (($Gross) % (2000)) gt 0 then 1 else 0)"/>
         <set_value name="$FillQty" exact="$Units"/>
         <set_value name="$FillPrice" exact="$Leg.$price"/>
         <include_actions ref="ExecutionCost"/>
@@ -3600,7 +3627,7 @@
         <set_value name="$LimitCost" exact="if $RequestLimit gt 0 then $RequestLimit else [1,($Leg.$price * (if $Bid then 0.99 else 1.01))i].max"/>
         <set_value name="$Lev" exact="if abs($OrderKind) == 1 then 1 else $DealLev"/>
         <set_value name="$Gross" exact="($LimitCost)L * $Units"/>
-        <set_value name="$PendingFee" exact="((($Gross) - (($Gross) % (1000))) / (1000))L + (if (($Gross) % (1000)) gt 0 then 1 else 0)"/>
+        <set_value name="$PendingFee" exact="((($Gross) - (($Gross) % (2000))) / (2000))L + (if (($Gross) % (2000)) gt 0 then 1 else 0)"/>
         <set_value name="$FillQty" exact="$Units"/>
         <set_value name="$FillPrice" exact="$LimitCost"/>
         <include_actions ref="ExecutionCost"/>
@@ -5044,7 +5071,7 @@
               <include_actions ref="Deal"/>
               <do_if value="$Applied and $LeftBuy gt 0">
                 <set_value name="$RemainingCost" exact="$LeftBuy * ($Leg.$limit)L"/>
-                <set_value name="$RemainingCost" operation="add" exact="(($RemainingCost - ($RemainingCost % 1000)) / 1000)L + (if ($RemainingCost % 1000) gt 0 then 1 else 0)"/>
+                <set_value name="$RemainingCost" operation="add" exact="(($RemainingCost - ($RemainingCost % 2000)) / 2000)L + (if ($RemainingCost % 2000) gt 0 then 1 else 0)"/>
                 <set_value name="$FillQty" exact="$LeftBuy"/>
                 <set_value name="$FillPrice" exact="$Leg.$limit"/>
                 <include_actions ref="ExecutionCost"/>

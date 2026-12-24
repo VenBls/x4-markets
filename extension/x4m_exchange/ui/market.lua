@@ -354,7 +354,7 @@ local function board(d,region,seat)
 end
 local function header(t,d)
   local r=row(t,true,shade.low)
-  text(r,1,2,L("星海交易所  2.00 RC4"),shade.aqua,"center",nil,true)
+  text(r,1,2,L("星海交易所  2.00 RC5"),shade.aqua,"center",nil,true)
   for i,label in ipairs(tabs) do
     local index=i
     local x=3+(i-1)*2
@@ -916,11 +916,11 @@ end
 -- recomputes all fees, margin and liquidation thresholds from the saved position.
 -- Match MD ExecutionCost. Depth is consumed only by completed fills.
 local function fee(s,quote,units)
-  local base=ceil(1.0*quote*units/1000)
+  local base=ceil(1.0*quote*units/2000)
   local depth=s.bookDepth or 0
   if depth<=0 or yes(s.retired) then return base end
   local function beyond(level) return max(0,units-max(0,floor(level)-(s.swept or 0))) end
-  local weighted=units*(s.spreadBP or 0)+6*beyond(depth/10)+16*beyond(depth/2)+33*beyond(depth)
+  local weighted=units*(s.spreadBP or 0)+2*beyond(depth/10)+6*beyond(depth/2)+12*beyond(depth)
   return base+ceil(1.0*quote*weighted/10000)
 end
 local function liquidation(side,lev,basis,qty,extra)
@@ -1238,7 +1238,7 @@ local function ticketPanel(t,s,d)
       end
       field(t,L("当前价格"),price(s,s.price))
       field(t,L("成交金额"),cash(e.gross).." Cr")
-      field(t,L("预计交易费用"),cash(e.fee).." Cr",shade.soft,L("手续费 0.1%").."  "..cash(ceil(e.gross/1000)).." Cr    "..L("价差与冲击").."  "..cash(max(0,e.fee-ceil(e.gross/1000))).." Cr")
+      field(t,L("预计交易费用"),cash(e.fee).." Cr",shade.soft,L("手续费 0.05%").."  "..cash(ceil(e.gross/2000)).." Cr    "..L("价差与冲击").."  "..cash(max(0,e.fee-ceil(e.gross/2000))).." Cr")
     end
     if not e.error then
       if op~="fund" then field(t,L("持有数量"),group(p.qty)..L(" → ")..group(e.left),shade.aqua) end
@@ -1298,7 +1298,7 @@ local function ticketPanel(t,s,d)
     field(t,L("委托金额"),cash(e.gross).." Cr")
     if not spot then field(t,L("所需保证金"),cash(e.margin).." Cr") end
     if (e.offset or 0)>0 then line(t,L("先抵反向仓，预计抵减 ")..group(e.offset)..L(" 份，余量再验资"),shade.gold) end
-    field(t,L("预计交易费用"),cash(e.fee).." Cr",shade.soft,L("手续费 0.1%").."  "..cash(ceil(e.gross/1000)).." Cr    "..L("价差与冲击").."  "..cash(max(0,e.fee-ceil(e.gross/1000))).." Cr")
+    field(t,L("预计交易费用"),cash(e.fee).." Cr",shade.soft,L("手续费 0.05%").."  "..cash(ceil(e.gross/2000)).." Cr    "..L("价差与冲击").."  "..cash(max(0,e.fee-ceil(e.gross/2000))).." Cr")
     if not spot and e.liq then field(t,L("预估强平价"),liqText(s,e.liq),shade.gold) end
     field(t,e.credit and L("预计到账") or (q.limit and not e.marketable and L("预计冻结") or L("预计占用")),cash(e.credit or e.occupy).." Cr",shade.aqua)
     if not e.error then
@@ -2877,7 +2877,7 @@ local function help(t,d)
     explain(L("样本"),L("分时保留 72 个有效报价。各周期保留 32 根 K 线，最近 24 根可见。"))
   elseif section==3 then
     topic(L("下单与管理仓位"))
-    explain(L("现货"),L("普通卖出先进先出。每边收 0.1%，股票、指数和期货另计价差与深度成本。挂单按成交时重算。"))
+    explain(L("现货"),L("普通卖出先进先出。每边收 0.05%，股票、指数和期货另计价差与深度成本。挂单按成交时重算。"))
     explain(L("数量"),L("输入数量后回车，或点 10、100、1,000。步长仅影响数量旁的加减按钮。"))
     explain(L("确认"),L("提交预览后，在顶部再次确认。报价更新会取消未确认的预览。"))
     explain(L("委托"),L("每个标的可挂一张限价或条件单。设置触发价和数量，从下个有效报价起检查。"))
