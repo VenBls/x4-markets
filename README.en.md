@@ -1,6 +1,8 @@
 # X4 Markets - Exchange
 
-[简体中文](README.md) · **English** · [Steam Workshop 1.22 HF](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=english) · [2.00 RC5 test status (Chinese)](docs/finance-rc5-status.md)
+[简体中文](README.md) · **English** · [Steam Workshop 2.00](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=english) · [2.00 release notes](docs/release-2.00.md)
+
+**Back up your save before updating.** Restart X4 with only one copy of the exchange enabled. Check positions, orders and loans. Existing contracts keep their margin terms until you add to a position. If a save fails to load or balances look wrong, keep the original and try a new game.
 
 <!-- workshop:start -->
 A shipyard has twenty hulls on order and no Hull Parts. Do you back the supplier, short the shipyard or deliver the missing cargo yourself?
@@ -10,7 +12,7 @@ A shipyard has twenty hulls on order and no Hull Parts. Do you back the supplier
 ## Your first trade
 
 1. Expand the top bar and click the bar chart beside Map. You can also choose **X4 Markets** in Ship or Docked Interaction, or right-click a known ship or station on the map.
-2. New accounts start with **0 Cr**. Open **Banking → Transfers**, choose Deposit, enter an amount, press Enter, review it and confirm. All wallet transfers take place in the game.
+2. New accounts start with **0 Cr**. Open **Banking → Transfers**, choose Deposit, enter an amount and press Enter or select 5%, 20%, 50% or All. Review and confirm. All wallet transfers take place in the game.
 3. Search **ARG** or **XEN** in Trade and pick a stock on an open exchange. Check **Company** to see what it makes, then try a small spot purchase. Open **Guide** in the top right for help.
 
 ## Follow the money
@@ -39,7 +41,7 @@ In Docked Interaction, choose the wide blue button below the icons. The small ba
 
 ![Opening the exchange while docked](docs/gallery/entry.jpg)
 
-This screenshot shows 1.17. In **1.21**, pick a symbol on the left and manage positions, orders and fills below the chart. Read the pricing breakdown, news and company profile below the order ticket without losing your place in the portfolio. Rankings and Factions now sit where the web button appears in this image.
+This screenshot shows 1.17. In **2.00**, select a symbol on the left and use Up/Down to browse. Read pricing, news and profiles below the chart. Manage positions, orders and fills below the order ticket on the right. Rankings and Factions now sit where the web button appears in this image.
 
 - **Factions → Compare factions** puts two radar charts on a common scale. Compare fleets, territory, workers, production, shipyards, logistics, inventory, market cap, facilities and estimated wealth. Check the figures below the charts. Only large gaps use gain and loss colours.
 - **Rankings → Rich list** shows your next rival and the distance to a faction’s estimated wealth. Inspect a founder’s company ties, position and investment approach. Sovereign, support, central bank, defence and supply desks have separate mandates. Disclosures refresh every ten game minutes.
@@ -48,11 +50,11 @@ As of 1.20, X4’s top menu stays visible on every exchange page. Click Map to c
 
 ![Three-column trading desk in X4 1.17](docs/gallery/trading-117.jpg)
 
-## Testing the 2.00 RC5 development build
+## 2.00 mechanics and manual installation
 
-RC5 changes how factory quotes affect stocks and futures. Base commission is now 0.05% per side. Futures reversals, small-faction currencies and low index volatility still need testing. See the [status and in-game checklist](docs/finance-rc5-status.md) in Chinese.
+2.00 changes how factory quotes affect stocks and futures. Base commission is now 0.05% per side. Futures reversals, small-faction currencies and low index volatility still need testing. See the [status and in-game checklist](docs/finance-rc5-status.md) in Chinese.
 
-**Release candidate for local testing.** Production still counts without a sell offer. Expand Company details to see the trial valuation, a pro forma issue and a four-report dividend estimate. Check the trading hours section in Help for sampling gaps. Trial dividends never credit your balance.
+**Company reports.** Production still counts without a sell offer. Expand Company details to see the trial valuation, a pro forma issue and a four-report dividend estimate. Check the trading hours section in Help for sampling gaps. Trial dividends never credit your balance.
 
 **Contract funding has changed.** Trader ranks still unlock up to 1,000×. Opening or increasing a position requires margin and a reserve totaling at least 12.5% of notional, plus fees. Opposite trades close existing contracts first. The remainder requires a fresh funds check. The reserve does not postpone liquidation. Gap losses can draw on trading cash.
 
@@ -68,7 +70,7 @@ For an Argon Hull Parts or Energy Cells company, open **Company → Expand → L
 
 Open **Station ledger → Forecast** for a one-game-hour outlook on output, sustainable deliveries and material margin. Allow at least 80 game minutes of continuous observations. The pilot checks base batches against stock flows and lists potential yard purchases separately. See the [M5 checks](docs/finance-validation.md#m5) in Chinese.
 
-**Use a separate test save.** With X4 closed, run `./tools/package-exchange.ps1` in PowerShell 7.2 or later. Unzip `dist/x4m_exchange-research.zip` to a temporary folder. Back up any previous manual installation outside the game. Copy the extracted `x4m_exchange` folder to `extensions/x4m_exchange_rc` to keep Workshop files separate. Enable only the manual copy, restart X4 and check for **2.00 RC5** on the trading desk. To roll back, restore the previous version and the save you made before testing. The diagnostic probe is separate from the exchange.
+**Use a separate test save.** With X4 closed, run `./tools/package-exchange.ps1` in PowerShell 7.2 or later. Unzip `dist/x4m_exchange-research.zip` to a temporary folder. Back up any previous manual installation outside the game. Copy the extracted `x4m_exchange` folder to `extensions/x4m_exchange_rc` to keep Workshop files separate. Enable only the manual copy, restart X4 and check for **2.00** on the trading desk. To roll back, restore the previous version and the save you made before testing. The diagnostic probe is separate from the exchange.
 
 The [player guide](extension/README.md) and [model notes](docs/market-118.md) cover trading hours, settlement, credit and the simulation in Chinese. [Release preparation](docs/release-workshop.md) explains how the Workshop text is generated from these two READMEs.
 

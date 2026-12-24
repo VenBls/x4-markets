@@ -1,6 +1,6 @@
 # 星海交易所 · GitHub 与 Steam 创意工坊发布指南
 
-1.21 沿用同一件作品的[简中页面](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=schinese)和[英文页面](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=english)。后续版本用 `update` 更新原条目。离线准备不会分配工坊 ID、提交作品或配置网页助手自动运行。
+[2.00](release-2.00.md) 沿用同一件作品的[简中页面](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=schinese)和[英文页面](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=english)。后续版本用 `update` 更新原条目。离线准备不会分配工坊 ID、提交作品或配置网页助手自动运行。
 
 ## 作品页面设置
 
@@ -69,6 +69,8 @@ Set-Location -LiteralPath 'D:\Steam\steamapps\common\X Tools'
 3. 如有条件，先用可控的可见性测试订阅和更新。退出 X4，备份并暂时移开同一手装扩展。订阅后确认只加载一份。工坊首次分配的扩展 ID 与手装版不同，必须用存档副本复核余额、仓位、委托、信用和贷款，再决定开放给所有人。
 
 ## 后续更新
+
+2.00 实际发布时，公开改动说明由 X Tools 的 `-changenote` 写入。只通过 Steamworks 更新本地化介绍时，作品的改动说明仍为空。建议在首次更新文件时直接使用完整双语日志。发布后要分别核验[公开日志](https://steamcommunity.com/sharedfiles/filedetails/changelog/3859571700)、标题与说明、下载文件及预览图。
 
 已签发 ID 的首发目录会受到准备脚本保护。使用 `-StageName workshop-next` 生成新材料。将新脚本和 UI 放进保留了工坊 ID 的上传副本，合并版本号、日期和本地化字段，保留工具写回的标识与同步字段。不要用开发版清单整份覆盖回执。上传目录里不能残留旧 CAT，否则 `-buildcat` 可能沿用旧文件。更改示例变更说明后再执行。
 

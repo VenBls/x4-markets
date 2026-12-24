@@ -88,8 +88,10 @@ console.log('1.17 upgrade OK · real previous script, menu-first and timer-first
 const v118='4dceceb0fe82d5d6e585793246930d18a3ab2627';
 for(const [version,revision] of [
   [118,v118],[120,"963c35ca2d1fd9f9630f11bab0e2d2367ec52b26"],
-  // The 1.22 Workshop font hotfix shipped the unchanged 1.21 MD.
-  ['122 HF',"788f25b6ac57a3a654bfe19db595d01ba0dd76e7"],
+  // The public 1.22 HF catalogue and 1.21 have the same MD blob
+  // (bad85a38e909f97be08dc627503b6b6d88ab4381). Use the revision on main
+  // so a fresh clone need not have the separate UI-only hotfix branch.
+  ['122 HF',"5212a0f96c18bc68f3f18fac2280c79f6f6d8c86"],
   [129,"2f16dba7880538642f79f1c30c442c333220dc4e"],[200,"cc958dc"],[200,"8dfffd2"],[200,"b4e57e1"],[200,"41061be"]
 ]){
 let last;
