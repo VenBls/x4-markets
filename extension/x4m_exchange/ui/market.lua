@@ -486,9 +486,10 @@ local function leftPanel(t,d,height)
     end,true,menu.only==m and menu.group==0)
   end
   r=row(t,true)
+  local heading=r.index
   local function sort(key) menu.sort=menu.sort==key and -key or key;filter() end
   local function marker(key) return menu.sort==key and L("↓") or menu.sort==-key and L("↑") or "" end
-  button(r,1,6,L("名称 · ")..#rows,function() menu.sort=0;filter() end,true,false,L("恢复挂牌顺序。点星号加入自选"),shade.soft,"left")
+  button(r,1,6,L("名称 · ")..#rows,function() menu.sort=0;filter() end,true,false,L("点击恢复挂牌顺序。选中列表后用 ↑ ↓ 切换标的，星号加入自选。"),shade.soft,"left")
   button(r,7,3,L("现价")..marker(2),function() sort(2) end,true,abs(menu.sort)==2,L("按现价排序"))
   button(r,10,3,L("涨跌")..marker(1),function() sort(1) end,true,abs(menu.sort)==1,L("股票与派系指数相对前收，其他品种相对上一笔报价"))
   local count=clamp(floor((height-t:getFullHeight())/menu.step)-1,4,30)
@@ -499,6 +500,8 @@ local function leftPanel(t,d,height)
   end
   menu.listpage=page
   local first=(page-1)*count+1
+  local nav={above=heading}
+  menu.quoteNav=nav
   for j=first,min(#rows,page*count) do
     local s=rows[j]
     local id=s.id
@@ -511,9 +514,17 @@ local function leftPanel(t,d,height)
     if menu.narrow and s.kind==1 and #title>23 then
       title=(menu.venue==0 and (d.regions[s.region].code.." ") or "")..s.good
     end
-    r=row(t,true,bg)
+    r=row(t,{quote=id},bg)
+    if chosen then
+      nav.current=r.index
+      if j==first and j>1 then nav.prev=rows[j-1].id end
+      if j==page*count and j<#rows then nav.next=rows[j+1].id end
+      t:setSelectedRow(r.index)
+      t:setSelectedCol(2)
+      if menu.focusQuotes and not menu.locked then t.properties.defaultInteractiveObject=true end
+    end
     button(r,1,1,fav and L("★") or L("☆"),function() send("fav",id) end,true,bg,fav and L("移出自选") or L("加入自选"),fav and shade.gold or shade.soft)
-    local function open() choose(id) end
+    local function open() menu.focusQuotes=true;choose(id) end
     button(r,2,5,title,open,true,bg,hint,s.qty+s.lots>0 and shade.gold or chosen and shade.aqua or shade.normal,"left")
     button(r,7,3,yes(s.valid) and price(s,s.price) or L("—"),open,true,bg,hint,col,"right")
     button(r,10,3,yes(s.open) and (s.band or 0)==0 and change(s) or state(s,d),open,true,bg,hint,yes(s.open) and col or shade.soft,"right")
@@ -523,6 +534,8 @@ local function leftPanel(t,d,height)
     button(row(t,true),1,12,L("重置筛选"),function() clearScreen();touch() end)
   end
   pager(t,"listpage",#rows,count,true)
+  nav.below=#t.rows
+  menu.focusQuotes=nil
 end
 
 -- The 1-minute tape and the 3-minute OHLC history are populated by the game clock.
@@ -845,7 +858,7 @@ local function chartPanel(t,s,d,height)
   button(r,5,2,L("相关消息 ")..#d.related,function() inspectAsset(2) end,true,menu.research==2 and shade.action or shade.focus,headline(d.related[1]),shade.gold)
   button(r,7,2,s.kind==1 and L("公司详情") or L("品种详情"),function()
     inspectAsset(3)
-  end,true,menu.research==3 and shade.action or shade.focus,L("在右下角查看资料，点「展开资料」查看完整页面。"),shade.aqua)
+  end,true,menu.research==3 and shade.action or shade.focus,L("在图表下方查看资料，点「展开资料」查看完整页面。"),shade.aqua)
   local clock=region and s.kind<=2 and (" · "..venueTime(region,d)) or ""
   text(r,9,4,state(s,d)..clock,yes(s.open) and shade.confirm or shade.gold,"right")
   r=row(t,true)
@@ -1121,12 +1134,13 @@ end
 end
 local function positionCard(t,s,d,p,picks,index)
   local q=menu.draft
-  local r=row(t,p and #picks>1 or false,shade.low)
-  if not p then
-    text(r,1,12,L("当前持仓  ·  暂无"),shade.soft);return
-  end
-  text(r,1,7,L("当前持仓  #")..p.ticket.."  "..sideName(p),shade.aqua,"left",L("按持仓编号独立结算"),true)
+  -- The chart already shows P/L, entry, amount, margin and liquidation.
+  -- Keep the ticket ID next to actions, even when the quote is off screen.
+  if not p then return end
+  local r
   if #picks>1 then
+    r=row(t,true,shade.low)
+    text(r,1,7,L("当前持仓  #")..p.ticket.."  "..sideName(p),shade.aqua,"left",L("按持仓编号独立结算"),true)
     local function switch(delta)
       local target=picks[(index+delta-1)%#picks+1]
       q.ticket=target.ticket;q.mode="new";q.error=nil;touch()
@@ -1134,30 +1148,18 @@ local function positionCard(t,s,d,p,picks,index)
     button(r,8,1,L("‹"),function() switch(-1) end,true,false,L("上一笔"))
     text(r,9,3,index.."/"..#picks,shade.soft,"center")
     button(r,12,1,L("›"),function() switch(1) end,true,false,L("下一笔"))
-  else text(r,8,5,L("1 笔"),shade.soft,"right") end
-  r=row(t)
-  text(r,1,7,L("浮盈  ")..cash(p.pnl,true),paint(p.pnl,d),"left",L("未扣平仓费"),true)
-  text(r,8,5,roi(p),paint(p.pnl,d),"right",L("浮盈除以占用资金"),true)
-  r=row(t)
-  text(r,1,6,group(p.qty).." "..unit(s),shade.normal,"left",L("持有数量"))
-  text(r,7,6,L("均价 ")..price(s,p.entry),shade.normal,"right")
-  if p.side~=0 then
-    r=row(t)
-    text(r,1,6,L("保证金 ")..cash(p.margin),shade.normal)
-    text(r,7,6,L("强平 ")..liqText(s,p.liq),shade.gold,"right")
   end
-  r=row(t,true)
+  r=row(t,true,shade.low)
+  text(r,1,3,#picks>1 and sideName(p) or "#"..p.ticket.." "..sideName(p),shade.aqua,"left","#"..p.ticket.."  "..sideName(p).."  "..group(p.qty).." "..unit(s),true)
   local blocked=p.side~=0 and p.lev>maxLev(d)
-  button(r,1,4,L("补仓"),function() adjust(p,"increase") end,yes(s.open) and not blocked,q.mode=="increase" and shade.action or shade.focus,blocked and L("超过当前杠杆上限，仍可追保、减仓或平仓") or L("按市价买入更多，合入本笔并重算均价"))
-  button(r,5,4,L("减仓"),function() adjust(p,"reduce") end,yes(s.open),q.mode=="reduce",L("指定本笔数量，按比例释放资金"))
-  button(r,9,4,L("平仓"),function() adjust(p,"close") end,yes(s.open),q.mode=="close",L("一次卖出或平掉本笔全部数量"))
+  button(r,4,3,L("补仓"),function() adjust(p,"increase") end,yes(s.open) and not blocked,q.mode=="increase" and shade.action or shade.focus,blocked and L("超过当前杠杆上限，仍可追保、减仓或平仓") or L("按市价买入更多，合入本笔并重算均价"))
+  button(r,7,3,L("减仓"),function() adjust(p,"reduce") end,yes(s.open),q.mode=="reduce",L("指定本笔数量，按比例释放资金"))
+  button(r,10,3,L("平仓"),function() adjust(p,"close") end,yes(s.open),q.mode=="close",L("一次卖出或平掉本笔全部数量"))
   if p.side~=0 then
     r=row(t,true)
-    button(r,1,6,L("追加保证金"),function() adjust(p,"fund") end,true,q.mode=="fund",L("只增加本笔保证金，数量和均价不变"))
-    button(r,7,6,yes(p.guard) and L("止盈损 · 开") or L("止盈损 · 关"),function() review("guard",{ticket=p.ticket}) end,true,yes(p.guard),L("按本笔均价设置 3% 止损、5% 止盈"))
-if q.mode~="policy" then
-button(row(t,true),1,12,L("自动追保 / 到价平仓"),function() adjust(p,"policy") end,true,q.mode=="policy" or (p.autoCap or 0)>0 or (p.exitWhen or 0)~=0,L("本笔合约独立设置，只有股票账户可用现金参与追保"))
-end
+    button(r,1,3,L("追加保证金"),function() adjust(p,"fund") end,true,q.mode=="fund",L("只增加本笔保证金，数量和均价不变"))
+    button(r,4,3,yes(p.guard) and L("止盈损 · 开") or L("止盈损 · 关"),function() review("guard",{ticket=p.ticket}) end,true,yes(p.guard),L("按本笔均价设置 3% 止损、5% 止盈"))
+    button(r,7,6,L("自动追保 / 到价平仓"),function() adjust(p,"policy") end,q.mode~="policy",q.mode=="policy" or (p.autoCap or 0)>0 or (p.exitWhen or 0)~=0,L("本笔合约独立设置，只有股票账户可用现金参与追保"))
   end
 end
 
@@ -1295,24 +1297,33 @@ local function ticketPanel(t,s,d)
         line(t,L("权益剩一半时补，不预扣。"),shade.soft)
       end
     end
-    field(t,L("委托金额"),cash(e.gross).." Cr")
-    if not spot then field(t,L("所需保证金"),cash(e.margin).." Cr") end
+    if spot then
+      field(t,L("委托金额"),cash(e.gross).." Cr")
+    else
+      r=row(t,false,shade.low)
+      text(r,1,6,L("委托金额").."  "..cash(e.gross),shade.soft)
+      text(r,7,6,L("保证金 ")..cash(e.margin).." Cr",shade.normal,"right")
+    end
     if (e.offset or 0)>0 then line(t,L("先抵反向仓，预计抵减 ")..group(e.offset)..L(" 份，余量再验资"),shade.gold) end
     field(t,L("预计交易费用"),cash(e.fee).." Cr",shade.soft,L("手续费 0.05%").."  "..cash(ceil(e.gross/2000)).." Cr    "..L("价差与冲击").."  "..cash(max(0,e.fee-ceil(e.gross/2000))).." Cr")
-    if not spot and e.liq then field(t,L("预估强平价"),liqText(s,e.liq),shade.gold) end
+    if not spot and (e.liq or (e.risk or 0)>0) then
+      r=row(t)
+      text(r,1,6,L("预估强平价").."  "..liqText(s,e.liq or 0),shade.gold)
+      text(r,7,6,L("风险准备金").."  "..cash(e.risk or 0).." Cr",shade.gold,"right")
+    end
     field(t,e.credit and L("预计到账") or (q.limit and not e.marketable and L("预计冻结") or L("预计占用")),cash(e.credit or e.occupy).." Cr",shade.aqua)
     if not e.error then
       if q.limit and q.trigger~=0 then
         local satisfied=q.trigger==1 and s.price>=q.price or q.trigger==-1 and s.price<=q.price
         line(t,satisfied and L("现价满足，下次报价可能触发。") or L("到价按当期市价成交，可能跳价。"),shade.gold)
       elseif e.marketable then line(t,L("限价已满足，按当前参考价成交。"),shade.gold)
-      elseif not spot then line(t,fmt(L("逆向约 %.3f%% 强平，开仓费约为保证金的 %.1f%%。"),75/q.lev,q.lev/10),shade.alert)
+      elseif not spot and e.margin>0 and (e.offset or 0)==0 then line(t,fmt(L("逆向约 %.3f%% 强平，开仓费约为保证金的 %.1f%%。"),75/q.lev,100*e.fee/max(1,e.margin)),shade.alert)
       elseif s.kind==3 then line(t,L("每手 100 单位，按汇率折合 Cr。"),shade.soft)
       elseif q.selling then line(t,L("优先卖出本标的最早买入的现货。"),shade.soft)
       elseif p then line(t,L("下方「补仓」可加到已有持仓。"),shade.soft) end
     end
   end
-  if (e.risk or 0)>0 then field(t,L("风险准备金"),cash(e.risk).." Cr",shade.gold) end
+  if editing and (e.risk or 0)>0 then field(t,L("风险准备金"),cash(e.risk).." Cr",shade.gold) end
   if e.error then line(t,e.error,shade.alert) end
   local label=aim[e.cmd]
   if e.limit and q.trigger~=0 then label=label:gsub(L("限价"),L("条件")) end
@@ -1334,7 +1345,8 @@ local function ticketPanel(t,s,d)
   button(row(t,true),1,12,label,submit,not e.error,primary,L("提交预览后，在顶部核对并确认"))
   if d.cash==0 and not editing and not q.selling then
     button(row(t,true),1,12,L("前往入金"),function()
-      menu.banking=1;menu.wire.op="deposit";go(4)
+      if menu.wire.op~="deposit" then menu.wire={raw="",amount=0,op="deposit"} end
+      menu.banking=1;go(4)
     end,true,shade.action,L("前往银行上市 → 资金划转。需手动输入金额并再次确认。"))
   end
   if not editing then positionCard(t,s,d,p,picks,index) end
@@ -1862,7 +1874,7 @@ local function company(t,s,d,h,expanded)
     line(t,L("本轮资料有缺项，等待下一次采样。仍可切换标的或查看站点。"),shade.gold)
     return
   end
-  -- Fit the profile into the space below the current order ticket.
+  -- The profile shares the width of the chart, with its own page cursor.
   local room=h-t:getFullHeight()
   local step=Helper.scaleY(menu.th)+(Helper.borderSize or 2)
   local size=max(1,floor(room/step))
@@ -2380,27 +2392,44 @@ local function relatedPage(t,s,d,h)
 end
 local function positions(t,d,small,rows)
   if #d.positions==0 then
-    line(t,L("暂无持仓。右侧下单后在顶部确认，成交后可在这里逐笔管理。"),shade.soft)
+    line(t,L("暂无持仓。成交后可在这里逐笔管理。"),shade.soft)
     return
   end
-  local r=row(t)
-  text(r,1,3,L("标的 · 仓位"),shade.soft);text(r,4,2,L("持有数量"),shade.soft,"right")
-  text(r,6,2,L("持仓均价"),shade.soft,"right");text(r,8,3,L("浮盈 / 收益率"),shade.soft,"right")
-  text(r,11,2,L("操作"),shade.soft,"center")
+  local r
+  if not small then
+    r=row(t)
+    text(r,1,3,L("标的 · 仓位"),shade.soft);text(r,4,2,L("持有数量"),shade.soft,"right")
+    text(r,6,2,L("持仓均价"),shade.soft,"right");text(r,8,3,L("浮盈 / 收益率"),shade.soft,"right")
+    text(r,11,2,L("操作"),shade.soft,"center")
+  end
+  local current=held(d,d.selected,menu.draft.ticket)
   local first,last=pager(t,small and "pospage" or "subpage",#d.positions,rows)
   for i=first,last do
     local p=d.positions[i]
     local s=d.items[p.symbol]
     local hint=s.name.." #"..p.ticket.."  "..sideName(p)..L("  现价 ")..(s.unpriced and L("待报价") or price(s,s.price))..
       L("  占用 ")..cash(p.margin).." Cr"..(p.side~=0 and L("  强平价 ")..liqText(s,p.liq) or "")
-    local selected=s.id==d.selected and menu.draft.ticket==p.ticket
-    r=row(t,true,selected and shade.low or nil)
-    button(r,1,3,(small and s.code or s.name).."  "..sideName(p),function() choose(p.symbol,p.ticket) end,true,selected,hint,nil,"left")
-    text(r,4,2,group(p.qty).." "..unit(s),shade.normal,"right",hint)
-    text(r,6,2,price(s,p.entry),shade.normal,"right",hint)
-    text(r,8,3,cash(p.pnl,true).."  "..roi(p),paint(p.pnl,d),"right",hint)
-    button(r,11,1,L("补仓"),function() choose(p.symbol,p.ticket,"increase") end,yes(s.open),false,hint,shade.aqua)
-    button(r,12,1,L("平仓"),function() choose(p.symbol,p.ticket,"close") end,yes(s.open),false,hint)
+    local selected=current==p
+    if small then
+      local bg=selected and shade.focus or i%2==0 and shade.low or shade.paper
+      r=row(t,true,bg)
+      button(r,1,7,s.code.."  "..sideName(p).."  #"..p.ticket,function() choose(p.symbol,p.ticket) end,true,bg,hint,shade.aqua,"left")
+      text(r,8,5,cash(p.pnl,true),paint(p.pnl,d),"right",hint,true)
+      r=row(t,true,shade.paper)
+      text(r,1,5,group(p.qty).." @ "..price(s,p.entry),shade.normal,"left",hint)
+      text(r,6,3,roi(p),paint(p.pnl,d),"right",hint)
+      local blocked=p.side~=0 and p.lev>maxLev(d)
+      button(r,9,2,L("补仓"),function() choose(p.symbol,p.ticket,"increase") end,yes(s.open) and not blocked,false,hint,shade.aqua)
+      button(r,11,2,L("平仓"),function() choose(p.symbol,p.ticket,"close") end,yes(s.open),false,hint)
+    else
+      r=row(t,true,selected and shade.low or nil)
+      button(r,1,3,s.name.."  "..sideName(p),function() choose(p.symbol,p.ticket) end,true,selected,hint,nil,"left")
+      text(r,4,2,group(p.qty).." "..unit(s),shade.normal,"right",hint)
+      text(r,6,2,price(s,p.entry),shade.normal,"right",hint)
+      text(r,8,3,cash(p.pnl,true).."  "..roi(p),paint(p.pnl,d),"right",hint)
+      button(r,11,1,L("补仓"),function() choose(p.symbol,p.ticket,"increase") end,yes(s.open),false,hint,shade.aqua)
+      button(r,12,1,L("平仓"),function() choose(p.symbol,p.ticket,"close") end,yes(s.open),false,hint)
+    end
   end
 end
 local function orders(t,d,small,rows)
@@ -2411,13 +2440,27 @@ local function orders(t,d,small,rows)
   for j=first,last do
     local s=items[j]
     local r=row(t,true)
-    button(r,1,3,s.name,function() choose(s.id) end,true,d.selected==s.id,tipName(s,d),nil,"left")
-    text(r,4,2,(pausedOrder(s,d) and L("暂停 ") or "")..orderName[s.order]..(s.orderlev>1 and (" "..s.orderlev.."×") or ""),pausedOrder(s,d) and shade.gold or shade.aqua)
-    text(r,6,3,group(s.size).." "..conditionText(s.trigger)..price(s,s.limit),shade.normal,"left",(s.autocap or 0)>0 and (L("成交后自动追保上限 ")..cash(s.autocap).." Cr") or nil)
-    text(r,9,2,s.order==-1 and (L("冻结 ")..group(s.size)..unit(s)) or (L("冻结 ")..cash(s.locked)),shade.gold,"right")
+    local side=(pausedOrder(s,d) and L("暂停 ") or "")..orderName[s.order]..(s.orderlev>1 and (" "..s.orderlev.."×") or "")
+    local detail=group(s.size).." "..conditionText(s.trigger)..price(s,s.limit)
+    local cap=(s.autocap or 0)>0 and (L("成交后自动追保上限 ")..cash(s.autocap).." Cr") or nil
+    local frozen=s.order==-1 and (L("冻结 ")..group(s.size)..unit(s)) or (L("冻结 ")..cash(s.locked))
+    if small then
+      button(r,1,5,s.code,function() choose(s.id) end,true,d.selected==s.id,tipName(s,d),nil,"left")
+      text(r,6,5,side,pausedOrder(s,d) and shade.gold or shade.aqua,"center",cap)
+    else
+      button(r,1,3,s.name,function() choose(s.id) end,true,d.selected==s.id,tipName(s,d),nil,"left")
+      text(r,4,2,side,pausedOrder(s,d) and shade.gold or shade.aqua)
+      text(r,6,3,detail,shade.normal,"left",cap)
+      text(r,9,2,frozen,shade.gold,"right")
+    end
     button(r,11,2,L("撤单"),function()
       if d.selected==s.id then review("cancel") else choose(s.id,nil,"cancel") end
     end)
+    if small then
+      r=row(t,false,shade.low)
+      text(r,1,6,detail,shade.normal,"left",cap)
+      text(r,7,6,frozen,shade.gold,"right")
+    end
   end
 end
 local function fills(t,d,small,rows)
@@ -2426,8 +2469,8 @@ local function fills(t,d,small,rows)
   for i=first,last do
     local f=d.fills[#d.fills-i+1]
     local r=row(t,true)
-    button(r,1,2,stamp(f.minute),function() choose(f.id) end,true,false,L("查看 ")..d.items[f.id].name,shade.aqua)
-    text(r,3,10,f.text)
+    button(r,1,small and 3 or 2,stamp(f.minute),function() choose(f.id) end,true,false,L("查看 ")..d.items[f.id].name,shade.aqua)
+    text(r,small and 4 or 3,small and 9 or 10,f.text)
   end
 end
 -- This table has its own page cursors. Reading a story or a profile must
@@ -2498,7 +2541,15 @@ local function lowerPanel(t,d,h,small)
     line(t,L("总占用 ")..cash(d.invested)..L(" Cr    其他冻结 ")..cash(d.locked)..L("    申购冻结 ")..cash(d.frozen)..L("    个人权益 ")..cash(d.personal)..L("    累计盈亏 ")..cash(profit,true),shade.aqua)
     line(t,L("点击持仓名称可回到交易台，逐笔补仓、减仓、追加保证金或平仓。"),shade.soft)
   end
-  local count=max(1,floor((h-t:getFullHeight())/menu.step)-(active==1 and 2 or 1))
+  local room=floor((h-t:getFullHeight())/menu.step)
+  local count
+  if small then
+    local perItem=active==3 and 1 or 2
+    local total=active==1 and #d.positions or active==2 and d.orders or #d.fills
+    count=max(1,floor((room-(total*perItem>room and 1 or 0))/perItem))
+  else
+    count=max(1,room-(active==1 and 2 or 1))
+  end
   if active==1 then positions(t,d,small,count)
   elseif active==2 then orders(t,d,small,count)
   else fills(t,d,small,count) end
@@ -2585,7 +2636,11 @@ end
 local function wirePanel(t,d)
   local w,q=d.wallet,menu.wire
   local incoming=q.op=="deposit"
-  local cap=min(incoming and w.balance or w.available,1000000000)
+  local base=max(0,incoming and w.balance or w.available)
+  local cap=min(base,1000000000)
+  local function direction(op)
+    if q.op~=op then q.op=op;q.amount=0;q.raw="";touch() end
+  end
   local amount=q.amount
   local ok=amount>0 and amount<=cap
   local r=row(t,false,shade.low)
@@ -2593,14 +2648,21 @@ local function wirePanel(t,d)
   text(r,5,4,L("股票可用    ")..cash(d.cash).." Cr",shade.aqua,"center",nil,true)
   text(r,9,4,L("可转出    ")..cash(w.available).." Cr",shade.confirm,"center",nil,true)
   r=row(t,true)
-  button(r,1,6,L("入金 · 游戏钱包 → 股票账户"),function() q.op="deposit";touch() end,true,incoming and shade.action)
-  button(r,7,6,L("出金 · 股票账户 → 游戏钱包"),function() q.op="withdraw";touch() end,true,not incoming and shade.action)
+  button(r,1,6,L("入金 · 游戏钱包 → 股票账户"),function() direction("deposit") end,true,incoming and shade.action)
+  button(r,7,6,L("出金 · 股票账户 → 游戏钱包"),function() direction("withdraw") end,true,not incoming and shade.action)
   r=row(t,true)
   text(r,1,2,L("转账金额  Cr"),shade.soft)
-  amountEdit(r,3,3,L("转账金额"),q,false)
-  button(r,6,2,"1,000",function() putAmount(q,100000) end,cap>=100000)
-  button(r,8,2,"10,000",function() putAmount(q,1000000) end,cap>=1000000)
-  button(r,10,3,L("转入 / 转出上限"),function() putAmount(q,cap) end,cap>0,false,L("取当前方向可用金额，单笔最多 1,000 万 Cr"))
+  amountEdit(r,3,2,L("转账金额"),q,false)
+  -- Work in hundredths of a credit. Divide the full source balance before
+  -- applying the per-transfer ceiling, without multiplying large integers.
+  for i,pct in ipairs({5,20,50,100}) do
+    local requested=floor(base/(100/pct))
+    local value=min(requested,cap)
+    local label=pct==100 and L("全部") or (pct.."%")
+    if requested>cap then label=label..L(" · 单笔上限") end
+    local tip=(incoming and L("游戏钱包    ") or L("可转出    "))..cash(base).." Cr  × "..pct.."%  "..L(" → ")..cash(value).." Cr"
+    button(r,5+(i-1)*2,2,label,function() putAmount(q,value) end,value>0,false,tip)
+  end
   r=row(t,true)
   local diff=incoming and amount or -amount
   local why=amount==0 and L("请填写大于零的金额，最多两位小数。") or L("本次最多 ")..cash(cap).." Cr"
@@ -2847,7 +2909,7 @@ local function help(t,d)
     topic(L("第一笔现货交易"))
     explain(L("打开交易所"),L("展开顶部菜单，点地图旁的行情图标。飞船和泊位交互页也有「星海交易所」。"))
     explain(L("地图入口"),L("在地图中右键已知的飞船或空间站，选择「星海交易所」。"))
-    explain(L("1  入金"),L("新户从 0 Cr 开始。打开「银行上市 → 资金划转」，选择入金，填写金额并回车。"))
+    explain(L("1  入金"),L("「银行上市 → 资金划转」可手填金额或按比例划转。入金看游戏钱包，出金看可转出余额。"))
     explain(L("2  确认转账"),L("点「预览入金」，核对顶部金额后确认执行。资金从游戏钱包转入股票账户。"),shade.gold)
     explain(L("3  选股"),L("返回交易台，搜 ARG 或 XEN，选择正在交易的股票。点星号可加入自选。"))
     explain(L("4  买入"),L("右侧选「现货 → 买入 → 市价」，输入数量或点 10 股。提交后在顶部确认。"))
@@ -2867,7 +2929,7 @@ local function help(t,d)
   elseif section==2 then
     topic(L("先看企业，再看走势"))
     explain(L("检索"),L("输入代码、公司、商品或已发现的总部，回车搜索。点现价或涨跌可排序。"))
-    explain(L("公司资料"),L("点图表上方「公司详情」或「相关消息」在右下角查阅。下方的持仓、委托和成交可独立翻页。"))
+    explain(L("公司资料"),L("图表下方查报价、新闻和资料，右下角管理持仓、委托和成交。左侧列表用 ↑ ↓ 切换标的。"))
     explain(L("富豪榜"),L("资金排行默认按净值从高到低。富豪榜只比交易员，入金能提高净值，盈利目标只看扣除资金进出后的损益。"))
     explain(L("价格依据"),L("工厂产能、船厂缺料、贸易、战损和控制区会影响估值。市场还会消化预期。"))
     explain(L("新闻"),L("相关消息按当前品种标出利好、利空或中性。颜色跟随涨跌设置。传闻可能被复核推翻。"))
@@ -3389,7 +3451,7 @@ local function deskFrame()
 end
 
 local function render()
-  menu.probe=nil
+  menu.probe=nil;menu.quoteNav=nil
   Helper.clearDataForRefresh(menu)
   local frame,navBottom=deskFrame()
   menu.frame=frame
@@ -3433,27 +3495,28 @@ local function render()
     local s=d.items[d.selected]
     if menu.page==1 then
       local left=floor(full*(menu.narrow and 0.273 or 0.255))
-      local right=floor(full*(menu.narrow and 0.271 or 0.249))
+      local right=floor(full*(menu.narrow and 0.295 or 0.268))
       local middle=full-left-right-2*gap
       local midX=pad+left+gap
-      local chartH=floor(space*0.59)
+      local chartH=floor(space*0.55)
       local a=pane(2,pad,y,left,space)
       local b=pane(3,midX,y,middle,chartH,shade.panel)
       local rightX=pad+full-right
-      -- Use the space below the actual order form. For long contracts the
-      -- order form scrolls independently and the research tabs stay in view.
-      local ticketH=space-rowGap-min(ceil(7.2*menu.step),floor(space*0.38))
+      -- Reserve the ledger before measuring the order ticket. Extra controls
+      -- scroll inside the ticket instead of pushing the ledger off screen.
+      local ledgerMin=min(ceil((menu.narrow and 6.2 or 8.2)*menu.step),floor(space*0.34))
+      local ticketH=space-rowGap-ledgerMin
       local c=pane(4,rightX,y,right,ticketH)
       leftPanel(a,d,space)
       chartPanel(b,s,d,chartH)
       ticketPanel(c,s,d)
       local underY=y+min(b:getFullHeight(),chartH)+rowGap
       local underH=h-pad-underY
-      local lower=pane(5,midX,underY,middle,underH)
-      lowerPanel(lower,d,underH,true)
       local offset=min(ticketH,c:getFullHeight())+rowGap
-      local research=pane(6,rightX,y+offset,right,space-offset,shade.panel)
-      researchPanel(research,s,d,space-offset)
+      local lower=pane(5,rightX,y+offset,right,space-offset,shade.panel)
+      lowerPanel(lower,d,space-offset,true)
+      local research=pane(6,midX,underY,middle,underH)
+      researchPanel(research,s,d,underH)
     else
       local t=pane(2,pad,y,full,space)
       if menu.page==2 then lowerPanel(t,d,space,false)
@@ -3508,6 +3571,21 @@ local function update()
     menu.frame:update()
   end
 end
+-- X4 9.00 passes source="user" and nil input for native up/down navigation.
+-- Mouse clicks have their own handlers (especially the watchlist star).
+function menu.onRowChanged(index,data,uitable,modified,input,source)
+  local nav,d=menu.quoteNav,menu.data
+  if not nav or not d or not menu.active or menu.page~=1 or not menu.tables or uitable~=menu.tables[2]
+      or menu.editing or menu.locked or pending(d) or menu.reviewSent or menu.wanted or menu.dirty
+      or modified or source~="user" or (input~=nil and input~="keyboard") then return end
+  local id=type(data)=="table" and data.quote
+  -- At page edges the next selectable row is the pager or heading.
+  if index==nav.below then id=nav.next elseif index==nav.above then id=nav.prev end
+  if id and d.items[id] and id~=d.selected then
+    menu.focusQuotes=true
+    choose(id)
+  end
+end
 function menu.onTabScroll(direction)
   if not menu.active or not menu.topLevelID or menu.editing then return end
   if direction=="left" or direction=="right" then
@@ -3523,7 +3601,7 @@ function menu.onShowMenu()
   end
   menu.drawFailure=nil;menu.waitMessage=nil;menu.retryAt=gameTime()+3;menu.retries=0
   menu.locked=false;menu.editing=nil;menu.wanted=nil;menu.feedback=nil
-  menu.reviewSent=false;menu.draft=nil;menu.locate=true
+  menu.reviewSent=false;menu.draft=nil;menu.locate=true;menu.focusQuotes=true
   clearScreen()
   menu.subpage=1;menu.feedpage=1;menu.pospage=1;menu.orderpage=1;menu.fillpage=1
   menu.panel=1;menu.research=1;menu.ledger=1;menu.channel=0;menu.ipo=10;menu.plainNews=false
@@ -3546,7 +3624,7 @@ end
 function menu.cleanup()
   if menu.active then send("leave") end
   if menu.live and menu.live.active then menu.live.refresh=true end
-  menu.topLevelID=nil;menu.topLevelTable=nil
+  menu.topLevelID=nil;menu.topLevelTable=nil;menu.quoteNav=nil;menu.focusQuotes=nil
   menu.probe=nil;menu.playerEntity=nil
   menu.active=false;menu.editing=nil;menu.frame=nil;menu.data=nil;menu.draft=nil;menu.wanted=nil;menu.tables=nil
 end

@@ -171,9 +171,11 @@ function Helper.createFrameHandle(m,opts)
     assert(params.x+params.width<=opts.width and params.y+params.maxVisibleHeight<=opts.height)
     assert(not self.panels[params.tabOrder])
     local t={opts=params,properties=params,rows={}}
-    function t:addRow(_,props)
+    function t:setSelectedRow(i) self.selectedrow=i end
+    function t:setSelectedCol(i) self.selectedcol=i end
+    function t:addRow(data,props)
       checkColors(props)
-      local r={height=0,panel=params.tabOrder,parent=self,opts=props}
+      local r={rowdata=data,index=#self.rows+1,height=0,panel=params.tabOrder,parent=self,opts=props}
       for j=1,n do r[j]=cell();r[j].row=r;r[j].index=j end
       self.rows[#self.rows+1]=r
       return r
@@ -196,6 +198,7 @@ function Helper.createFrameHandle(m,opts)
       end
     end
     frames=frames+1;current=self
+    if self.navBottom then ui.viewCreated(5,"nav",table.unpack(self.panels)) else ui.viewCreated(5,table.unpack(self.panels)) end
   end
   function f:update()
     for _,t in ipairs(self.panels) do
@@ -354,7 +357,25 @@ assert(has("818.50 Cr") and has("13,607.50 Cr"))
 trace("credit")
 click("预览借款","loan");assert(request.loanhi==1 and request.loanlo==2789 and request.term==8)
 assert(not request.symbol and not request.amount and not request.ticket)
-show();click("资金划转");change("转账金额","192.39")
+show();click("资金划转")
+do
+  local w=packet["$wallet"]
+  local balance,available=w["$balance"],w["$available"]
+  w["$balance"]=2913300;w["$available"]=1000069;show()
+  for _,x in ipairs({{"5%",145665},{"20%",582660},{"50%",1456650},{"全部",2913300}}) do
+    click(x[1]);assert(ui.wire.amount==x[2] and not request)
+  end
+  click("出金 · 股票账户 → 游戏钱包");assert(ui.wire.raw=="" and not buttons["预览出金"].active)
+  for _,x in ipairs({{"5%",50003},{"20%",200013},{"50%",500034},{"全部",1000069}}) do
+    click(x[1]);assert(ui.wire.amount==x[2] and not request)
+  end
+  w["$balance"]=1500000000;w["$available"]=0;show()
+  assert(not buttons["全部"].active and not buttons["预览出金"].active)
+  click("入金 · 游戏钱包 → 股票账户");click("20%");assert(ui.wire.amount==300000000)
+  click("全部 · 单笔上限");assert(ui.wire.amount==1000000000 and not request)
+  w["$balance"]=balance;w["$available"]=available;show()
+end
+change("转账金额","192.39")
 click("预览入金","deposit");assert(request.amount==19239)
 show();click("申购与上市");assert(buttons["申请增发 20%"])
 click("交易台")
@@ -775,6 +796,32 @@ click("关闭","leave")
 -- Keep a long portfolio and a paged news list open at the same time.
 do
   entry.script();loadPacket("full")
+  do
+    local list=current.panels[2]
+    local idx=assert(list.selectedrow)+1
+    local data=list.rows[idx].rowdata
+    request=nil
+    ui.onRowChanged(idx,data,list,nil,"mouse","user")
+    ui.onRowChanged(idx,data,list,nil,nil,"script")
+    ui.onRowChanged(idx,data,current.panels[4],nil,nil,"user")
+    ui.editing="数量";ui.onRowChanged(idx,data,list,nil,nil,"user");ui.editing=nil
+    ui.locked=true;ui.onRowChanged(idx,data,list,nil,nil,"user");ui.locked=false
+    assert(not request and not ui.wanted)
+    local prev=packet["$selected"]
+    local last=#list.rows-1
+    packet["$selected"]=list.rows[last].rowdata.quote;show()
+    list=current.panels[2]
+    ui.onRowChanged(last+1,true,list,nil,nil,"user")
+    assert(request and request.cmd=="select" and request.value==ui.quoteNav.next)
+    packet["$selected"]=request.value;show()
+    assert(ui.listpage==2 and ui.quoteNav.prev)
+    local head=ui.quoteNav.above
+    ui.onRowChanged(head,true,current.panels[2],nil,nil,"user")
+    assert(request.value==ui.quoteNav.prev)
+    packet["$selected"]=request.value;show()
+    assert(ui.listpage==1)
+    packet["$selected"]=prev;show()
+  end
   local pos=packet["$positions"]
   local base=pos[1]
   for k=3,41 do
@@ -795,8 +842,10 @@ do
     local page,order=ui.pospage,ui.draft
     assert(page>1 and buttons["6/公司资料"] and buttons["6/新闻"])
     local p=current.panels
-    assert(p[6].opts.x==p[4].opts.x and p[6].opts.width==p[4].opts.width)
-    assert(p[6].opts.y>=p[4].opts.y+visible(p[4]) and p[5].opts.x==p[3].opts.x)
+    assert(p[6].opts.x==p[3].opts.x and p[6].opts.width==p[3].opts.width)
+    assert(p[6].opts.y>=p[3].opts.y+visible(p[3]))
+    assert(p[5].opts.x==p[4].opts.x and p[5].opts.width==p[4].opts.width)
+    assert(p[5].opts.y>=p[4].opts.y+visible(p[4]))
     assert(p[5]:getFullHeight()<=p[5].opts.maxVisibleHeight)
     click("3/相关消息 "..#ui.data.related)
     assert(has("分页快讯 32") and ui.page==1 and ui.research==2)

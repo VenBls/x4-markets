@@ -66,9 +66,27 @@ assert(request and request.cmd=="open")
 present(deliver(request))
 assert(not ui.live and not clicks["网页交易"] and not clicks["网页交易 · 受限"])
 assert(ui.data.cash==0 and ui.data.bank.available==0)
+-- Use the actual Helper table row metadata to browse, not the mouse handler.
+do
+  local first=ui.data.selected
+  for _,delta in ipairs({1,-1}) do
+    local list=ui.tables[2]
+    local idx=assert(list.selectedrow)+delta
+    local data=list.rows[idx].rowdata
+    assert(data.quote and list.selectedcol==2)
+    request=nil
+    ui.onRowChanged(idx,data,list,nil,nil,"user")
+    assert(request and request.cmd=="select" and request.value==data.quote)
+    present(deliver(request))
+    assert(ui.data.selected==data.quote and ui.tables[2].properties.defaultInteractiveObject)
+  end
+  assert(ui.data.selected==first)
+end
 click("前往入金");click("星海信贷")
 assert(not clicks["预览借款"] and not clicks["全部额度"])
-click("资金划转");editInput("转账金额","1128232")
+click("资金划转")
+click("20%");assert(ui.wire.amount==math.floor(ui.data.wallet.balance/5))
+editInput("转账金额","1128232")
 transactStep("预览入金","deposit");assert(ui.data.pending=="deposit")
 reopenDesk("tlt_map","MapMenu")
 assert(ui.data.cash==0 and not clicks["确认执行"])
@@ -98,6 +116,7 @@ assert(ui.data.cash==117823200 and ui.data.debt==5100000)
 present(deliver(expired));assert(ui.data.pending=="")
 click("信用报告");click("资金划转");click("出金 · 股票账户 → 游戏钱包")
 assert(ui.data.wallet.available==112723200)
+click("50%");assert(ui.wire.amount==56361600 and ui.wire.amount~=ui.data.cash/2)
 editInput("转账金额","1127232.01");assert(not clicks["预览出金"])
 click("申购与上市");click("50 股");order("申购新股","subscribe")
 assert(ui.data.frozen==500000);order("撤回申购","unsubscribe")
@@ -205,7 +224,7 @@ assert(not edits["个人杠杆上限"] and not clicks["使用等级上限"] and 
 assert(ui.data.maxlev==earned and ui.data.wallet.balance==wallet and ui.data.cash==own)
 click("交易台");click("合约");click("10×");assert(ui.draft.lev==10 and not clicks["1000×"])
 click("4/上限 "..earned.."×");assert(ui.banking==5 and ui.page==4)
-click("资金划转");click("出金 · 股票账户 → 游戏钱包");click("转入 / 转出上限")
+click("资金划转");click("出金 · 股票账户 → 游戏钱包");click("全部")
 local outgoing=ui.data.cash
 order("预览出金","withdraw")
 assert(ui.data.cash==0 and ui.data.wallet.balance==wallet+outgoing)
