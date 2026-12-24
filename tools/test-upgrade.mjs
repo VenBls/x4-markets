@@ -90,7 +90,7 @@ for(const [version,revision] of [
   [118,v118],[120,"963c35ca2d1fd9f9630f11bab0e2d2367ec52b26"],
   // The 1.22 Workshop font hotfix shipped the unchanged 1.21 MD.
   ['122 HF',"788f25b6ac57a3a654bfe19db595d01ba0dd76e7"],
-  [129,"2f16dba7880538642f79f1c30c442c333220dc4e"]
+  [129,"2f16dba7880538642f79f1c30c442c333220dc4e"],[200,"cc958dc"]
 ]){
 let last;
 try {

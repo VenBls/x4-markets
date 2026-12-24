@@ -354,7 +354,7 @@ local function board(d,region,seat)
 end
 local function header(t,d)
   local r=row(t,true,shade.low)
-  text(r,1,2,L("星海交易所  2.00 RC1"),shade.aqua,"center",nil,true)
+  text(r,1,2,L("星海交易所  2.00 RC2"),shade.aqua,"center",nil,true)
   for i,label in ipairs(tabs) do
     local index=i
     local x=3+(i-1)*2
@@ -1621,7 +1621,7 @@ local function sovereign(rows,r)
 end
 
 -- Components are game-state signals in approximate basis points before caps.
-local factors={{"bid",L("出厂报价")},{"inventory",L("库存")},{"opening",L("开盘校正")},{"run",L("开工缺料")},{"fleet",L("造舰军需")},{"construction",L("建站")},
+local factors={{"bid",L("出厂报价")},{"inventory",L("库存")},{"opening",L("产销校正")},{"run",L("开工缺料")},{"fleet",L("造舰军需")},{"construction",L("建站")},
   {"front",L("战线")},{"diplomacy",L("外交商路")},{"competition",L("玩家竞争")},{"energy",L("电价")},{"attack",L("舰队与受袭")},
   {"hq",L("总部")},{"input",L("原料成本")},{"clients",L("下游需求")},{"operations",L("劳力与仓储")},{"peers",L("同业")},{"mood",L("市场情绪")},{"flag",L("属地变化")},{"war",L("战事预期")},{"freight",L("物流损失")},
     {"yard",L("造船缺料")},{"news",L("消息溢价")},{"value",L("估值回归")},{"trend",L("趋势")},{"maker",L("流动性")},
@@ -2879,7 +2879,7 @@ local function help(t,d)
       explain(L("采样诊断"),L("累计采样 ")..group(a.samples)..L("    跳时 ")..group(a.gaps)..L("    最近间隔 ")..group(a.last)..L(" 秒    最长 ")..group(a.longest)..L(" 秒"))
     end
     explain(L("刷新"),L("每 60 个游戏秒采样。暂停时停表，SETA 下加快。每小时开市 45 分钟，休市 15 分钟。"))
-    explain(L("开局"),L("前 15 分钟减弱工厂集中铺货的影响，到第 45 分钟逐步恢复。"))
+    explain(L("开局"),L("集中补库按同期市场校正。单独调价、缺料、停工和战损仍会影响行情。"))
     explain(L("涨跌停"),L("个股每轮最多涨跌 3%，每段相对前收限 ±10%。涨停暂停追多，跌停暂停追空。"))
     explain(L("熔断"),L("派系股指较前收下跌 7% 时，本所股票与股指暂停最多 5 分钟。外汇、期货继续交易。"))
     explain(L("停复牌"),L("报价中断可导致停牌。连续恢复三次后复牌，缺样一小时撤单并保留持仓。"))

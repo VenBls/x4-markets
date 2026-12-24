@@ -2,8 +2,10 @@
 import {mirror} from './save-mirror.mjs';
 import assert from 'node:assert/strict';
 const [prefix,strategy='basket',seed='111',offset='0',delay='0',duration='1']=process.argv.slice(2);
-assert.ok(Number.isInteger(+duration)&&+duration>=1&&+duration<60);
-assert.ok(['basket','index','flat'].includes(strategy));
+const single=/^(long|short):([A-Z0-9-]+)$/.exec(strategy);
+assert.ok(Number.isInteger(+duration)&&+duration>=1&&+duration<=(single?120:59));
+// Optional single-symbol probe, e.g. long:XCF-41 111 0 0 60.
+assert.ok(single||['basket','index','flat'].includes(strategy));
 const {world:w,step,end}=mirror(prefix,'hold',+seed,+delay);
 const x=w.x,start=10000000;
 w.cmd('open');
@@ -11,7 +13,8 @@ w.request('deposit',{$amount:start});
 w.request('confirm',{$confirmop:'deposit',$confirmamount:start});
 assert.equal(x.$Cash,start);
 function order(side){
-  const legs=w.book().filter(s=>s.$active&&(strategy==='index'?s.$code==='XSE-ALL':s.$kind===4));
+  const legs=w.book().filter(s=>s.$active&&(single?s.$code===single[2]:strategy==='index'?s.$code==='XSE-ALL':s.$kind===4));
+  assert.ok(legs.length,'No executable quote');
   const target=Math.floor(x.$Cash*4/legs.length);
   const initial=x.$Cash;
   let gross=0;
@@ -39,7 +42,14 @@ function close(entry){
   return true;
 }
 let entry;
-for(let m=0;m<=end;m++){
+if(single){
+  assert.ok(Number.isInteger(+offset)&&+offset>=0&&+offset+(+duration)<=end);
+  w.cmd('leave');
+  for(let i=0;i<+offset;i++)step();
+  w.cmd('open');entry=order(single[1]);w.cmd('leave');
+  for(let i=0;i<+duration;i++)step();
+  w.cmd('open');if(close(entry))entry=null;
+}else for(let m=0;m<=end;m++){
   if(m)step();
   const short=m>=60+(+offset)&&(m-(+offset))%60===0&&m+(+duration)<=end;
   if(m===0||short||entry&&m>=(entry.side==='short'?entry.minute+(+duration):60)){
