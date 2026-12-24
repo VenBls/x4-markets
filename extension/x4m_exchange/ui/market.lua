@@ -2077,6 +2077,75 @@ local function seatKey(v)
   return v.role>=9 and (100000+v.home*100+v.role) or (v.home*10+v.role)
 end
 local function privateSeat(k) return k==11 or (k>=4 and k<=8) end
+-- Display identities only. Stable faction codes survive sorting and different DLC orders.
+-- Five individual mandates per faction: trader, industrialist, haulier, miner, escort.
+wire.roster={
+  HOF={L("尼克斯·索尔"),L("安德·希洛"),L("加伦·维奥"),L("塔拉·暮岩"),L("伊诺·铁卫")},
+  CUB={L("索雅·图昂"),L("德鲁·提卡"),L("莱萨·图云"),L("洛克·提坦"),L("希尔·图雅")},
+  TRI={L("迈隆·三环"),L("赫塔·洛斯"),L("奥伦·星舟"),L("帕拉·金岩"),L("戴伦·圣盾")},
+  ARG={L("林恩·沃德"),L("米拉·陈"),L("诺亚·里德"),L("凯拉·斯通"),L("伊恩·格兰特")},
+  ANT={L("艾达·韦尔"),L("雷奥·唐"),L("奥斯卡·贝尔"),L("菲奥娜·吴"),L("柯林·海斯")},
+  TER={L("桐生直树"),L("林知夏"),L("星野凛"),L("周远山"),L("安藤一真")},
+  PIO={L("沈星野"),L("叶月航"),L("江川澪"),L("顾北辰"),L("久世隼人")},
+  TEL={L("伊兹拉·图明三世"),L("塔西斯·辛德二世"),L("赛琳·耶诺四世"),L("法索·乌拉七世"),L("穆西·塔罗五世")},
+  MIN={L("尼萨·泽明二世"),L("瓦兹·希尔三世"),L("席拉·欧曼六世"),L("拉西·图兰四世"),L("伊诺·维萨九世")},
+  PAR={L("泰欧斯·帕修斯"),L("伊奥·纳西斯"),L("米特拉·索图斯"),L("安提斯·图赫尔"),L("赫利昂·戴莫斯")},
+  HOP={L("阿克西昂·托尔"),L("欧西斯·普罗"),L("提蒙·赫利斯"),L("泽诺·卡托斯"),L("帕修·迪奥斯")},
+  ZYA={L("拉克·图赞"),L("凯特·提索"),L("塔尔·图卡"),L("维克·提兰"),L("科拉·图雷")},
+  FRF={L("艾拉·图辛"),L("赞克·提尔"),L("莫克·图夏"),L("德拉·提沃"),L("里特·图安")},
+  FAF={L("乌拉·提纳"),L("托克·图苏"),L("拉什·提莫"),L("塞拉·图瓦"),L("扎克·提罗")},
+  BOR={L("拉诺·静湾"),L("米洛·潮心"),L("珂雅·远帆"),L("艾露·深泉"),L("诺拉·银礁")},
+  HAT={L("利亚·霍普"),L("泰勒·梅森"),L("萨米尔·克莱"),L("奥拉·布莱克"),L("海伦·凯恩")},
+  VIG={L("卢卡·费罗"),L("尼科·罗西"),L("恩佐·马里诺"),L("罗莎·维拉"),L("达里奥·科斯塔")},
+  RIP={L("安雅·尘港"),L("艾文·焊钳"),L("梅尔·逆潮"),L("卢克·赤砂"),L("蒂娜·火花")},
+  SCA={L("西尔·暗鳞"),L("索拉·裂齿"),L("威斯·夜航"),L("纳拉·灰爪"),L("洛兹·黑帆")},
+  YAK={L("藤原启"),L("水野莲"),L("森川真央"),L("赤羽武"),L("黑泽绫")},
+  ALI={L("阿伦·科恩"),L("伊薇·罗伊"),L("阿莎·雷恩"),L("卡伊·兰德"),L("艾琳·弗罗斯特")},
+  BUC={L("西奥·雾眼"),L("塔尼斯·断环"),L("莱托·潜帆"),L("菲洛·青岩"),L("卡斯·暮刃")},
+  KHK={L("棱核一号"),L("晶巢二号"),L("迁群三号"),L("采晶四号"),L("卫巢五号")},
+  XEN={L("评估节点甲"),L("装配节点乙"),L("中继节点丙"),L("采集节点丁"),L("防御节点戊")},
+}
+wire.legacySeats={L("国资长线"),L("国家队"),L("储备管理局"),L("仓位不菲特"),L("车间股东会"),L("一路长虹货运"),L("矿里有股"),L("护航值班室"),L("国防采购局"),L("保供储备局"),L("首席创始人")}
+wire.founders={
+    XEN=L("源初节点"),
+    HOF=L("阿尔托·新星"),
+    CUB=L("塔娅·提岚"),
+    TRI=L("希洛·三辉"),
+    ARG=L("沃伦·巴菲舱"),
+    TEL=L("伊隆·马斯克鳞"),
+    PAR=L("蒂姆·库克眼"),
+    ANT=L("雷军团长"),
+    BOR=L("黄仁鳃"),
+    FRF=L("张一刀"),
+    HOP=L("圣乔布斯"),
+    VIG=L("杰夫·贝索债"),
+    PIO=L("马化星"),
+    SCA=L("杰克·马甲"),
+    ZYA=L("比尔·星门"),
+    TER=L("黄仁舰"),
+    HAT=L("刘强东港"),
+    MIN=L("查理·芒格鳞"),
+    RIP=L("王传浮"),
+    YAK=L("山本算力"),
+    ALI=L("孙正舱"),
+    FAF=L("罗永锤"),
+    BUC=L("巴菲盗"),
+    KHK=L("蜂巢一号")
+  }
+function wire.operator(v)
+  local raw=type(v.operator)=="string" and v.operator:match("^%s*(.-)%s*$") or ""
+  local key=raw:lower():gsub("[_%-]+"," "):gsub("%s+"," ")
+  if key=="" or key=="computer" or key:match(" computer$") or key=="default" or key:match("^default ") or key=="unknown" then return end
+  return raw
+end
+
+function wire.alias(code,v)
+  local k=v.role
+  if code=="XEN" and k and k>=1 and k<=3 then return ({L("矩阵资本"),L("冗余节点"),L("算力储备")})[k] end
+  local list=wire.roster[code]
+  return wire.operator(v) or (k==11 and wire.founders[code]) or
+    (list and k and list[k-3]) or wire.legacySeats[k] or L("—")
+end
 local function cleanNews(d,web)
   local feed,keys,cache,pendingReviews={},{},{},{}
   if not web then d.related={} end
@@ -2118,7 +2187,17 @@ local function cleanNews(d,web)
       local key=integer(n.seat,0)
       if key>0 then
         for _,v in ipairs(d.league or {}) do
-          if seatKey(v)==key then story.seat=key;break end
+          if seatKey(v)==key then
+            story.seat=key
+            -- Replace only the saved role token, never arbitrary text or an NPC name.
+            local area=d.regions and d.regions[v.home]
+            local token=wire.legacySeats[v.role]
+            if area and token then
+              local a,b=story.text:find(token,1,true)
+              if a then story.text=story.text:sub(1,a-1)..wire.alias(area.code,v)..story.text:sub(b+1) end
+            end
+            break
+          end
         end
       end
     end
@@ -3043,29 +3122,6 @@ local function boardPanel(t,d,h)
   local reports=d.league or {}
   if #reports==0 then line(t,L("等待首次披露。行情采样后会自动更新。"),shade.gold);return end
   local roles={[0]=L("我的账户"),L("主权基金"),L("平准基金"),L("央行储备"),L("专业交易员"),L("工厂合伙人"),L("货运船东"),L("矿业股东"),L("护航承包人"),L("军工专项"),L("战略保供"),L("创始股东")}
-  local seats={L("国资长线"),L("国家队"),L("储备管理局"),L("仓位不菲特"),L("车间股东会"),L("一路长虹货运"),L("矿里有股"),L("护航值班室"),L("国防采购局"),L("保供储备局"),L("首席创始人")}
-  local founders={
-    ARG=L("沃伦·巴菲舱"),
-    TEL=L("伊隆·马斯克鳞"),
-    PAR=L("蒂姆·库克眼"),
-    ANT=L("雷军团长"),
-    BOR=L("黄仁鳃"),
-    FRF=L("张一刀"),
-    HOP=L("圣乔布斯"),
-    VIG=L("杰夫·贝索债"),
-    PIO=L("马化星"),
-    SCA=L("杰克·马甲"),
-    ZYA=L("比尔·星门"),
-    TER=L("黄仁舰"),
-    HAT=L("刘强东港"),
-    MIN=L("查理·芒格鳞"),
-    RIP=L("王传浮"),
-    YAK=L("山本算力"),
-    ALI=L("孙正舱"),
-    FAF=L("罗永锤"),
-    BUC=L("巴菲盗"),
-    KHK=L("蜂巢一号")
-  }
   local quotes={
     L("港口和厂房还在开工，我们就有耐心。"),
     L("跌得越急，越要给回程留燃料。"),
@@ -3101,18 +3157,10 @@ local function boardPanel(t,d,h)
     return current==0 or (current==1 and (k==1 or k==2 or k==9 or k==10)) or (current==2 and k==3) or (current==3 and (k==4 or k==11)) or
       (current==4 and k>=5 and k<=8) or (current==5 and v.home==id) or (current==6 and (privateSeat(k) or k==0))
   end
-  local function named(v)
-    local raw=type(v.operator)=="string" and v.operator:match("^%s*(.-)%s*$") or ""
-    local key=raw:lower():gsub("[_%-]+"," "):gsub("%s+"," ")
-    if key=="" or key=="computer" or key:match(" computer$") or key=="default" or key:match("^default ") or key=="unknown" then return end
-    return raw
-  end
   local function title(v)
     if v.role==0 then return roles[0] end
     local code=d.regions[v.home] and d.regions[v.home].code or "?"
-    local alias=named(v) or (v.role==11 and founders[code]) or seats[v.role]
-    if code=="XEN" then alias=({L("矩阵资本"),L("冗余节点"),L("算力储备")})[v.role] or alias end
-    return code.." · "..(alias or L("—"))
+    return code.." · "..wire.alias(code,v)
   end
   local me,people=nil,{}
   for _,v in ipairs(reports) do
@@ -3234,8 +3282,8 @@ local function boardPanel(t,d,h)
   local v=rows[index]
   local s=d.items[v.id]
   local profession=yes(v.patrol) and L("巡警") or roles[v.role] or L("—")
-  if v.role==5 and yes(v.expert) and named(v) then profession=L("工厂工程师") end
-  local who=v.role==0 and L("本人") or yes(v.expert) and named(v) and (seats[v.role].."  "..L("角色映射 ")..(v.post or "")) or L("模拟席位")
+  if v.role==5 and yes(v.expert) and wire.operator(v) then profession=L("工厂工程师") end
+  local who=v.role==0 and L("本人") or yes(v.expert) and wire.operator(v) and (L("角色映射 ")..(v.post or "")) or L("模拟席位")
   local level=v.role==0 and "" or ("  ·  "..profession.."  ·  "..who.."  ·  "..L("研判 ")..(v.skill or 0).."/100")
   r=row(t,true,shade.low)
   text(r,1,8,title(v)..level,shade.aqua)

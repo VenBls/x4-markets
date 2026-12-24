@@ -175,8 +175,12 @@ for _,size in ipairs({{1920,1080,1},{1280,720,1.1}})do
   end
   packet["$news"]={{["$source"]="人物动态",["$category"]=1,["$id"]=1,["$key"]="TAPE-1-10",
      ["$seat"]=14,["$minute"]=10,["$text"]="ARG「仓位不菲特」对 ARG-07 增持 23 份，现持 100 份。"}}
-  show();scan();assert(buttons[L("看席位")] and has(L("仓位不菲特")))
+  local originalLeague=packet["$league"]
+  packet["$league"]={{["$role"]=4,["$home"]=1,["$key"]=14,["$nav"]=120000,["$operator"]="Default Company"}}
+  show();scan();assert(buttons[L("看席位")] and has(L("林恩·沃德")) and not has(L("仓位不菲特")))
   click(L("看席位"));assert(ui.page==11 and ui.rankFocus==14 and has(L("专业交易员")));scan()
+  assert(buttons["ARG · "..L("林恩·沃德")])
+  packet["$league"]=originalLeague
   -- A pre-1.19 saved headline has only its original text. Its assessment must
   -- survive a change of UI language as well as a later, explicitly tagged review.
   local first=report("1-10","商会传闻",2,"ARG-01 货商称货源吃紧，五分钟后核验")

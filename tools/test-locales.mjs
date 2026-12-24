@@ -32,6 +32,23 @@ for(const name of process.argv.includes('--game-only')?['market']:['market','liv
     assert.ok(labels.has(a[1])||data.has(a[1]),'missing label '+a[1]);
   }
 }
+// Every domestic private mandate must have a distinct bilingual fallback.
+const market=read(mod+'ui/market.lua');
+const codes=md.match(/name="\$StyleCodes" exact="\[([^\]]+)\]"/)[1].replaceAll("'","").split(',');
+const roster=market.split('wire.roster={')[1].split('\n}')[0];
+const founders=market.split('wire.founders={')[1].split('\n  }')[0];
+const seenZh=new Set(),seenEn=new Set();
+for(const code of codes){
+  const row=part=>part.split('\n').find(x=>x.trimStart().startsWith(code+'='));
+  const keys=[...(row(roster)+row(founders)).matchAll(/L\("([^"]+)"\)/g)].map(m=>m[1]);
+  assert.equal(keys.length,6,'missing seat '+code);
+  for(const k of keys){
+    const en=labels.get(k)||data.get(k);
+    assert.ok(en&&!seenZh.has(k)&&!seenEn.has(en),'duplicate or missing seat '+code+' '+k);
+    seenZh.add(k);seenEn.add(en);
+  }
+}
+console.log('Unique bilingual private seats',seenZh.size);
 const mock=read('tools/test-menu.lua').split('-- Optional plain layout trace')[0];
 const exe=resolve(process.argv[2]||'local/lua','node_modules/fengari-node-cli/src/lua-cli.js');
 const run=chunk=>{

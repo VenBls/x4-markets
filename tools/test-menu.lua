@@ -849,8 +849,8 @@ do
   local function rankOf(name) return assert(buttons[name],name).row[1].label end
   assert(ui.metric=="nav" and not ui.lowFirst and rankOf("我的账户")=="5")
   assert(rankOf("ARG · 储备管理局")=="1" and rankOf("ARG · Trader Chao")=="2")
-  assert(rankOf("ARG · 一路长虹货运")=="3" and rankOf("ARG · 矿里有股")=="3")
-  click("净值 Cr ↓");assert(ui.lowFirst and rankOf("ARG · 车间股东会")=="6" and rankOf("我的账户")=="5")
+  assert(rankOf("ARG · 诺亚·里德")=="3" and rankOf("ARG · 凯拉·斯通")=="3")
+  click("净值 Cr ↓");assert(ui.lowFirst and rankOf("ARG · 米拉·陈")=="6" and rankOf("我的账户")=="5")
   click("富豪榜");assert(rankOf("我的账户")=="4" and has("富豪榜 4 / 5") and has("400,000.01 Cr"))
   assert(has("下一目标 10,000 Cr") and has("累计交易损益 +0.00"))
   packet["$league"][1]["$nav"]=4000000000
