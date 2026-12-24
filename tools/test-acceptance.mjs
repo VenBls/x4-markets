@@ -169,14 +169,14 @@ for(const zeroEqualsNull of [false,true]){
     w.request('withdraw',{$amount:amount});w.request('confirm',{$confirmop:'withdraw',$confirmamount:amount});
     assert.equal(w.world.transfers.length,1);assert.equal(cash(x),total);
     const cap=x.$Wallet.$available;
-    assert.equal(cap,10169665);
+    assert.equal(cap,10141504); // Includes the adverse sell-side spread after the price shock.
     for(const n of [6000000,cap-6000000]){
       w.request('withdraw',{$amount:n});w.request('confirm',{$confirmop:'withdraw',$confirmamount:n});
       w.cmd('open');
     }
     assert.equal(x.$Wallet.$available,0);
     assert.equal(x.$Personal,0);
-    assert.equal(x.$Cash,42417);
+    assert.equal(x.$Cash,35376);
     assert.equal(cash(x),total-cap);
     deposit(w,10001);assert.equal(x.$Wallet.$available,10001);
     assert.equal(x.$Clearing.$enterprise,2500000);
@@ -299,7 +299,7 @@ for(const zeroEqualsNull of [false,true]){
     assert.equal(w.packet().$audit.$longest,600);
     assert.equal(w.packet().$distribution?.$per,undefined);
     assert.equal(w.world.transfers.length,1);
-    console.log('2.00 RC3: R4, deterministic issue, 4h production and dividend gate, reload, gap and visibility passed.');
+    console.log('2.00 RC4: R4, deterministic issue, 4h production and dividend gate, reload, gap and visibility passed.');
   }
   let old;
   try{old=createSandbox(legacy(),assert,{zeroEqualsNull})}catch(err){

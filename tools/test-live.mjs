@@ -373,8 +373,13 @@ async function website(browserPrefix){
     await selectTab(1);await confirm('[data-cancel]');
     assert.equal(leg.$order,0);
     await page.selectOption('#method','market');await confirm('#submit');
+    // The initial 100 long units must be offset before any short opens.
+    assert.equal(w.x.$Positions.find(q=>q.$ticket===1).$qty,88);
+    await page.fill('#quantity','100');await confirm('#submit');
+    assert.ok(!w.x.$Positions.some(q=>q.$ticket===1));
     const p=w.x.$Positions.at(-1);
-    assert.equal(p.$side,-1);assert.equal(p.$autoCap,30000);
+    assert.equal(p.$qty,12);assert.equal(p.$side,-1);assert.equal(p.$autoCap,30000);
+    await page.fill('#quantity','12');
     await selectTab(0);await click('[data-position="'+p.$ticket+'"]');
     await click('[data-manage="increase"]');
     assert.equal(await page.inputValue('#adjustStep'),'10');
@@ -425,7 +430,7 @@ async function website(browserPrefix){
     assert.equal(await text('#quantityTools [data-size="100"]'),'100手');
     await click('[data-type="4"]');await click('#list .asset');
     assert.ok(await page.locator('[data-contract="0"]').isDisabled());
-    await click('[data-type="1"]');await click('[data-position="1"]');
+    await click('[data-type="1"]');await click('[data-position="'+w.x.$Positions.find(q=>q.$side===0).$ticket+'"]');
     await click('[data-act="api"]');assert.ok((await text('#modal')).includes('--mcp'));
     await click('[data-act="back"]');await click('[data-act="colors"]');await click('#toast button');
     for(const [width,height] of [[1920,1080],[1366,768],[1270,720],[1024,768],[840,850],[620,720],[390,844]]){

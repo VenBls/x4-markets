@@ -1,0 +1,427 @@
+[
+  {
+    "id": "trade",
+    "name": "站间贸易",
+    "rc3": {
+      "change": 0.318,
+      "dd": 0.1578,
+      "rv": 0.4282,
+      "initial": 231,
+      "final": 239,
+      "dip": 72.6499,
+      "count": 286,
+      "wins": 162,
+      "avgGross": 0.2638,
+      "avgCommissionOnly": 0.0635,
+      "avgNet": 0.0635
+    },
+    "rc4": {
+      "change": -1.3612,
+      "dd": 2.055,
+      "rv": 0.7113,
+      "initial": 231,
+      "final": 239,
+      "dip": -96.6299,
+      "count": 286,
+      "wins": 38,
+      "avgGross": 0.0057,
+      "avgCommissionOnly": -0.1943,
+      "avgNet": -0.2932
+    },
+    "sharp": {
+      "n": 1,
+      "wins": 0,
+      "open": false,
+      "skipped": 0,
+      "change": -3.8876,
+      "dd": 3.8876,
+      "gross": null
+    },
+    "earlier": {
+      "n": 7,
+      "wins": 3,
+      "open": false,
+      "skipped": 0,
+      "change": -2.5204,
+      "dd": 9.5918,
+      "gross": null
+    },
+    "index": {
+      "n": 20,
+      "wins": 4,
+      "open": false,
+      "skipped": 0,
+      "change": -27.7777,
+      "dd": 31.766,
+      "gross": 19.4079
+    },
+    "winner": {
+      "n": 23,
+      "wins": 8,
+      "open": false,
+      "skipped": 0,
+      "change": -16.8517,
+      "dd": 21.1884,
+      "gross": 18.2098
+    },
+    "future": {
+      "n": 47,
+      "wins": 10,
+      "open": false,
+      "skipped": 0,
+      "change": -61.4271,
+      "dd": 62.3127,
+      "gross": 20.9572
+    },
+    "moderate": {
+      "n": 44,
+      "wins": 6,
+      "open": false,
+      "skipped": 0,
+      "change": -13.5527,
+      "dd": 13.5527,
+      "gross": 0.8159
+    },
+    "basket": -0.903
+  },
+  {
+    "id": "ter",
+    "name": "地球工业",
+    "rc3": {
+      "change": 0.7338,
+      "dd": 0.1552,
+      "rv": 0.5057,
+      "initial": 237,
+      "final": 255,
+      "dip": 190.3433,
+      "count": 286,
+      "wins": 173,
+      "avgGross": 0.3668,
+      "avgCommissionOnly": 0.1665,
+      "avgNet": 0.1665
+    },
+    "rc4": {
+      "change": 0.0195,
+      "dd": 1.8277,
+      "rv": 0.6915,
+      "initial": 237,
+      "final": 255,
+      "dip": -95.4649,
+      "count": 286,
+      "wins": 49,
+      "avgGross": 0.0619,
+      "avgCommissionOnly": -0.1381,
+      "avgNet": -0.2668
+    },
+    "sharp": {
+      "n": 0,
+      "wins": 0,
+      "open": false,
+      "skipped": 0,
+      "change": 0,
+      "dd": 0,
+      "gross": 0
+    },
+    "earlier": {
+      "n": 1,
+      "wins": 1,
+      "open": false,
+      "skipped": 0,
+      "change": 0.6819,
+      "dd": 1.2401,
+      "gross": null
+    },
+    "index": {
+      "n": 21,
+      "wins": 6,
+      "open": false,
+      "skipped": 0,
+      "change": -33.3954,
+      "dd": 37.2435,
+      "gross": 10.5328
+    },
+    "winner": {
+      "n": 23,
+      "wins": 9,
+      "open": false,
+      "skipped": 0,
+      "change": -22.7897,
+      "dd": 24.4515,
+      "gross": 3.764
+    },
+    "future": {
+      "n": 47,
+      "wins": 15,
+      "open": false,
+      "skipped": 0,
+      "change": -53.8811,
+      "dd": 57.0643,
+      "gross": 44.3944
+    },
+    "moderate": {
+      "n": 76,
+      "wins": 16,
+      "open": false,
+      "skipped": 0,
+      "change": -19.9504,
+      "dd": 19.9504,
+      "gross": 4.7251
+    },
+    "basket": -0.87
+  },
+  {
+    "id": "pirate",
+    "name": "海盗",
+    "rc3": {
+      "change": 0.259,
+      "dd": 0.3472,
+      "rv": 0.6355,
+      "initial": 186,
+      "final": 191,
+      "dip": -24.099,
+      "count": 286,
+      "wins": 145,
+      "avgGross": 0.1833,
+      "avgCommissionOnly": -0.0169,
+      "avgNet": -0.0169
+    },
+    "rc4": {
+      "change": -0.5274,
+      "dd": 1.3587,
+      "rv": 0.7039,
+      "initial": 186,
+      "final": 191,
+      "dip": -96.935,
+      "count": 286,
+      "wins": 27,
+      "avgGross": -0.0133,
+      "avgCommissionOnly": -0.2133,
+      "avgNet": -0.3017
+    },
+    "sharp": {
+      "n": 2,
+      "wins": 0,
+      "open": false,
+      "skipped": 0,
+      "change": -6.6128,
+      "dd": 6.6128,
+      "gross": null
+    },
+    "earlier": {
+      "n": 8,
+      "wins": 1,
+      "open": false,
+      "skipped": 0,
+      "change": -15.1852,
+      "dd": 15.2393,
+      "gross": null
+    },
+    "index": {
+      "n": 21,
+      "wins": 7,
+      "open": false,
+      "skipped": 0,
+      "change": -20.8337,
+      "dd": 29.1471,
+      "gross": 22.1127
+    },
+    "winner": {
+      "n": 23,
+      "wins": 11,
+      "open": false,
+      "skipped": 0,
+      "change": -2.0079,
+      "dd": 18.273,
+      "gross": 29.1417
+    },
+    "future": {
+      "n": 47,
+      "wins": 7,
+      "open": false,
+      "skipped": 0,
+      "change": -72.5751,
+      "dd": 74.3516,
+      "gross": 12.0985
+    },
+    "moderate": {
+      "n": 59,
+      "wins": 5,
+      "open": false,
+      "skipped": 0,
+      "change": -19.4821,
+      "dd": 19.4821,
+      "gross": -0.7011
+    },
+    "basket": -0.904
+  },
+  {
+    "id": "legends",
+    "name": "战后重建",
+    "rc3": {
+      "change": 0.2679,
+      "dd": 0.1545,
+      "rv": 0.4339,
+      "initial": 257,
+      "final": 258,
+      "dip": 141.2123,
+      "count": 286,
+      "wins": 168,
+      "avgGross": 0.3238,
+      "avgCommissionOnly": 0.1235,
+      "avgNet": 0.1235
+    },
+    "rc4": {
+      "change": -0.3147,
+      "dd": 1.1422,
+      "rv": 0.5553,
+      "initial": 257,
+      "final": 258,
+      "dip": -95.287,
+      "count": 286,
+      "wins": 40,
+      "avgGross": 0.027,
+      "avgCommissionOnly": -0.173,
+      "avgNet": -0.2644
+    },
+    "sharp": {
+      "n": 1,
+      "wins": 0,
+      "open": false,
+      "skipped": 0,
+      "change": -2.0236,
+      "dd": 2.0236,
+      "gross": null
+    },
+    "earlier": {
+      "n": 2,
+      "wins": 0,
+      "open": false,
+      "skipped": 0,
+      "change": -18.1464,
+      "dd": 18.4472,
+      "gross": null
+    },
+    "index": {
+      "n": 23,
+      "wins": 6,
+      "open": false,
+      "skipped": 0,
+      "change": -23.9288,
+      "dd": 26.7605,
+      "gross": 18.73
+    },
+    "winner": {
+      "n": 23,
+      "wins": 14,
+      "open": false,
+      "skipped": 0,
+      "change": 13.6359,
+      "dd": 8.2167,
+      "gross": 51.6003
+    },
+    "future": {
+      "n": 47,
+      "wins": 13,
+      "open": false,
+      "skipped": 0,
+      "change": -60.4633,
+      "dd": 63.6444,
+      "gross": 20.3259
+    },
+    "moderate": {
+      "n": 47,
+      "wins": 7,
+      "open": false,
+      "skipped": 0,
+      "change": -11.1879,
+      "dd": 11.1879,
+      "gross": 3.3278
+    },
+    "basket": -0.875
+  },
+  {
+    "id": "fleet",
+    "name": "舰队博物馆",
+    "rc3": {
+      "change": 0.396,
+      "dd": 0.1509,
+      "rv": 0.4921,
+      "initial": 245,
+      "final": 250,
+      "dip": 170.2316,
+      "count": 286,
+      "wins": 158,
+      "avgGross": 0.3499,
+      "avgCommissionOnly": 0.1495,
+      "avgNet": 0.1495
+    },
+    "rc4": {
+      "change": 0.0939,
+      "dd": 1.6373,
+      "rv": 0.6735,
+      "initial": 245,
+      "final": 250,
+      "dip": -95.5276,
+      "count": 286,
+      "wins": 38,
+      "avgGross": 0.0235,
+      "avgCommissionOnly": -0.1765,
+      "avgNet": -0.2689
+    },
+    "sharp": {
+      "n": 0,
+      "wins": 0,
+      "open": false,
+      "skipped": 0,
+      "change": 0,
+      "dd": 0,
+      "gross": 0
+    },
+    "earlier": {
+      "n": 1,
+      "wins": 1,
+      "open": false,
+      "skipped": 0,
+      "change": 16.2659,
+      "dd": 1.5182,
+      "gross": 18.9338
+    },
+    "index": {
+      "n": 22,
+      "wins": 9,
+      "open": false,
+      "skipped": 0,
+      "change": -13.4774,
+      "dd": 16.8135,
+      "gross": 17.6279
+    },
+    "winner": {
+      "n": 23,
+      "wins": 11,
+      "open": false,
+      "skipped": 0,
+      "change": -2.8256,
+      "dd": 11.6776,
+      "gross": 28.5375
+    },
+    "future": {
+      "n": 47,
+      "wins": 12,
+      "open": false,
+      "skipped": 0,
+      "change": -60.4531,
+      "dd": 61.9473,
+      "gross": 36.9119
+    },
+    "moderate": {
+      "n": 71,
+      "wins": 13,
+      "open": false,
+      "skipped": 0,
+      "change": -17.979,
+      "dd": 18.0755,
+      "gross": 3.0688
+    },
+    "basket": -0.882
+  }
+]

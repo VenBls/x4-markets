@@ -354,7 +354,7 @@ local function board(d,region,seat)
 end
 local function header(t,d)
   local r=row(t,true,shade.low)
-  text(r,1,2,L("星海交易所  2.00 RC3"),shade.aqua,"center",nil,true)
+  text(r,1,2,L("星海交易所  2.00 RC4"),shade.aqua,"center",nil,true)
   for i,label in ipairs(tabs) do
     local index=i
     local x=3+(i-1)*2
@@ -914,7 +914,15 @@ end
 
 -- Display-only estimates. The MD script checks the submitted symbol and revision and
 -- recomputes all fees, margin and liquidation thresholds from the saved position.
-local function fee(gross) return ceil(gross/1000) end
+-- Match MD ExecutionCost. Depth is consumed only by completed fills.
+local function fee(s,quote,units)
+  local base=ceil(1.0*quote*units/1000)
+  local depth=s.bookDepth or 0
+  if depth<=0 or yes(s.retired) then return base end
+  local function beyond(level) return max(0,units-max(0,floor(level)-(s.swept or 0))) end
+  local weighted=units*(s.spreadBP or 0)+6*beyond(depth/10)+16*beyond(depth/2)+33*beyond(depth)
+  return base+ceil(1.0*quote*weighted/10000)
+end
 local function liquidation(side,lev,basis,qty,extra)
   if side==0 or qty<=0 then return 0 end
   local loss=ceil(basis*3.0/(4*lev))+(extra or 0)
@@ -946,7 +954,7 @@ local function estimate(s,d,q,p)
   local marketable=not atBand and q.trigger==0 and limit and yes(s.open) and ((not sell and side~=-1 and s.price<=quote) or ((sell or side==-1) and s.price>=quote))
   if marketable then quote=s.price end
   local gross=1.0*quote*units
-  local e={qty=units,price=quote,lev=lev,side=side,gross=gross,fee=fee(gross),limit=limit,marketable=marketable,
+  local e={qty=units,price=quote,lev=lev,side=side,gross=gross,fee=fee(s,quote,units),limit=limit,marketable=marketable,
     cmd=op,cap=0,occupy=0}
   local high=side==0 and 1000000-s.qty or 1000000
   if s.kind==1 and side==0 and s.shares then high=min(high,max(0,s.shares-(s.registered or 0)-s.qty)) end
@@ -974,7 +982,7 @@ local function estimate(s,d,q,p)
     e.occupy=e.margin-p.margin+e.fee+e.risk-(p.risk or 0)
     e.cap=budget(d.cash,min(high,1000000-p.qty),function(n)
       local notional=1.0*quote*n
-      return ceil((p.basis+notional)/min(8,lev))+p.extra-p.margin-(p.risk or 0)+fee(notional)
+      return ceil((p.basis+notional)/min(8,lev))+p.extra-p.margin-(p.risk or 0)+fee(s,quote,n)
     end)
   elseif sell then
     e.cmd=limit and "ask" or "sell"
@@ -997,7 +1005,7 @@ local function estimate(s,d,q,p)
     e.occupy=e.margin+e.risk+e.fee
     e.cap=budget(d.cash,high,function(n)
       local notional=1.0*quote*(immediate and max(0,n-opposite) or n)
-      return ceil(notional/min(8,lev))+fee(quote*n)
+      return ceil(notional/min(8,lev))+fee(s,quote,n)
     end)
   end
   if e.offset and (not limit or marketable) then e.cap=max(e.cap,e.offset) end
@@ -1230,7 +1238,7 @@ local function ticketPanel(t,s,d)
       end
       field(t,L("当前价格"),price(s,s.price))
       field(t,L("成交金额"),cash(e.gross).." Cr")
-      field(t,L("手续费 0.1%"),cash(e.fee).." Cr",shade.soft)
+      field(t,L("预计交易费用"),cash(e.fee).." Cr",shade.soft,L("手续费 0.1%").."  "..cash(ceil(e.gross/1000)).." Cr    "..L("价差与冲击").."  "..cash(max(0,e.fee-ceil(e.gross/1000))).." Cr")
     end
     if not e.error then
       if op~="fund" then field(t,L("持有数量"),group(p.qty)..L(" → ")..group(e.left),shade.aqua) end
@@ -1290,7 +1298,7 @@ local function ticketPanel(t,s,d)
     field(t,L("委托金额"),cash(e.gross).." Cr")
     if not spot then field(t,L("所需保证金"),cash(e.margin).." Cr") end
     if (e.offset or 0)>0 then line(t,L("先抵反向仓，预计抵减 ")..group(e.offset)..L(" 份，余量再验资"),shade.gold) end
-    field(t,L("手续费 0.1%"),cash(e.fee).." Cr",shade.soft)
+    field(t,L("预计交易费用"),cash(e.fee).." Cr",shade.soft,L("手续费 0.1%").."  "..cash(ceil(e.gross/1000)).." Cr    "..L("价差与冲击").."  "..cash(max(0,e.fee-ceil(e.gross/1000))).." Cr")
     if not spot and e.liq then field(t,L("预估强平价"),liqText(s,e.liq),shade.gold) end
     field(t,e.credit and L("预计到账") or (q.limit and not e.marketable and L("预计冻结") or L("预计占用")),cash(e.credit or e.occupy).." Cr",shade.aqua)
     if not e.error then
@@ -1623,7 +1631,7 @@ end
 -- Components are game-state signals in approximate basis points before caps.
 local factors={{"bid",L("出厂报价")},{"inventory",L("库存")},{"opening",L("产销校正")},{"run",L("开工缺料")},{"fleet",L("造舰军需")},{"construction",L("建站")},
   {"front",L("战线")},{"diplomacy",L("外交商路")},{"competition",L("玩家竞争")},{"energy",L("电价")},{"attack",L("舰队与受袭")},
-  {"hq",L("总部")},{"input",L("原料成本")},{"clients",L("下游需求")},{"operations",L("劳力与仓储")},{"peers",L("同业")},{"mood",L("市场情绪")},{"flag",L("属地变化")},{"war",L("战事预期")},{"freight",L("物流损失")},
+  {"cycle",L("区域景气")},{"hq",L("总部")},{"input",L("原料成本")},{"clients",L("下游需求")},{"operations",L("劳力与仓储")},{"peers",L("同业")},{"mood",L("市场情绪")},{"flag",L("属地变化")},{"war",L("战事预期")},{"freight",L("物流损失")},
     {"yard",L("造船缺料")},{"news",L("消息溢价")},{"value",L("估值回归")},{"trend",L("趋势")},{"maker",L("流动性")},
     {"network",L("运营规模")},{"territory",L("XEN 扩张")},{"supply",L("矿硅补给")},{"funds",L("席位净买卖")},{"lanes",L("航路遇险")},{"launch",L("船坞交付")}}
 local function drivers(s)
@@ -2869,7 +2877,7 @@ local function help(t,d)
     explain(L("样本"),L("分时保留 72 个有效报价。各周期保留 32 根 K 线，最近 24 根可见。"))
   elseif section==3 then
     topic(L("下单与管理仓位"))
-    explain(L("现货"),L("按全额买入，普通卖出按先进先出结算。买卖各收 0.1% 手续费。"))
+    explain(L("现货"),L("普通卖出先进先出。每边收 0.1%，股票、指数和期货另计价差与深度成本。挂单按成交时重算。"))
     explain(L("数量"),L("输入数量后回车，或点 10、100、1,000。步长仅影响数量旁的加减按钮。"))
     explain(L("确认"),L("提交预览后，在顶部再次确认。报价更新会取消未确认的预览。"))
     explain(L("委托"),L("每个标的可挂一张限价或条件单。设置触发价和数量，从下个有效报价起检查。"))

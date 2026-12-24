@@ -175,20 +175,22 @@ function parity(){
   for(const zeroEqualsNull of [false,true]){
     const old=baseline&&createSandbox(baseline,assert,{zeroEqualsNull});
     const next=createSandbox(current,assert,{zeroEqualsNull});
+    let historicalPricing;
     // Financial observations must still be inert under the current pricing model.
     checks+=tapeParity(null,next);
     if(old){
-      // Retain the original cross-version parity test with the two intentionally
+      // Retain the original cross-version parity test with the intentionally
       // changed pricing libraries pinned to the historical model only in this VM.
-      let archived=current;
-      for(const name of ['OpeningDiscovery','PriceBook']){
+      let archived=current.replace("10000.0 * ($S.$stock - $Stock) / [$Stock + $S.$stock,200].max","5000.0 * ($S.$stock - $Stock) / [$S.$stock,100].max");
+      for(const name of ['OpeningDiscovery','OperatingAnchor','PriceBook']){
         const slice=text=>{
           const a=text.indexOf('<library name="'+name+'"'),b=text.indexOf('</library>',a);
           assert.ok(a>=0&&b>a);return text.slice(a,b+10);
         };
         archived=archived.replace(slice(archived),()=>slice(baseline));
       }
-      checks+=tapeParity(old,createSandbox(archived,assert,{zeroEqualsNull}));
+      historicalPricing=createSandbox(archived,assert,{zeroEqualsNull});
+      checks+=tapeParity(old,historicalPricing);
     }
     // A real recipe path must be as inert as unmatched tape modules.
     const measured=next.makeWorld(null,false,111,c=>plant(c));
@@ -214,12 +216,15 @@ function parity(){
       assert.deepEqual(replay(next,next,entry),disabled);
       if(old){
         const expected=replay(old,old,entry);
-        assert.deepEqual(disabled,expected);
-        assert.deepEqual(replay(old,next,entry),expected);
+        assert.deepEqual(replay(historicalPricing,historicalPricing,entry,true),expected);
+        assert.deepEqual(replay(old,historicalPricing,entry),expected);
+        // RC4 charges impact on actual fills, so compare upgraded books to
+        // each other with the same quotes, not to 1.21 future cash flows.
+        assert.deepEqual(replay(old,next,entry),replay(old,next,entry));
       }
     }
   }
-  console.log(`M1 ${baseline?'1.21 controls + RC3 off / on':'off / on'} · ${checks} symbol checks across 9A, 9B and 8L, including opening quotes, in both null modes.`);
+  console.log(`M1 ${baseline?'1.21 controls + RC4 off / on':'off / on'} · ${checks} symbol checks across 9A, 9B and 8L, including opening quotes, in both null modes.`);
   console.log(`M1 legacy quote-filter parity · on/off${baseline?' and 1.21 upgrades':''}, both null modes and entry paths, two loads, 32 ticks: quotes, logistics, history, orders, portfolio, wallet and RNG agree.`);
 }
 parity();

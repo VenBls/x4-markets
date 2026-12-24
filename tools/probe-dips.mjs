@@ -1,7 +1,8 @@
 // A forward-only test using the real order preview, confirmation and clearing.
 import {mirror} from './save-mirror.mjs';
 import assert from 'node:assert/strict';
-const [prefix,seed='111',minDrop='0']=process.argv.slice(2);
+const [prefix,seed='111',minDrop='0',exposure='4']=process.argv.slice(2);
+assert.ok(+exposure>0&&+exposure<=4);
 assert.ok(+minDrop>=0&&+minDrop<1);
 const {world:w,step,end}=mirror(prefix,'hold',+seed);
 const x=w.x,initial=10000000;
@@ -19,7 +20,7 @@ for(let m=1;m<=end;m++){
       w.cmd('open');w.cmd('select',pos.$symbol);w.trade('close',{$ticket:pos.$ticket});w.cmd('leave');
     }
     if(x.$Positions.length===0){
-      results.push({...entry,exit:m,net:x.$Cash-entry.cash});
+      results.push({...entry,exit:m,net:x.$Cash-entry.cash,fees:x.$Clearing.$fees-entry.before});
       entry=null;
     }
   }
@@ -31,10 +32,10 @@ for(let m=1;m<=end;m++){
       if(move<drop){drop=move;target=s}
     }
     if(target){
-      const qty=Math.floor(4*Math.min(initial,x.$Cash)/target.$price),cash=x.$Cash;
+      const qty=Math.floor(+exposure*Math.min(initial,x.$Cash)/target.$price),cash=x.$Cash,before=x.$Clearing.$fees;
       if(qty>0){
         w.cmd('open');w.cmd('select',target.$id);w.trade('long',{$qty:qty,$lev:5});w.cmd('leave');
-        if(x.$Positions.length)entry={minute:m,code:target.$code,cash,qty,drop};
+        if(x.$Positions.length)entry={minute:m,code:target.$code,cash,qty,drop,before};
         else skipped++;
       }
     }
@@ -46,5 +47,5 @@ assert.equal(x.$Positions.length,0);
 assert.equal(x.$Clearing.$arrears+x.$Clearing.$unpaid,0);
 assert.equal(initial+results.reduce((sum,t)=>sum+t.net,0),x.$Cash);
 assert.deepEqual(w.world.transfers,[-initial]);
-console.log(JSON.stringify({prefix,seed:+seed,minDrop:+minDrop,initial,cash:x.$Cash,wins:results.filter(t=>t.net>0).length,count:results.length,
+console.log(JSON.stringify({prefix,seed:+seed,minDrop:+minDrop,exposure:+exposure,initial,cash:x.$Cash,wins:results.filter(t=>t.net>0).length,count:results.length,
   maxDrawdown,skipped,results}));

@@ -83,6 +83,7 @@ internal sealed class QuoteSet
             if(e.Name is "id" or "name" or "code" or "kind" or "region" or "price" or "delta" or "ref"
                 or "open" or "valid" or "unpriced" or "retired" or "band" or "ceiling" or "bottom" or "industry" or "good"
                 or "samples" or "plants" or "shares" or "ready" or "qty" or "lots" or "pnl" or "expiry" or "order"
+                or "bookDepth" or "spreadBP" or "swept"
                 or "orderlev" or "legacyhold" or "autocap" or "limit" or "trigger" or "locked" or "size") d[e.Name]=e.Value;
         return d;
     }

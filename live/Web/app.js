@@ -353,7 +353,7 @@ function renderLedger(){
       <p>${scoped?newsImpact(n)+'<span class="relation">'+esc(relevance(n))+'</span>':''}${esc(n.text)}${n.asof<n.minute?'<small>发生于 '+stamp(n.asof)+' · 延迟 '+(n.minute-n.asof)+' 游戏分钟</small>':''}</p>${items.has(n.id)?`<button class="newsLink" data-symbol="${n.id}">${esc(items.get(n.id).code)} ›</button>`:''}</div>`).join('')||empty(scoped?'该标的暂无符合条件的消息。可切换到全市场查看。':no[tab]);
   }else if(tab===4){
     const s=detail?.id===symbol?detail:current(),region=regionOf(s);
-    const driverNames={hq:'总部',war:'战局',input:'原料成本',clients:'下游',peers:'同业',freight:'航运',news:'消息',trend:'趋势',maker:'流动性',value:'估值回归',
+    const driverNames={cycle:'区域景气',hq:'总部',war:'战局',input:'原料成本',clients:'下游',peers:'同业',freight:'航运',news:'消息',trend:'趋势',maker:'流动性',value:'估值回归',
       flag:'属地变化',mood:'情绪',yard:'造船缺料',fair:'经营',bid:'出厂报价',inventory:'库存',run:'开工缺料',fleet:'造舰军需',construction:'建站',
       front:'战线',diplomacy:'外交商路',competition:'玩家竞争',energy:'电价',attack:'舰队与受袭',operations:'劳力与仓储',
       network:'运营规模',territory:'XEN 扩张',supply:'矿硅补给',opening:'开盘校正',launch:'船坞交付',funds:'席位净买卖',lanes:'航路遇险'};
@@ -385,6 +385,12 @@ function renderLedger(){
   $('history').innerHTML=html||empty(no[tab]);
 }
 
+function executionFee(s,price,qty){
+  const base=Math.ceil(price*qty/1000),depth=s.bookDepth||0;
+  if(!depth||s.retired)return base;
+  const over=n=>Math.max(0,qty-Math.max(0,Math.floor(n)-(s.swept||0)));
+  return base+Math.ceil(price*(qty*(s.spreadBP||0)+6*over(depth/10)+16*over(depth/2)+33*over(depth))/10000);
+}
 function buildOrder(){
   const s=current(),method=$('method').value,limit=method!=='market',selling=!contract&&side===-1;
   const lev=contract?+$('leverage').value:1;
@@ -396,7 +402,10 @@ function buildOrder(){
   const blocked=!selling&&((s.band===1&&side===1)||(s.band===-1&&side===-1));
   const immediate=limit&&!trigger&&s.open&&!blocked&&(side===1?s.price<=level:s.price>=level);
   const quote=limit&&!immediate?level:s.price;
-  const gross=quote*qty,margin=Math.ceil(gross/lev),fee=Math.ceil(gross/1000),cost=margin+fee;
+  const opposite=contract&&(!limit||immediate)?book.positions.reduce((n,p)=>n+(p.symbol===s.id&&p.side===-side?p.qty:0),0):0;
+  const offset=Math.min(qty,opposite),left=qty-offset;
+  const gross=quote*qty,margin=Math.ceil(quote*left/lev),fee=executionFee(s,quote,qty);
+  const cost=Math.max(margin,Math.ceil(quote*left/8))+fee;
   const free=Math.max(0,s.qty-(s.order===-1?s.size:0));
   let max=selling?free:contract?1000000:Math.max(0,1000000-s.qty);
   if(!selling){
@@ -404,17 +413,18 @@ function buildOrder(){
     if(!quote)max=0;
     while(lo<max){
       const n=Math.ceil((lo+max)/2);
-      if(Math.ceil(n*quote/lev)+Math.ceil(n*quote/1000)<=book.account.cash)lo=n;
+      if(Math.ceil(Math.max(0,n-opposite)*quote/Math.min(8,lev))+executionFee(s,quote,n)<=book.account.cash)lo=n;
       else max=n-1;
     }
   }
-  const liq=contract&&qty&&quote?(side===1?Math.floor((gross-Math.ceil(gross*3/(4*lev)))/qty):Math.ceil((gross+Math.ceil(gross*3/(4*lev)))/qty)):0;
+  max=Math.max(max,opposite);
+  const liq=contract&&left&&quote?(side===1?Math.floor((gross-Math.ceil(gross*3/(4*lev)))/qty):Math.ceil((gross+Math.ceil(gross*3/(4*lev)))/qty)):0;
   const error=!state.canTrade?'等待游戏恢复交易':!s.valid?'暂无有效报价':!limit&&!s.open?flag(s):limit&&s.order?'已有挂单，请先撤单':
     contract&&lev>maxLev()?'超过本局杠杆上限':limit&&!level?'请输入有效价格':!qty?'请输入 1 至 1,000,000 的整数数量':!limit&&blocked?'封板方向暂不可开仓':
-    automated&&!autocap?'请填写自动追保累计上限':!selling&&book.account.cash===0?'可用资金为 0 Cr。请在游戏内「银行上市 → 资金划转」入金。':
+    automated&&!autocap?'请填写自动追保累计上限':!selling&&!offset&&book.account.cash===0?'可用资金为 0 Cr。请在游戏内「银行上市 → 资金划转」入金。':
     qty>max?(selling?'可卖数量不足':'资金不足或超过持仓上限'):'';
   return {q:{op,symbol:s.id,price:s.price,rev:book.rev,qty,lev:contract?lev:2,limit:level,trigger,autocap},
-    selling,quote,fee,cost,gross,margin,liq,lev,max,error,immediate};
+    selling,quote,offset,fee,cost,gross,margin,liq,lev,max,error,immediate};
 }
 function estimate(){
   if(!book)return;
@@ -447,7 +457,7 @@ function estimate(){
   const {q,max,cost,fee,margin,gross,liq,selling,error,lev,immediate}=buildOrder();
   $('estimate').innerHTML=row(selling?'最多可卖':'最多可开',whole(max)+' '+unit(s))+
     row('委托金额',cash(gross)+' Cr')+
-    (contract?row('所需保证金',cash(margin)+' Cr'):'')+row('手续费 (0.1%)',cash(fee)+' Cr')+
+    (contract?row('所需保证金',cash(margin)+' Cr'):'')+row('交易费含价差与冲击',cash(fee)+' Cr')+
     (contract?row('预估强平价',liq>0?price(s,liq):'—','gold'):'')+
     row(selling?'预计卖出到账':q.limit&&!immediate?'预计冻结':'预计占用',cash(selling?gross-fee:cost)+' Cr','accent');
   $('estimate').lastElementChild.classList.add('total');
@@ -542,15 +552,16 @@ async function preview(q,e=null){
     if(q.qty)html+=row('数量',whole(q.qty)+' '+unit(s));
     if(q.limit)html+=row(q.trigger===1?'涨至 ≥':q.trigger===-1?'跌至 ≤':'限价',price(s,q.limit));
     if(e){
+      if(e.offset)html+=row('先抵反向仓',whole(e.offset)+' 份，余量再验资');
       if(e.lev>1)html+=row('杠杆',e.lev+'×');
       html+=row('预计费用',cash(e.fee)+' Cr')+row(e.selling?'预计到账':q.limit&&!e.immediate?'预计冻结':'预计占用',cash(e.selling?e.gross-e.fee:e.cost)+' Cr');
       if(e.liq)html+=row('预估强平价',price(s,e.liq),'gold');
     }
     if(op==='increase'){
       const basis=p.basis+s.price*q.qty;
-      html+=row('新均价',price(s,basis/(p.qty+q.qty)))+row('预计占用',cash(Math.ceil(basis/p.lev)+p.extra-p.margin+Math.ceil(s.price*q.qty/1000))+' Cr');
+      html+=row('新均价',price(s,basis/(p.qty+q.qty)))+row('预计占用',cash(Math.ceil(basis/Math.min(p.lev,8))+p.extra-p.margin-(p.risk||0)+executionFee(s,s.price,q.qty))+' Cr');
     }
-    if(op==='close'||op==='reduce')html+=row('预计交易费',cash(Math.ceil(s.price*q.qty/1000))+' Cr');
+    if(op==='close'||op==='reduce')html+=row('预计交易费',cash(executionFee(s,s.price,q.qty))+' Cr');
     if(op==='guard')html+=row('止盈 5% / 止损 3%',p.guard?'关闭':'开启');
     if(op==='cancel')html+=row('撤销委托',orderName[s.order]+' '+whole(s.size)+unit(s)+' @ '+price(s,s.limit));
     if(q.autocap)html+=row('自动追保累计上限',cash(q.autocap)+' Cr');
