@@ -372,7 +372,9 @@ do
   w["$balance"]=1500000000;w["$available"]=0;show()
   assert(not buttons["全部"].active and not buttons["预览出金"].active)
   click("入金 · 游戏钱包 → 股票账户");click("20%");assert(ui.wire.amount==300000000)
-  click("全部 · 单笔上限");assert(ui.wire.amount==1000000000 and not request)
+  click("全部");assert(ui.wire.amount==1500000000 and not request)
+  change("转账金额","10000000.01");assert(ui.wire.amount==1000000001 and buttons["预览入金"].active)
+  change("转账金额","10000000.001");assert(not buttons["预览入金"].active)
   w["$balance"]=balance;w["$available"]=available;show()
 end
 change("转账金额","192.39")

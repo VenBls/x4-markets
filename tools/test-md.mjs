@@ -703,7 +703,8 @@ test('large history-backed loans clear the former caps and check the personal ce
   const initial=x.$Cash;
   deniedLoan(w,{$term:2,$amount:b.$limit+100},/超过当前可借额度/);
   w.request('loan',{$term:2,$amount:214748364800});assert.equal(x.$Pending,'');
-  w.request('deposit',{$amount:1000000100});assert.equal(x.$Pending,'');
+  w.request('deposit',{$amount:1000000100});assert.equal(x.$Pending,'deposit');
+  w.cmd('dismiss');assert.equal(x.$Pending,'');assert.equal(x.$Cash,initial);
   w.trade('loan',{$term:2,$amount:3005000000});
   assert.equal(x.$Debt,3065100000);assert.equal(x.$Cash,initial+3005000000);
   fastForward(w,120);assert.equal(x.$Debt,0);assert.equal(x.$Cash,initial-60100000);
@@ -899,7 +900,8 @@ test('large transfers preserve fractional credits, reject conflicting inputs and
   const w=priorAccount(),x=w.x,wire={$wirecr:3928516,$wirect:99};
   const b=w.player.money;
   for(const p of [{$wirecr:1},{$wirect:90},{...wire,$wirect:-1},{...wire,$wirect:100},{...wire,$wirecr:3.5},
-    {...wire,$wirect:2.5},{...wire,$wirect:'99'},{...wire,$amount:1},{...wire,$wirecr:10000000}]){
+    {...wire,$wirect:2.5},{...wire,$wirect:'99'},{...wire,$amount:1},{...wire,$wirecr:10000000},
+    {$wirehi:2},{...wire,$wirehi:-1},{...wire,$wirehi:0.5},{...wire,$wirehi:'1'},{...wire,$wirehi:10000000}]){
     w.request('deposit',p);assert.equal(x.$Pending,'');
   }
   x.$Cash=402851699;w.cmd('open');
@@ -963,9 +965,30 @@ test('wallet boundary: no paper gains, frozen cash, loan proceeds or newly raise
   frozen.trade('bid',{$qty:2000,$limit:9900});
   assert.ok(frozen.x.$Frozen>10000000);assert.equal(frozen.packet().$wallet.$available,frozen.x.$Cash);
 });
+test('wallet transfers above 10M check available funds, high digits, single-use and partial receipts',()=>{
+  const w=makeWorld(),x=w.x,n=1234567890123;
+  const wire={$wirehi:1234,$wirecr:5678901,$wirect:23};
+  w.player.money=n;w.cmd('open');
+  w.request('deposit',wire);assert.equal(x.$Amount,n);
+  w.request('confirm',{...wire,$confirmop:'deposit',$wirehi:1233});
+  w.request('deposit',wire);w.player.money--;
+  w.request('confirm',{...wire,$confirmop:'deposit'});
+  assert.deepEqual(w.world.transfers,[]);
+  w.player.money=n;
+  moveMoney(w,'deposit',n);
+  assert.equal(x.$Cash,n);assert.equal(w.player.money,0);
+  moveMoney(w,'withdraw',n+1);assert.equal(x.$Cash,n);
+  w.world.transferCap=n-1;
+  w.request('withdraw',wire);
+  for(let i=0;i<2;i++) w.request('confirm',{...wire,$confirmop:'withdraw'});
+  assert.equal(x.$Cash,1);assert.equal(w.player.money,n-1);
+  assert.deepEqual(w.world.transfers,[-n,n-1]);
+  assert.equal(x.$Wallet.$last.$amount,n-1);
+  w.request('fund',{$amount:1000000001,$ticket:1});assert.equal(x.$Pending,'');
+});
 test('withdrawal confirmation is purpose-bound, revision-bound, single-use and settles actual native amount',()=>{
   const w=priorAccount(),x=w.x;const b=w.player.money;
-  for(const p of [{},{$amount:0},{$amount:1.1},{$amount:-1},{$amount:1000000001},{$amount:'200'}]){
+  for(const p of [{},{$amount:0},{$amount:1.1},{$amount:-1},{$amount:'200'}]){
     w.request('deposit',p);assert.equal(x.$Pending,'');
   }
   const request={$amount:100000},confirm={$confirmop:'deposit',$confirmamount:100000};
@@ -1671,6 +1694,8 @@ if(process.argv.includes('--fixture')){
   emit('historic',historic);
 }
 if(process.argv.includes('--flow')){
-  const {runFlow}=await import('./test-flow.mjs');
-  runFlow(makeWorld(),process.argv[process.argv.indexOf('--flow')+1]);
+  const {runFlow,runLargeWire}=await import('./test-flow.mjs');
+  const prefix=process.argv[process.argv.indexOf('--flow')+1];
+  runLargeWire(makeWorld(),prefix);
+  runFlow(makeWorld(),prefix);
 }

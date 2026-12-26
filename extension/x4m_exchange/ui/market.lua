@@ -131,11 +131,13 @@ local function send(cmd,n,extra)
   payload.value=n or 0
   payload.rev=payload.rev or (d and d.rev or -1)
   -- Above 2^24 not all cent amounts survive a single-precision UI event.
-  -- Both components of a wallet transfer are exact even at the 10M Cr cap.
+  -- Split whole credits into seven-digit groups so each event field stays exact.
   local key=(cmd=="deposit" or cmd=="withdraw") and "amount" or (cmd=="confirm" and payload.confirmop and "confirmamount")
   local ct=key and tonumber(payload[key])
   if ct and ct>=16777216 then
-    payload.wirecr=floor(ct/100)
+    local cr=floor(ct/100)
+    payload.wirehi=floor(cr/10000000)
+    payload.wirecr=cr%10000000
     payload.wirect=ct%100
     payload[key]=nil
   end
@@ -354,7 +356,7 @@ local function board(d,region,seat)
 end
 local function header(t,d)
   local r=row(t,true,shade.low)
-  text(r,1,2,L("星海交易所  2.00"),shade.aqua,"center",nil,true)
+  text(r,1,2,L("星海交易所  2.01"),shade.aqua,"center",nil,true)
   for i,label in ipairs(tabs) do
     local index=i
     local x=3+(i-1)*2
@@ -2586,13 +2588,14 @@ end
 local function amountEdit(r,x,len,label,q,whole)
   edit(r,x,len,label,q.raw,whole and L("输入整额 Cr，回车生效") or L("输入 Cr，最多两位小数，回车生效"),function(raw)
     local digits=raw:gsub(",","")
-    local decimal=digits:match("%.(%d+)$")
-    local amount=tonumber(digits)
+    local credits,decimal=digits:match("^(%d+)%.?(%d*)$")
+    -- Parse the two decimal digits as cents without rounding large Cr floats.
+    local cents=credits and tonumber(credits..(decimal.."00"):sub(1,2))
     q.raw=raw
-    if not amount or not digits:match("^%d+%.?%d*$") or (decimal and (whole or #decimal>2)) or amount<(whole and 1 or 0.01) or amount>(whole and 2147483647 or 10000000) then
+    if not cents or cents<1 or #decimal>2 or (whole and (#decimal>0 or cents>214748364700.0)) then
       q.amount=0
     else
-      q.amount=floor(amount*100.0+0.5)
+      q.amount=cents
     end
     touch()
   end)
@@ -2637,12 +2640,11 @@ local function wirePanel(t,d)
   local w,q=d.wallet,menu.wire
   local incoming=q.op=="deposit"
   local base=max(0,incoming and w.balance or w.available)
-  local cap=min(base,1000000000)
   local function direction(op)
     if q.op~=op then q.op=op;q.amount=0;q.raw="";touch() end
   end
   local amount=q.amount
-  local ok=amount>0 and amount<=cap
+  local ok=amount>0 and amount<=base
   local r=row(t,false,shade.low)
   text(r,1,4,L("游戏钱包    ")..cash(w.balance).." Cr",shade.normal,"center",nil,true)
   text(r,5,4,L("股票可用    ")..cash(d.cash).." Cr",shade.aqua,"center",nil,true)
@@ -2653,19 +2655,16 @@ local function wirePanel(t,d)
   r=row(t,true)
   text(r,1,2,L("转账金额  Cr"),shade.soft)
   amountEdit(r,3,2,L("转账金额"),q,false)
-  -- Work in hundredths of a credit. Divide the full source balance before
-  -- applying the per-transfer ceiling, without multiplying large integers.
+  -- Divide the source balance in cents, rounding down for partial transfers.
   for i,pct in ipairs({5,20,50,100}) do
-    local requested=floor(base/(100/pct))
-    local value=min(requested,cap)
+    local value=floor(base/(100/pct))
     local label=pct==100 and L("全部") or (pct.."%")
-    if requested>cap then label=label..L(" · 单笔上限") end
     local tip=(incoming and L("游戏钱包    ") or L("可转出    "))..cash(base).." Cr  × "..pct.."%  "..L(" → ")..cash(value).." Cr"
     button(r,5+(i-1)*2,2,label,function() putAmount(q,value) end,value>0,false,tip)
   end
   r=row(t,true)
   local diff=incoming and amount or -amount
-  local why=amount==0 and L("请填写大于零的金额，最多两位小数。") or L("本次最多 ")..cash(cap).." Cr"
+  local why=amount==0 and L("请填写大于零的金额，最多两位小数。") or L("本次最多 ")..cash(base).." Cr"
   text(r,1,8,ok and (L("预计划转后   游戏钱包  ")..cash(w.balance-diff)..L(" Cr      股票可用  ")..cash(d.cash+diff).." Cr") or why,ok and shade.normal or (q.raw=="" and shade.soft or shade.alert))
   local op=q.op
   button(r,9,4,incoming and L("预览入金") or L("预览出金"),function() submitBank(q,op,amount) end,ok,ok and shade.action,L("顶部核对后才会转账"))
@@ -2676,7 +2675,7 @@ local function wirePanel(t,d)
     line(t,L("清算欠款 ")..cash(d.clearing.due)..L("   待收 ")..cash(d.clearing.unpaid)..L("   结清前暂停开仓和出金"),shade.alert)
   end
   line(t,gift..L("受限募集款 ")..cash(w.public)..L("    待偿 ")..cash(d.debt)..L("    冻结 ")..cash(d.locked+d.frozen).." Cr",shade.gold)
-  line(t,L("可提自有本金和已结算收益。保留受限资金与应还款，浮盈平仓后可取。每笔转账最多 1,000 万 Cr。"),shade.soft)
+  line(t,L("入金可转入全部钱包余额，出金可提取全部可转出金额。受限资金与应还款保留，浮盈平仓后可取。"),shade.soft)
   if d.debt>0 and d.minute>=d.due then
     line(t,L("逾期暂停出金。入金会增加股票账户现金，下一次扣款将用于偿还欠款。"),shade.alert)
   else

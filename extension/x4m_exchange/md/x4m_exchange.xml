@@ -3914,7 +3914,7 @@
         </do_else>
         <include_actions ref="NetValue"/>
         <include_actions ref="LoanTerms"/>
-        <do_if value="$Request.$wirecr? or $Request.$wirect? or $Request.$ticket? or $Request.$lev? or $Request.$qty? or $Request.$limit? or $Request.$autocap? or $Request.$trigger?">
+        <do_if value="$Request.$wirehi? or $Request.$wirecr? or $Request.$wirect? or $Request.$ticket? or $Request.$lev? or $Request.$qty? or $Request.$limit? or $Request.$autocap? or $Request.$trigger?">
           <set_value name="Exchange.$Message" exact="'借款请求中混入其他操作，请重新打开星海信贷。'"/>
         </do_if>
         <do_elseif value="$LoanError != ''"><set_value name="Exchange.$Message" exact="$LoanError"/></do_elseif>
@@ -4129,7 +4129,7 @@
         <set_value name="$AmountCT" exact="(Exchange.$Amount)L"/>
         <set_value name="Exchange.$Pending" exact="''"/>
         <set_value name="$Incoming" exact="$Op == 'deposit'"/>
-        <do_if value="@$Request.$confirmop != $Op or @$Request.$confirmamount != $AmountCT or $AmountCT lt 1 or $AmountCT gt 1000000000">
+        <do_if value="@$Request.$confirmop != $Op or @$Request.$confirmamount != $AmountCT or $AmountCT lt 1">
           <set_value name="$Answer" exact="'确认内容与转账预览不符，未划款。'"/>
         </do_if>
         <do_elseif value="$Incoming and $AmountCT gt $Wallet.$balance">
@@ -5592,7 +5592,7 @@
         <include_actions ref="Targets"/>
         <include_actions ref="ProcessTick"/>
         <set_value name="Exchange.$Quotes113" exact="true"/>
-        <debug_text filter="general" chance="100" context="false" text="'X4M|READY|game=%s|assets=%s|version=200'.[player.age,Exchange.$Book.count]"/>
+        <debug_text filter="general" chance="100" context="false" text="'X4M|READY|game=%s|assets=%s|version=201'.[player.age,Exchange.$Book.count]"/>
       </actions>
       <cues>
         <cue name="PlantObservers" namespace="this" checktime="1s" checkinterval="5s">
@@ -5877,10 +5877,12 @@
             <!-- Large monetary values may lose cents in a float UI event.
             Decode exactly one representation. The normal amount, operation,
             revision, balance and confirmation checks below still apply. -->
-            <do_if value="($Command == 'deposit' or $Command == 'withdraw' or $Command == 'confirm') and ($Request.$wirecr? or $Request.$wirect?)">
+            <do_if value="($Command == 'deposit' or $Command == 'withdraw' or $Command == 'confirm') and ($Request.$wirehi? or $Request.$wirecr? or $Request.$wirect?)">
               <set_value name="$WireInput" exact="-1L"/>
-              <do_if value="not $Request.$amount? and not $Request.$confirmamount? and (typeof @$Request.$wirecr).isnumeric and (typeof @$Request.$wirect).isnumeric and $Request.$wirecr ge 0 and $Request.$wirecr le 10000000 and $Request.$wirecr == ($Request.$wirecr)i and $Request.$wirect ge 0 and $Request.$wirect le 99 and $Request.$wirect == ($Request.$wirect)i">
-                <set_value name="$WireInput" exact="($Request.$wirecr)L * 100L + ($Request.$wirect)L"/>
+              <!-- Two groups of seven credit digits plus cents. Older menus omit the high group. -->
+              <set_value name="$WireHigh" exact="if $Request.$wirehi? then $Request.$wirehi else 0"/>
+              <do_if value="not $Request.$amount? and not $Request.$confirmamount? and (typeof $WireHigh).isnumeric and $WireHigh ge 0 and $WireHigh lt 10000000 and $WireHigh == ($WireHigh)i and (typeof @$Request.$wirecr).isnumeric and (typeof @$Request.$wirect).isnumeric and $Request.$wirecr ge 0 and ($Request.$wirecr lt 10000000 or (not $Request.$wirehi? and $Request.$wirecr == 10000000 and $Request.$wirect == 0)) and $Request.$wirecr == ($Request.$wirecr)i and $Request.$wirect ge 0 and $Request.$wirect le 99 and $Request.$wirect == ($Request.$wirect)i">
+                <set_value name="$WireInput" exact="(($WireHigh)L * 10000000L + ($Request.$wirecr)L) * 100L + ($Request.$wirect)L"/>
               </do_if>
               <do_if value="$Command == 'confirm'"><set_value name="$Request.$confirmamount" exact="$WireInput"/></do_if>
               <do_else><set_value name="$Request.$amount" exact="$WireInput"/></do_else>
@@ -5944,7 +5946,7 @@
                   <set_value name="$ValidTicket" exact="not $Request.$symbol? or $Request.$symbol == Exchange.$Pick"/>
                   <do_if value="$Request.$qty? and not ((typeof @$Request.$qty).isnumeric and $Request.$qty ge 1 and $Request.$qty le 1000000 and $Request.$qty == ($Request.$qty)i)"><set_value name="$ValidTicket" exact="false"/></do_if>
                   <do_if value="$Request.$lev? and not ((typeof @$Request.$lev).isnumeric and $Request.$lev ge 2 and $Request.$lev le 1000 and $Request.$lev == ($Request.$lev)i)"><set_value name="$ValidTicket" exact="false"/></do_if>
-                  <do_if value="$Request.$amount? and not ((typeof @$Request.$amount).isnumeric and $Request.$amount ge 1 and $Request.$amount le 1000000000L and $Request.$amount == ($Request.$amount)L)"><set_value name="$ValidTicket" exact="false"/></do_if>
+                  <do_if value="$Request.$amount? and not ((typeof @$Request.$amount).isnumeric and $Request.$amount ge 1 and (['deposit','withdraw'].indexof.{$Command} or $Request.$amount le 1000000000L) and $Request.$amount == ($Request.$amount)L)"><set_value name="$ValidTicket" exact="false"/></do_if>
                   <do_if value="$Request.$ticket? and not ((typeof @$Request.$ticket).isnumeric and $Request.$ticket ge 0 and $Request.$ticket le 2000000000 and $Request.$ticket == ($Request.$ticket)i)"><set_value name="$ValidTicket" exact="false"/></do_if>
                   <do_if value="$Request.$limit? and not ((typeof @$Request.$limit).isnumeric and $Request.$limit ge 0 and $Request.$limit le 10000000 and $Request.$limit == ($Request.$limit)i)"><set_value name="$ValidTicket" exact="false"/></do_if>
                   <do_if value="['increase','reduce','fund','autofund','stopfund','atexit','noexit'].indexof.{$Command} and (not $Request.$ticket? or @$Request.$ticket == 0)"><set_value name="$ValidTicket" exact="false"/></do_if>

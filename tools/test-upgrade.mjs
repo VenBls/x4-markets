@@ -92,7 +92,8 @@ for(const [version,revision] of [
   // (bad85a38e909f97be08dc627503b6b6d88ab4381). Use the revision on main
   // so a fresh clone need not have the separate UI-only hotfix branch.
   ['122 HF',"5212a0f96c18bc68f3f18fac2280c79f6f6d8c86"],
-  [129,"2f16dba7880538642f79f1c30c442c333220dc4e"],[200,"cc958dc"],[200,"8dfffd2"],[200,"b4e57e1"],[200,"41061be"]
+  [129,"2f16dba7880538642f79f1c30c442c333220dc4e"],[200,"cc958dc"],[200,"8dfffd2"],[200,"b4e57e1"],[200,"41061be"],
+  [200,"2d624792149c6f58aa5ad9531076d9a45087a447"]
 ]){
 let last;
 try {

@@ -40,7 +40,7 @@ export function runDeskSession(world,prefix,script,advance,observe=()=>{}){
     lua.lua_pushnil(L);
     while(lua.lua_next(L,1)){
       const key=lua.lua_tojsstring(L,-2);
-      assert.match(key,/^(cmd|rev|symbol|ticket|qty|lev|limit|amount|term|loanhi|loanlo|value|confirmop|confirmamount|wirecr|wirect|trigger|autocap)$/);
+      assert.match(key,/^(cmd|rev|symbol|ticket|qty|lev|limit|amount|term|loanhi|loanlo|value|confirmop|confirmamount|wirehi|wirecr|wirect|trigger|autocap)$/);
       payload['$'+key]=lua.lua_type(L,-1)===lua.LUA_TNUMBER?Math.fround(lua.lua_tonumber(L,-1)):lua.lua_tojsstring(L,-1);
       lua.lua_pop(L,1);
     }
@@ -62,6 +62,30 @@ export function runDeskSession(world,prefix,script,advance,observe=()=>{}){
     if(result!==lua.LUA_OK)throw Error(lua.lua_tojsstring(L,-1));
     return events;
   } finally {lua.lua_close(L)}
+}
+export function runLargeWire(world,prefix){
+  const total=1234567890123;
+  world.player.money=total;
+  const stub=readFileSync(new URL('./test-menu.lua',import.meta.url),'utf8').split('-- Optional plain layout trace')[0];
+  runDeskSession(world,prefix,stub+`
+dofile('extension/x4m_exchange/ui/market.lua')
+component='ship';parent.prepareActions();entry.script()
+packet=deliver(request);show();click('前往入金')
+local function post(label,op)
+  click(label,op);packet=deliver(request);show()
+  assert(ui.data.pending==op and ui.data.amount==1234567890123)
+  click('确认执行','confirm');packet=deliver(request);show()
+  assert(ui.data.wallet.last.amount==1234567890123 and has('12,345,678,901.23'))
+end
+change('转账金额','12345678901.24');assert(not buttons['预览入金'].active)
+change('转账金额','12,345,678,901.23');post('预览入金','deposit')
+assert(ui.data.cash==1234567890123 and ui.data.wallet.balance==0)
+click('出金 · 股票账户 → 游戏钱包')
+click('5%');assert(ui.wire.amount==61728394506)
+click('全部');post('预览出金','withdraw')
+assert(ui.data.cash==0 and ui.data.wallet.balance==1234567890123)
+`);
+  assert.deepEqual(world.world.transfers,[-total,total]);
 }
 export function runFlow(world,prefix){
   world.x.$Access.$tier=5;world.x.$Access.$xp=2160; // Established 100x account.
