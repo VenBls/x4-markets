@@ -489,6 +489,10 @@ click("合约");click("100×");click("MACD")
 for _,m in ipairs({{1280,720,1},{1366,768,1},{1920,1080,1},{1920,1080,1.25},{2560,1440,1.5},{3440,1440,1.25},{3840,2160,2}}) do
   Helper.viewWidth=m[1];Helper.viewHeight=m[2];zoom=m[3]
   Helper.createTopLevelConfig()
+  click("分时");click("1800 分钟");click("放大图表")
+  assert(ui.chartWide and ui.probe.step==30 and not clicks["4/合约"])
+  click("K 线");assert(ui.probe.step==60 and not ui.simple)
+  click("还原图表");click("90 分钟");assert(not ui.chartWide and ui.probe.step==3)
   click("分时");click("K 线");click("6/公司资料")
   while clicks["6/资料下页"] do
     local prior=ui.profilePage;click("6/资料下页")

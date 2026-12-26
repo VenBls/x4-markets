@@ -2715,7 +2715,11 @@
         <set_value name="$BarTime" exact="$Reading.$t - ($Reading.$t % $Period)"/>
         <do_if value="not $BarList.count or $BarList.{$BarList.count}.$t != $BarTime">
           <append_to_list name="$BarList" exact="table[$t=$BarTime,$o=$Reading.$o,$h=$Reading.$h,$l=$Reading.$l,$c=$Reading.$c]"/>
-          <do_if value="$BarList.count gt 32"><remove_value name="$BarList.{1}"/></do_if>
+          <!-- Keep the existing lists and bucket boundaries on upgrade. The 30m
+               series also supplies hourly candles and indicator warm-up. -->
+          <do_if value="$BarList.count gt (if $Period == 3 then 64 else if $Period == 6 then 54 else if $Period == 15 then 44 else 96)">
+            <remove_value name="$BarList.{1}"/>
+          </do_if>
         </do_if>
         <do_else>
           <set_value name="$Bar" exact="$BarList.{$BarList.count}"/>
@@ -3123,7 +3127,7 @@
               </do_else>
             </do_if>
             <append_to_list name="$S.$tape" exact="table[$t=Exchange.$Minute,$c=$S.$price]"/>
-            <do_if value="$S.$tape.count gt 72"><remove_value name="$S.$tape.{1}"/></do_if>
+            <do_if value="$S.$tape.count gt 90"><remove_value name="$S.$tape.{1}"/></do_if>
             <do_if value="@$S.$periods == null">
               <set_value name="$S.$periods" exact="[table[$minutes=6,$history=[]],table[$minutes=15,$history=[]],table[$minutes=30,$history=[]]]"/>
               <!-- Seed longer periods from real v1.01 candles only once. -->
@@ -5592,7 +5596,7 @@
         <include_actions ref="Targets"/>
         <include_actions ref="ProcessTick"/>
         <set_value name="Exchange.$Quotes113" exact="true"/>
-        <debug_text filter="general" chance="100" context="false" text="'X4M|READY|game=%s|assets=%s|version=201'.[player.age,Exchange.$Book.count]"/>
+        <debug_text filter="general" chance="100" context="false" text="'X4M|READY|game=%s|assets=%s|version=202'.[player.age,Exchange.$Book.count]"/>
       </actions>
       <cues>
         <cue name="PlantObservers" namespace="this" checktime="1s" checkinterval="5s">

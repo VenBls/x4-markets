@@ -1,6 +1,6 @@
 # X4 Markets - Exchange
 
-[简体中文](README.md) · **English** · [Steam Workshop 2.01](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=english) · [2.00 release notes](docs/release-2.00.md)
+[简体中文](README.md) · **English** · [Steam Workshop 2.02](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=english) · [2.00 release notes](docs/release-2.00.md)
 
 **Back up your save before updating.** Restart X4 with only one copy of the exchange enabled. Check positions, orders and loans. Existing contracts keep their margin terms until you add to a position. If a save fails to load or balances look wrong, keep the original and try a new game.
 
@@ -50,7 +50,9 @@ As of 1.20, X4’s top menu stays visible on every exchange page. Click Map to c
 
 ![Three-column trading desk in X4 1.17](docs/gallery/trading-117.jpg)
 
-## 2.01 transfers and manual installation
+## 2.02 charts and manual installation
+
+Line and candle charts share five windows of **90, 180, 300, 600 and 1800 game minutes**. Expand keeps the symbol list visible. Restore brings back the order ticket. Longer windows group recorded quotes, with elapsed exchange minutes on the horizontal axis. Existing saves retain their history and collect more as you play.
 
 2.01 removes the 10 million Cr limit per transfer. Select All to deposit your full game wallet balance or withdraw all eligible trading cash in one transfer.
 

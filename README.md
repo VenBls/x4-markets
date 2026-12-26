@@ -1,6 +1,6 @@
 # 星海交易所 · X4 Markets
 
-**简体中文** · [English](README.en.md) · [Steam 创意工坊 2.01](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=schinese) · [2.00 更新日志](docs/release-2.00.md)
+**简体中文** · [English](README.en.md) · [Steam 创意工坊 2.02](https://steamcommunity.com/sharedfiles/filedetails/?id=3859571700&l=schinese) · [2.00 更新日志](docs/release-2.00.md)
 
 **升级前请备份旧档。** 重启后只启用一个交易所副本，核对持仓、挂单和贷款。旧合约不会自动补扣准备金，补仓时按整个仓位重新验资。若旧档加载或账户异常，请保留原档并尝试新局。
 
@@ -50,7 +50,9 @@
 
 ![1.17 实机三栏交易台](docs/gallery/trading-117.jpg)
 
-## 2.01 资金划转与手动安装
+## 2.02 行情图表与手动安装
+
+分时和 K 线共用 **90、180、300、600、1800 分钟**五档范围。点击「放大图表」保留左侧选股，点击「还原图表」回到下单页面。较长时段合并已有报价，横轴按交易所累计分钟显示。旧档沿用已有记录，历史不足的部分在游玩中逐步积累。
 
 2.01 取消单笔 1,000 万 Cr 的转账上限。选择「全部」可一次转入游戏钱包余额，或一次提取股票账户显示的可转出金额。
 

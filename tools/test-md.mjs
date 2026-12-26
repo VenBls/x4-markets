@@ -1166,7 +1166,7 @@ test('loan, OTC maturity, spot blocked on futures, IPO and rolling chart bound',
   w.cmd('select',18);w.execute('buy');assert.equal(w.book()[17].$qty,0);
   w.execute('short');const f=w.book()[17];assert.equal(f.$entry,20000);
   w.step(60);assert.equal(w.book()[9].$qty,10);assert.equal(w.x.$Reserved,0);
-  w.step(60);assert.equal(f.$lots,0);assert.equal(f.$expiry,240);assert.equal(f.$bars.length,32);
+  w.step(60);assert.equal(f.$lots,0);assert.equal(f.$expiry,240);assert.equal(f.$bars.length,41);
   assert.equal(w.x.$Debt,0);assert.equal(w.x.$Cash,9859800);
   assert.ok(w.x.$History.some(n=>n.$text.includes('期货到期')));
 });
@@ -1615,12 +1615,13 @@ test('OHLC extrema and independent 3/6/15/30 minute histories exceed MACD warm-u
   }
   assert.deepEqual(s.$periods[0].$history[0],{$t:0,$o:10000,$h:10901,$l:9901,$c:10099});
   assert.equal(s.$bars.length,2);
-  for(let k=1;k<=39;k++){
+  for(let k=1;k<=105;k++){
     x.$Minute=k*30;externalPrint(s,10000+k);w.runCue('PriceBook');
   }
   w.runCue('Snapshot');
-  for(const source of [s.$bars,...s.$periods.map(p=>p.$history)]){
-    assert.equal(source.length,32);assert.equal(source.at(-1).$c,10039);
+  assert.equal(s.$tape.length,90);
+  for(const [i,source] of [s.$bars,...s.$periods.map(p=>p.$history)].entries()){
+    assert.equal(source.length,[64,54,44,96][i]);assert.equal(source.at(-1).$c,10105);
     assert.ok(source.every((v,j)=>!j||v.$t>source[j-1].$t));
   }
   assert.equal(w.packet().$items.filter(item=>item.$periods).length,1);
@@ -1680,7 +1681,7 @@ if(process.argv.includes('--fixture')){
   emit('two',position);
   const full=priorAccount(replay[0]);
   const b=full.book()[0];
-  // Only the UI stress test perturbs stock to cover 72 samples on both axes.
+  // Only the UI stress test perturbs stock to fill the shortest chart.
   for(let j=0;j<92;j++){
     b.$sites[0].cargo.hullparts.count=Math.round(3800+400*Math.sin(j*0.24)+75*Math.cos(j*1.5));
     full.step();

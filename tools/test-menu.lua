@@ -303,13 +303,13 @@ local function hover(i,kind,traceName)
     return c.dynamic(c)
   end
   local prev=read(4)
-  mx=p.left+(p.right-p.left)*i/(#p.bars+1)-Helper.viewWidth/2
+  mx=p.left+(p.right-p.left)*(p.bars[i].t-p.start)/(p.finish-p.start)-Helper.viewWidth/2
   my=Helper.viewHeight/2-p.top-1
   selection=nil;request=nil;ui.onUpdate()
   assert(p.index==i and selection and not request and frames==before)
   assert(read(4):find(ui.kline and "开 " or "报价 ",1,true))
   assert(read(4):find(string.format("%02d:%02d",math.floor(p.bars[i].t/60),p.bars[i].t%60),1,true))
-  assert(read(5):find(ui.macd and "DIF " or ("第 "..i.." /"),1,true))
+  assert(read(5):find(ui.macd and "DIF " or ("第 "..i.." /"),1,true),read(5))
   if traceName then trace(traceName) end
   mx,my=nil,nil;ui.onUpdate()
   assert(read(4)==prev and not selection and not p.index and frames==before and not request)
@@ -674,24 +674,65 @@ change("数量","37");click("限价做多 · 开新仓","limitlong")
 assert(request.lev==100 and request.limit==10025 and request.qty==37)
 show();click("市价");click("现货");click("全部");assert(ui.draft.qty>0)
 click("关闭","leave");entry.script();loadPacket("full")
-assert(#ui.data.items==220 and #ui.data.items[1].tape==72 and #drop["交易所"].options==15)
+assert(#ui.data.items==220 and #ui.data.items[1].tape==78 and #drop["交易所"].options==15)
 resize(1920,1080,1)
 click("合约");click("100×")
 if not ui.ma then click("MA") end
-assert(points>=193 and points<=199 and #ui.probe.bars==72)
-hover(1,"价格");hover(72,"价格")
+local numLine=#ui.probe.bars
+assert(points<=200 and numLine==75 and ui.probe.bars[1].t==3 and ui.probe.bars[43].t==60)
+hover(1,"价格");hover(numLine,"价格")
 trace("desk")
-click("MACD");assert(has("MACD ") and points==194 and #ui.probe.bars==64)
+click("MACD");assert(has("MACD ") and points<=200 and #ui.probe.bars==numLine)
 hover(32,"MACD","macd")
-click("MACD");assert(not ui.macd and #ui.probe.bars==72)
+click("MACD");assert(not ui.macd and #ui.probe.bars==numLine)
 click("MACD")
 click("K 线");selectOption("K 线周期",3)
-assert(records>=25 and points>=48 and not ui.macd and #ui.probe.bars==24)
+assert(records>=25 and points>=48 and not ui.macd and #ui.probe.bars<=31)
 hover(11,"价格","candles")
-click("MACD");assert(not has("预热") and points==74)
+click("MACD");assert(not has("预热") and points==2+3*#ui.probe.bars)
 selectOption("K 线周期",30);assert(not ui.macd)
 click("MACD");assert(has("预热") and records==4)
 selectOption("K 线周期",3);assert(not has("预热"))
+do
+  local s=packet["$items"][1]
+  packet["$minute"]=3599
+  s["$tape"]={}
+  for m=3510,3599 do table.insert(s["$tape"],{["$t"]=m,["$c"]=10000+m}) end
+  local function history(step,count)
+    local rows={}
+    for i=count,1,-1 do
+      local t=3600-step*i
+      rows[#rows+1]={["$t"]=t,["$o"]=10000+t,["$c"]=10000+t+step-1,["$h"]=10100+t,["$l"]=9900+t}
+    end
+    return rows
+  end
+  s["$bars"]=history(3,64)
+  s["$periods"]={}
+  for _,a in ipairs({{6,54},{15,44},{30,96}}) do
+    table.insert(s["$periods"],{["$minutes"]=a[1],["$history"]=history(a[1],a[2])})
+  end
+  show()
+  local draft=ui.draft
+  for _,a in ipairs({{90,1,3},{180,3,6},{300,6,15},{600,15,30},{1800,30,60}}) do
+    click("分时");click(a[1].." 分钟")
+    assert(not request and ui.draft==draft and ui.period==a[3] and ui.probe.step==a[2])
+    local n=math.floor(a[1]/a[2])
+    assert(#ui.probe.bars==n and ui.probe.bars[1].t==3600-a[1])
+    assert(ui.probe.bars[n].c==13599 and points<=200)
+    hover(1,"价格");hover(n,"价格")
+    click("MACD");assert(#ui.probe.bars==n and points<=200);hover(n,"MACD")
+    click("K 线");assert(#ui.probe.bars==a[1]/a[3] and ui.probe.step==a[3])
+    hover(2,"价格");click("MACD");hover(1,"MACD");click("K 线")
+  end
+  local b=ui.probe.bars[30]
+  assert(b.t==3540 and b.o==13540 and b.c==13599 and b.h==13670 and b.l==13440)
+  local normal=ui.probe.graph:getWidth()
+  click("放大图表");assert(ui.chartWide and #current.panels==3 and ui.probe.graph:getWidth()>normal)
+  hover(30,"价格")
+  click("还原图表");assert(not ui.chartWide and #current.panels==6 and ui.draft==draft)
+  click("90 分钟")
+  loadPacket("full")
+end
 click("下一页");assert(ui.listpage==2);click("上一页")
 selectOption("交易所",1);assert(ui.venue==1)
 for _,c in pairs(buttons) do

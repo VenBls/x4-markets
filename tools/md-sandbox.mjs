@@ -350,7 +350,8 @@ function resumeWorld({lookup,faction,moodlevel,ware,purpose,killmethod,world,Exc
     for(let k=0;k<n;k++){
       ctx.player.age+=60;runCue('Clock');
       assert.ok(x.$Cash>=0&&Number.isSafeInteger(x.$Cash));
-      assert.ok(x.$Book.every(s=>s.$price>0&&Number.isSafeInteger(s.$price)&&s.$bars.length<=32&&s.$tape.length<=72&&(!s.$periods||s.$periods.every(p=>p.$history.length<=32))));
+      assert.ok(x.$Book.every(s=>s.$price>0&&Number.isSafeInteger(s.$price)&&s.$bars.length<=64&&s.$tape.length<=90&&
+        (!s.$periods||s.$periods.every(p=>p.$history.length<=({6:54,15:44,30:96})[p.$minutes]))));
     }
   };
   const request=(cmd,options={})=>runCue('Input',{param3:{$cmd:cmd,$rev:x.$Revision,$symbol:x.$Pick,...options}});

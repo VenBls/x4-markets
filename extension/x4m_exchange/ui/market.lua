@@ -145,6 +145,7 @@ local function send(cmd,n,extra)
 end
 local function go(page)
   menu.editing=nil
+  menu.chartWide=false
   if page==5 then menu.guide=1;menu.guidePage=1 end
     if menu.page==6 and page~=6 then send("scope",0) end
   if page==3 then menu.plainNews=false end
@@ -356,7 +357,7 @@ local function board(d,region,seat)
 end
 local function header(t,d)
   local r=row(t,true,shade.low)
-  text(r,1,2,L("星海交易所  2.01"),shade.aqua,"center",nil,true)
+  text(r,1,2,L("星海交易所  2.02"),shade.aqua,"center",nil,true)
   for i,label in ipairs(tabs) do
     local index=i
     local x=3+(i-1)*2
@@ -540,21 +541,27 @@ local function leftPanel(t,d,height)
   menu.focusQuotes=nil
 end
 
--- The 1-minute tape and the 3-minute OHLC history are populated by the game clock.
--- Larger bars are reductions of real bars. An empty interval contributes no samples.
-local function candles(s)
+-- One time window for both views. Its two intervals use the same saved OHLC
+-- lists; the hourly view folds pairs of half hours without persisting a copy.
+local ranges={
+  {span=90,line=1,bar=3},{span=180,line=3,bar=6},{span=300,line=6,bar=15},
+  {span=600,line=15,bar=30},{span=1800,line=30,bar=60}
+}
+local function candles(s,period)
   local series={}
-  if not menu.kline then
+  if period==1 then
     for _,p in ipairs(s.tape or {}) do
       series[#series+1]={t=p.t,o=p.c,h=p.c,l=p.c,c=p.c}
     end
   else
-    local source=s.bars or {}
+    local source,step=s.bars or {},3
     for _,window in ipairs(s.periods or {}) do
-      if window.minutes==menu.period and #(window.history or {})>0 then source=window.history;break end
+      if window.minutes>step and period%window.minutes==0 and #(window.history or {})>0 then
+        source,step=window.history,window.minutes
+      end
     end
     for _,b in ipairs(source) do
-      local at=b.t-b.t%menu.period
+      local at=b.t-b.t%period
       local a=series[#series]
       if a and a.t==at then
         a.l=min(a.l,b.l);a.h=max(a.h,b.h);a.c=b.c
@@ -568,6 +575,7 @@ end
 local function indicator(bars)
   local fast,slow,signal,sum5,sum20=nil,nil,0,0,0
   for i,b in ipairs(bars) do
+    if i>1 then b.change=100*(b.c/bars[i-1].c-1) end
     fast=fast and fast+2*(b.c-fast)/13 or b.c
     slow=slow and slow+2*(b.c-slow)/27 or b.c
     b.dif=fast-slow
@@ -601,14 +609,13 @@ local function measure(str,font,size)
   return #str*size*0.7,size*1.6
 end
 local function axes(graph,p,s,lo,hi,div,caption,units)
-  local n=#p.bars
   local font=Helper.standardFont
   local size=Helper.scaleFont(font,menu.fs)
   local style={font=font,fontsize=size,color=shade.soft}
-  local label=menu.kline and (L("K 线序号 · ")..menu.period..L(" 分钟")) or L("报价序号 · 每游戏分钟")
-  local xstep=max(1,ceil(n/7))
-  local xoffset=xstep>1 and 1 or 0
-  graph:setXAxis({startvalue=0,endvalue=n+1,granularity=xstep,offset=xoffset,
+  local label=L("交易所分钟 · 间隔 ")..p.step..L(" 分钟")
+  local xstep=max(1,ceil((p.finish-p.start)/p.step/7))*p.step
+  local xoffset=0
+  graph:setXAxis({startvalue=p.start,endvalue=p.finish,granularity=xstep,offset=xoffset,
     grid=true,gridcolor=shade.grid,color=shade.soft,unittext=""})
   graph:setXAxisLabel(label,style)
   local _,th=measure("0",font,size)
@@ -632,7 +639,7 @@ local function axes(graph,p,s,lo,hi,div,caption,units)
     local w=measure(labelText,font,size)
     width=max(width,w)
   end
-  local xwidth=measure(tostring(xoffset+floor((n+1-xoffset)/xstep)*xstep),font,size)
+  local xwidth=measure(tostring(p.finish),font,size)
   local _,yh=measure(caption,font,size)
   local _,xh=measure(label,font,size)
   p.left=p.x+10+yh+width
@@ -650,7 +657,16 @@ local function pollChart()
   if x and y and not menu.editing and p.right>p.left then
     x,y=x+Helper.viewWidth/2,Helper.viewHeight/2-y
     if x>=p.left and x<=p.right and y>=p.top and y<=p.bottom then
-      index=clamp(floor((x-p.left)*(#p.bars+1)/(p.right-p.left)+0.5),1,#p.bars)
+      local minute=p.start+(x-p.left)*(p.finish-p.start)/(p.right-p.left)
+      local lo,hi=1,#p.bars
+      while lo<hi do
+        local mid=floor((lo+hi)/2)
+        if minute>(p.bars[mid].t+p.bars[mid+1].t)/2 then lo=mid+1 else hi=mid end
+      end
+      index=lo
+      p.gap=abs(p.bars[index].t-minute)>p.step
+    else
+      p.gap=false
     end
   end
   if index==p.index then return end
@@ -677,6 +693,21 @@ local function drawGraph(t,p,s,d,height)
   end
   local bars=p.bars
   local div=ratio(s)
+  local first,last=bars[1].t,bars[n].t
+  p.start=max(0,first-p.step)
+  p.finish=last+p.step
+  -- Native graphs allow 200 points across all records. Keep all selectable
+  -- marks. Thin only the drawing of auxiliary curves, always keeping both ends.
+  local function curve(rec,key,limit)
+    if not rec then return end
+    local from=1
+    while from<=n and not bars[from][key] do from=from+1 end
+    local count=min(n-from+1,limit)
+    for i=0,count-1 do
+      local b=bars[from+floor((n-from)*i/(count-1)+0.5)]
+      rec:addData(b.t,b[key]/div)
+    end
+  end
   local caption,units=L("价格"),"Cr"
   if s.kind==3 then div=1;caption=L("汇率 ×10000");units=""
   elseif s.kind==2 then caption=L("指数");units=L("点") end
@@ -690,14 +721,15 @@ local function drawGraph(t,p,s,d,height)
       div=ratio(s)
     end
     local zero=record(shade.grid,2,L("零轴"))
-    zero:addData(1,0);zero:addData(n,0)
+    zero:addData(first,0);zero:addData(last,0)
     local dif=record(shade.aqua,2,"DIF 12 / 26",3)
     local dea=record(shade.gold,2,"DEA 9",3)
     local hist=record(shade.mute,2,"MACD",5)
+    local budget=floor((198-n)/2)
+    curve(dif,"dif",budget)
+    curve(dea,"dea",budget)
     for j,b in ipairs(bars) do
-      dif:addData(j,b.dif/div)
-      dea:addData(j,b.dea/div)
-      hist:addData(j,b.macd/div)
+      hist:addData(b.t,b.macd/div)
       p.points[j]={count,j}
     end
     axes(graph,p,s,-bound,bound,div,caption,units)
@@ -706,35 +738,36 @@ local function drawGraph(t,p,s,d,height)
     local trend=not menu.kline and record(shade.aqua,2,s.name..L(" · 报价"),5)
     local ma5=menu.ma and bars[n-1].ma5 and record(shade.gold,2,"MA5")
     local ma20=menu.ma and bars[n-1].ma20 and record(shade.mute,2,"MA20")
+    local budget=floor((200-2*#p.levels-n*(trend and 1 or 4))/2)
+    curve(ma5,"ma5",budget)
+    curve(ma20,"ma20",budget)
     for j,b in ipairs(bars) do
       low=min(low,b.l);high=max(high,b.h)
       if trend then
-        trend:addData(j,b.c/div)
+        trend:addData(b.t,b.c/div)
         p.points[j]={1,j}
       else
         local tip=barTip(s,b)
         local c=paint(b.c-b.o,d)
         if b.h>b.l then
           local wick=record(c,2,tip)
-          wick:addData(j,b.l/div);wick:addData(j,b.h/div)
+          wick:addData(b.t,b.l/div);wick:addData(b.t,b.h/div)
         end
-        local dx=b.o==b.c and 0.17 or 0
+        local dx=b.o==b.c and min(b.t,0.17*p.step) or 0
         local body=record(c,dx==0 and 8 or 2,tip,4)
-        body:addData(j-dx,b.o/div);body:addData(j+dx,b.c/div)
+        body:addData(b.t-dx,b.o/div);body:addData(b.t+dx,b.c/div)
         p.points[j]={count,2}
       end
       if ma5 and b.ma5 then
         low=min(low,b.ma5);high=max(high,b.ma5)
-        ma5:addData(j,b.ma5/div)
       end
       if ma20 and b.ma20 then
         low=min(low,b.ma20);high=max(high,b.ma20)
-        ma20:addData(j,b.ma20/div)
       end
     end
     for _,mark in ipairs(p.levels) do
       local guide=record(mark.color,2,mark.label)
-      guide:addData(1,mark.value/div);guide:addData(n,mark.value/div)
+      guide:addData(first,mark.value/div);guide:addData(last,mark.value/div)
       low=min(low,mark.value);high=max(high,mark.value)
     end
     axes(graph,p,s,low,high,div,caption,units)
@@ -801,6 +834,7 @@ if p.side~=0 and yes(p.guard) then
   return levels
 end
 local function inspectAsset(tab)
+  menu.chartWide=false
   if tab==2 then menu.allFeed=false;menu.plainNews=false;menu.feedpage=1 end
   if tab==3 and menu.research~=3 then menu.profilePage=1 end
   menu.research=tab
@@ -864,37 +898,58 @@ local function chartPanel(t,s,d,height)
   local clock=region and s.kind<=2 and (" · "..venueTime(region,d)) or ""
   text(r,9,4,state(s,d)..clock,yes(s.open) and shade.confirm or shade.gold,"right")
   r=row(t,true)
-  button(r,1,2,L("分时"),function() menu.kline=false;menu.macd=false;touch() end,true,not menu.kline and not menu.macd,L("每游戏分钟一次成交参考价"))
+  local range=ranges[menu.range]
+  button(r,1,2,L("分时"),function() menu.kline=false;menu.macd=false;touch() end,true,not menu.kline and not menu.macd,L("按所选范围显示每个区间的最后报价"))
   button(r,3,2,L("K 线"),function() menu.kline=true;menu.macd=false;touch() end,true,menu.kline and not menu.macd)
-  local opts={option(3,L("3 分钟")),option(6,L("6 分钟")),option(15,L("15 分钟")),option(30,L("30 分钟"))}
-  dropdown(r,5,3,L("K 线周期"),opts,menu.period,function(id) menu.period=tonumber(id) or 3;menu.kline=true;menu.macd=false;touch() end)
+  local opts={}
+  for _,v in ipairs(ranges) do
+    if v.bar>=range.bar then opts[#opts+1]=option(v.bar,v.bar..L(" 分钟")) end
+  end
+  dropdown(r,5,3,L("K 线周期"),opts,menu.period,function(id) menu.period=max(range.bar,tonumber(id) or range.bar);menu.kline=true;menu.macd=false;touch() end)
   button(r,8,2,"MA",function() menu.ma=menu.macd or not menu.ma;menu.macd=false;touch() end,true,menu.ma and not menu.macd,L("显示 MA5 和 MA20 均线"))
   button(r,10,3,"MACD",function() menu.macd=not menu.macd;touch() end,true,menu.macd,L("切换价格与 MACD 图。12 / 26 / 9，以首价初始化。"))
-  local bars=candles(s)
+  r=row(t,true)
+  for i,v in ipairs(ranges) do
+    button(r,2*i-1,2,v.span..L(" 分钟"),function()
+      menu.range=i;menu.period=v.bar;touch()
+    end,true,menu.range==i and shade.action,L("分时间隔 ")..v.line..L(" 分钟").."   "..L("K 线周期").." "..v.bar..L(" 分钟"))
+  end
+  button(r,11,2,menu.chartWide and L("还原图表") or L("放大图表"),function()
+    menu.chartWide=not menu.chartWide;touch()
+  end,true,menu.chartWide)
+  local step=menu.kline and menu.period or range.line
+  local bars=candles(s,step)
+  indicator(bars)
+  local samples=#bars
+  -- Use exchange time, not the number of trades. Include the bucket straddling
+  -- the left edge. A closed session or a missing sample never becomes a quote.
+  local now=max(d.minute,bars[samples] and bars[samples].t or 0)
+  local cutoff=floor((now-range.span+1)/step)*step
+  local visible={}
+  for _,b in ipairs(bars) do
+    if b.t>=cutoff then visible[#visible+1]=b end
+  end
+  bars=visible
   local n=#bars
   if n==0 then
     chartPositions(t,s,d,bars)
-    line(t,state(s,d)..L(" · 暂无有效成交参考价。收到有效行情后开始记录。"),shade.gold)
+    line(t,state(s,d)..(samples>0 and L(" · 此范围内没有报价，请切换至更长时段。") or L(" · 暂无有效成交参考价。收到有效行情后开始记录。")),shade.gold)
     line(t,s.why,shade.soft)
     if s.hint then line(t,s.hint) end
     return
   end
-  indicator(bars)
-  -- One native graph, 200 points in total. Compute indicators before cropping.
-  local samples=n
-  local limit=menu.kline and 24 or (menu.macd and 64 or 72)
-  while #bars>limit do table.remove(bars,1) end
-  n=#bars
-  local p={bars=bars,levels=chartPositions(t,s,d,bars)}
+  local p={bars=bars,step=step,levels=chartPositions(t,s,d,bars)}
   local last=bars[n]
   local low,high=last.l,last.h
   for _,b in ipairs(bars) do low=min(low,b.l);high=max(high,b.h) end
   local span=stamp(bars[1].t)..L(" — ")..stamp(last.t)..L("    高 ")..price(s,high)..L("    低 ")..price(s,low).."    "..n..L(" 个报价")
   local function reading()
     local b=bars[p.index or n]
-    if menu.kline then return barTip(s,b) end
+    local delta=b.change and fmt("   %+.2f%%",b.change) or ""
+    if p.index and p.gap then return L("休市或缺价 · 最近报价 ")..stamp(b.t).."  "..price(s,b.c) end
+    if menu.kline then return barTip(s,b)..delta end
     if not p.index then return span end
-    return stamp(b.t)..L("    报价 ")..price(s,b.c)..L("    区间高 ")..price(s,high)..L("    区间低 ")..price(s,low)
+    return stamp(b.t)..L("    报价 ")..price(s,b.c)..delta..L("    区间高 ")..price(s,b.h)..L("    区间低 ")..price(s,b.l)
   end
   if n<2 then
     line(t,reading(),shade.soft)
@@ -908,21 +963,21 @@ local function chartPanel(t,s,d,height)
     local label=p.index and (L("第 ")..p.index.." / "..n) or L("悬停读数")
     if menu.macd then
       local div=ratio(s)
-      local prefix=menu.kline and (menu.period..L(" 分")) or L("分时")
+      local prefix=step..L(" 分")
       if samples<26 then prefix=prefix..L(" 预热 ")..samples.."/26" end
       return prefix..fmt("   DIF %+.4f   DEA %+.4f   MACD %+.4f",b.dif/div,b.dea/div,b.macd/div)
     end
     if menu.ma then
       label=label.."   MA5 "..(b.ma5 and price(s,b.ma5) or L("—")).."   MA20 "..(b.ma20 and price(s,b.ma20) or L("—"))
     end
-    return label
+    return step..L(" 分钟").."   "..label
   end
   if menu.simple then
     line(t,reading(),shade.soft)
     for j=max(1,n-4),n do line(t,barTip(s,bars[j]),paint(bars[j].c-bars[j].o,d)) end
   else
     text(row(t,false,shade.low),1,12,reading,shade.normal,"center",L("移到图内，查看对应的时间和报价"))
-    text(row(t),1,12,info,shade.gold,"center",L("移出图表恢复最新数据。横轴按有效报价排列，跳过休市和缺价。"))
+    text(row(t),1,12,info,shade.gold,"center",L("横轴为交易所累计分钟。悬停查看区间起点及较前次收价的涨跌。休市不补价。"))
     drawGraph(t,p,s,d,max(118,height-t:getFullHeight()-2*Helper.borderSize-3))
   end
 end
@@ -2935,7 +2990,7 @@ local function help(t,d)
     explain(L("图表"),L("切换分时或 K 线。鼠标指向图表，在上方读取时间、价格和开高低收。"))
     explain(L("持仓线"),L("绿色为持仓均价，橙色为强平价，金色为委托价。点持仓编号切换。"))
     explain(L("技术指标"),L("点 MA 或 MACD 切换指标。MACD 至少需要 26 个样本。"))
-    explain(L("样本"),L("分时保留 72 个有效报价。各周期保留 32 根 K 线，最近 24 根可见。"))
+    explain(L("样本"),L("分时与 K 线共用 90 至 1800 分钟范围。长时段合并报价，均线和 MACD 跟随间隔。旧档逐步积累历史。"))
   elseif section==3 then
     topic(L("下单与管理仓位"))
     explain(L("现货"),L("普通卖出先进先出。每边收 0.05%，股票、指数和期货另计价差与深度成本。挂单按成交时重算。"))
@@ -3497,8 +3552,13 @@ local function render()
       local right=floor(full*(menu.narrow and 0.295 or 0.268))
       local middle=full-left-right-2*gap
       local midX=pad+left+gap
-      local chartH=floor(space*0.55)
+      if menu.locked then menu.chartWide=false end
+      local chartH=min(space-floor(5*menu.step)-rowGap,floor(space*0.55)+menu.step)
       local a=pane(2,pad,y,left,space)
+      leftPanel(a,d,space)
+      if menu.chartWide then
+        chartPanel(pane(3,midX,y,full-left-gap,space,shade.panel),s,d,space)
+      else
       local b=pane(3,midX,y,middle,chartH,shade.panel)
       local rightX=pad+full-right
       -- Reserve the ledger before measuring the order ticket. Extra controls
@@ -3506,7 +3566,6 @@ local function render()
       local ledgerMin=min(ceil((menu.narrow and 6.2 or 8.2)*menu.step),floor(space*0.34))
       local ticketH=space-rowGap-ledgerMin
       local c=pane(4,rightX,y,right,ticketH)
-      leftPanel(a,d,space)
       chartPanel(b,s,d,chartH)
       ticketPanel(c,s,d)
       local underY=y+min(b:getFullHeight(),chartH)+rowGap
@@ -3516,6 +3575,7 @@ local function render()
       lowerPanel(lower,d,space-offset,true)
       local research=pane(6,midX,underY,middle,underH)
       researchPanel(research,s,d,underH)
+      end
     else
       local t=pane(2,pad,y,full,space)
       if menu.page==2 then lowerPanel(t,d,space,false)
@@ -3610,7 +3670,7 @@ function menu.onShowMenu()
   menu.webReturn=1
   menu.wire={raw="",amount=0,op="deposit"}
   menu.loan={raw="20000",amount=2000000,term=2}
-  menu.period=menu.period or 3
+  menu.range=1;menu.period=3;menu.chartWide=false
   if menu.ma==nil then menu.ma=true end
   update()
   send("open")
